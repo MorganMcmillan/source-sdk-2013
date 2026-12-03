@@ -309,7 +309,7 @@ void CPublishedFiles::Steam_OnEnumeratePublishedFiles( SteamUGCQueryCompleted_t 
 }
 
 // Tags
-static const char *kClassTags[TF_LAST_NORMAL_CLASS] = {
+static const char *kClassTags[] = {
 	"",			// TF_CLASS_UNDEFINED
 	"Scout",	// TF_CLASS_SCOUT
 	"Sniper",	// TF_CLASS_SNIPER,
@@ -320,7 +320,9 @@ static const char *kClassTags[TF_LAST_NORMAL_CLASS] = {
 	"Pyro",		// TF_CLASS_PYRO,
 	"Spy",		// TF_CLASS_SPY,
 	"Engineer",	// TF_CLASS_ENGINEER,
+	"Steve",	// TF_CLASS_STEVE
 };
+COMPILE_TIME_ASSERT( ARRAYSIZE( kClassTags ) == TF_LAST_NORMAL_CLASS );
 
 struct TagPair_t
 {

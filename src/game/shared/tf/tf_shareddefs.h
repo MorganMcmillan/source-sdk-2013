@@ -247,7 +247,9 @@ int GetClassIndexFromString( const char *pClassName, int nLastClassIndex = TF_LA
 extern int iRemapIndexToClass[TF_CLASS_MENU_BUTTONS];
 int GetRemappedMenuIndexForClass( int iClass );
 
-extern const char *g_pszBreadModels[];
+// One loaf per original class. Sized explicitly (a mismatch with the definition fails to compile) because
+// TF_LAST_NORMAL_CLASS - TF_FIRST_NORMAL_CLASS now counts Steve too and is one more than this.
+extern const char *g_pszBreadModels[9];
 
 //-----------------------------------------------------------------------------
 // For entity_capture_flags to use when placed in the world

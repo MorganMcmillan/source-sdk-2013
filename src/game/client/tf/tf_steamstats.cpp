@@ -83,7 +83,9 @@ StatMap_t* g_SteamStats_Class[] = {
 	g_SteamStats_Pyro,		// Pyro
 	g_SteamStats_Spy,		// Spy
 	g_SteamStats_Engineer,	// Engineer
+	NULL,					// Steve (no class-specific Steam stats)
 };
+COMPILE_TIME_ASSERT( ARRAYSIZE( g_SteamStats_Class ) == TF_LAST_NORMAL_CLASS );
 
 // subset of map stats which we store in Steam
 StatMap_t g_SteamMapStats[] = {

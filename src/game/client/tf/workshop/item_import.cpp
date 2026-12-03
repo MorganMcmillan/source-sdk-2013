@@ -55,7 +55,7 @@
 #include <tier0/memdbgon.h>
 
 
-static const char *kClassFolders[TF_LAST_NORMAL_CLASS] = {
+static const char *kClassFolders[] = {
 	"",			// TF_CLASS_UNDEFINED
 	"scout",	// TF_CLASS_SCOUT
 	"sniper",	// TF_CLASS_SNIPER,
@@ -66,7 +66,9 @@ static const char *kClassFolders[TF_LAST_NORMAL_CLASS] = {
 	"pyro",		// TF_CLASS_PYRO,
 	"spy",		// TF_CLASS_SPY,
 	"engineer",	// TF_CLASS_ENGINEER,
+	"steve",	// TF_CLASS_STEVE
 };
+COMPILE_TIME_ASSERT( ARRAYSIZE( kClassFolders ) == TF_LAST_NORMAL_CLASS );
 static const char *kClassFolderMulticlass = "all_class";
 
 static const int NUM_IMPORT_LODS = 3;
