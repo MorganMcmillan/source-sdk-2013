@@ -1070,7 +1070,7 @@ class CSteveModelPanel : public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CSteveModelPanel, vgui::Panel );
 public:
-	CSteveModelPanel( vgui::Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName ), m_iTexture( -1 )
+	CSteveModelPanel( vgui::Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName ), m_iTexture( -1 ), m_iTeam( TF_TEAM_BLUE )
 	{
 		SetPaintBackgroundEnabled( false );
 		SetMouseInputEnabled( false );
@@ -1081,7 +1081,9 @@ public:
 		if ( m_iTexture == -1 )
 		{
 			m_iTexture = vgui::surface()->CreateNewTextureID();
-			vgui::surface()->DrawSetTextureFile( m_iTexture, SteveMaterialName( steve::Texture::Steve, steve::DyeColor::White ), true, false );
+			vgui::surface()->DrawSetTextureFile( m_iTexture, "steve/blocks/steve", true, false );
+			m_iTextureRed = vgui::surface()->CreateNewTextureID();
+			vgui::surface()->DrawSetTextureFile( m_iTextureRed, "steve/blocks/steve_red", true, false );
 		}
 
 		steve::PlayerPose pose;
@@ -1113,7 +1115,7 @@ public:
 		}
 		std::sort( order.begin(), order.end() );
 
-		vgui::surface()->DrawSetTexture( m_iTexture );
+		vgui::surface()->DrawSetTexture( m_iTeam == TF_TEAM_RED ? m_iTextureRed : m_iTexture );
 		for ( size_t k = 0; k < order.size(); ++k )
 		{
 			const steve::Quad &q = quads[ order[k].second ];
@@ -1133,11 +1135,20 @@ public:
 		}
 	}
 
+	void SetTeam( int iTeam ) { m_iTeam = iTeam; }
+
 private:
 	int m_iTexture;
+	int m_iTextureRed;
+	int m_iTeam;
 };
 
 vgui::Panel *SteveCreateModelPanel( vgui::Panel *pParent )
 {
 	return new CSteveModelPanel( pParent, "SteveModel" );
+}
+
+void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam )
+{
+	static_cast< CSteveModelPanel * >( pPanel )->SetTeam( iTeam );
 }

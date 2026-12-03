@@ -789,6 +789,8 @@ void CTFClassMenu::SelectClass( int iClass )
 		const bool bSteve = iClass == TF_CLASS_STEVE;
 		int x, y, w, t;
 		m_pTFPlayerModelPanel->GetBounds( x, y, w, t );
+		extern void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam );
+		SteveSetModelPanelTeam( m_pSteveModelPanel, GetTeamNumber() );
 		m_pSteveModelPanel->SetBounds( x, y, w, t );
 		m_pSteveModelPanel->SetZPos( m_pTFPlayerModelPanel->GetZPos() );
 		m_pSteveModelPanel->SetVisible( bSteve );
