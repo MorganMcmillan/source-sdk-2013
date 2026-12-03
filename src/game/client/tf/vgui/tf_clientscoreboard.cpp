@@ -1489,13 +1489,19 @@ void CTFClientScoreBoardDialog::UpdatePlayerList()
 
 					if ( iClass >= TF_FIRST_NORMAL_CLASS && iClass <= TF_LAST_NORMAL_CLASS )
 					{
-						if ( bAlive )
+						// Steve's stock icon is BLU; RED players get his RED-skin icon.
+						if ( iClass == TF_CLASS_STEVE && g_PR->GetTeam( playerIndex ) == TF_TEAM_RED )
+						{
+							const int iSteveIcon = bAlive ? SCOREBOARD_STEVE_RED_ICON : SCOREBOARD_STEVE_RED_DEAD_ICON;
+							pKeyValues->SetInt( "class", tf_scoreboard_alt_class_icons.GetBool() ? m_iImageClassAlt[iSteveIcon] : m_iImageClass[iSteveIcon] );
+						}
+						else if ( bAlive )
 						{
 							pKeyValues->SetInt( "class", tf_scoreboard_alt_class_icons.GetBool() ? m_iImageClassAlt[iClass] : m_iImageClass[iClass] );
 						}
 						else
 						{
-							pKeyValues->SetInt( "class", tf_scoreboard_alt_class_icons.GetBool() ? m_iImageClassAlt[iClass + 9] : m_iImageClass[iClass + 9] ); // +9 is to jump ahead to the darker dead icons
+							pKeyValues->SetInt( "class", tf_scoreboard_alt_class_icons.GetBool() ? m_iImageClassAlt[iClass + SCOREBOARD_DEAD_ICON_OFFSET] : m_iImageClass[iClass + SCOREBOARD_DEAD_ICON_OFFSET] ); // the offset jumps ahead to the darker dead icons
 						}
 					}
 					else

@@ -56,6 +56,7 @@ static const char *g_szBlueClassImages[] =
 	"../hud/class_pyroblue",
 	"../hud/class_spyblue",
 	"../hud/class_engiblue",
+	"class_hud_steve_blu",
 	"../hud/class_scoutblue",
 };
 
@@ -71,6 +72,7 @@ static const char *g_szRedClassImages[] =
 	"../hud/class_pyrored",
 	"../hud/class_spyred",
 	"../hud/class_engired",
+	"class_hud_steve_red",
 	"../hud/class_scoutred",
 };
 

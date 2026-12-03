@@ -6,6 +6,7 @@
 
 #include "cbase.h"
 #include "tf_item_inventory.h"
+#include "steve/steve_items.h"
 #include "econ_entity_creation.h"
 #include "tf_item_system.h"
 #include "vgui/ILocalize.h"
@@ -1163,6 +1164,10 @@ void CTFPlayerInventory::ValidateInventoryPositions( void )
 		CheckSaxtonMaskAchievement( pEconItemView->GetSOCData() );
 
 		uint32 iPosition = pEconItemView->GetInventoryPosition();
+
+		// Steve's virtual items sit past the backpack on purpose (steve/steve_items.h).
+		if ( IsSteveVirtualItemId( pEconItemView->GetItemID() ) )
+			continue;
 
 		// Waiting to be acknowledged?
 		if ( IsUnacknowledged(iPosition) )

@@ -13,6 +13,24 @@
 #include "tf_spectatorgui.h"
 
 //-----------------------------------------------------------------------------
+// Purpose: The portrait for a class on the team/player status panels. g_pszItemClassImages* only cover
+// the nine original classes (the second nine are the dead, greyed versions), so Steve, class 10, would
+// read the wrong entry (a grey Scout) or run off the end. He has no portrait set, so he uses his HUD
+// head, which the panels already tint when dead.
+//-----------------------------------------------------------------------------
+inline const char *TFPlayerPanelClassImage( int iClass, int iTeam, bool bDead )
+{
+	if ( iClass == TF_CLASS_STEVE )
+		return ( iTeam == TF_TEAM_RED ) ? "class_hud_steve_red" : "class_hud_steve_blu";
+
+	if ( iClass < TF_FIRST_NORMAL_CLASS || iClass > TF_CLASS_ENGINEER )
+		return "class_portraits/silhouette_alpha";
+
+	const int iIndex = bDead ? iClass + 9 : iClass;
+	return VarArgs( "%s_alpha", ( iTeam == TF_TEAM_RED ) ? g_pszItemClassImagesRed[iIndex] : g_pszItemClassImagesBlue[iIndex] );
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Custom health panel used to show spectator target's health in Tournament HUD
 //-----------------------------------------------------------------------------
 class CTFPlayerPanelGUIHealth : public CTFSpectatorGUIHealth

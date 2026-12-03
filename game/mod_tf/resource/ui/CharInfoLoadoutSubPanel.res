@@ -262,6 +262,31 @@
 		"sound_depressed"	"UI/buttonclick.wav"
 		"sound_released"	"UI/buttonclickrelease.wav"
 	}	
+	"steve"
+	{
+		"ControlName"		"ImageButton"
+		"fieldName"		"steve"
+		"xpos"		"c228"
+		"ypos"		"120"
+		"zpos"		"6"
+		"wide"		"60"
+		"tall"		"120"
+		"autoResize"		"0"
+		"pinCorner"		"2"
+		"visible"		"1"
+		"enabled"		"1"
+		"tabPosition"		"0"
+		"labelText"		""
+		"textAlignment"		"south-west"
+		"Command"		"loadout steve"
+		"Default"		"0"
+		"font"		"MenuKeys"
+		"scaleImage"		"1"
+		"activeimage"		"class_sel_sm_steve_red"
+		"inactiveimage"		"class_sel_sm_steve_inactive"
+		"sound_depressed"		"UI/buttonclick.wav"
+		"sound_released"		"UI/buttonclickrelease.wav"
+	}
 	
 		"ShowBackpackButton"
 	{

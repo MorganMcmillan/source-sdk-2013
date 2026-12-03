@@ -461,6 +461,7 @@ CTFClassMenu::CTFClassMenu( IViewPort *pViewPort )
 #endif
 
 	m_pTFPlayerModelPanel = NULL;
+	m_pSteveModelPanel = NULL;
 	m_pSelectAClassLabel = NULL;
 
 	m_pClassTipsPanel = new CTFClassTipsPanel( this, "ClassTipsPanel" );
@@ -490,6 +491,7 @@ CTFClassMenu::CTFClassMenu( IViewPort *pViewPort )
 	m_pClassButtons[TF_CLASS_SNIPER] = new CExImageButton( this, "sniper", "", this );
 	m_pClassButtons[TF_CLASS_ENGINEER] = new CExImageButton( this, "engineer", "", this );
 	m_pClassButtons[TF_CLASS_SPY] = new CExImageButton( this, "spy", "", this );
+	m_pClassButtons[TF_CLASS_STEVE] = new CExImageButton( this, "steve", "", this );
 	m_pClassButtons[TF_CLASS_RANDOM] = new CExImageButton( this, "random", "", this );
 #endif
 
@@ -540,6 +542,7 @@ void CTFClassMenu::ApplySchemeSettings( IScheme *pScheme )
 		m_pClassHintIcons[TF_CLASS_MEDIC] = dynamic_cast< CSCHintIcon* >( FindChildByName( "MedicHintIcon" ) );
 		m_pClassHintIcons[TF_CLASS_SPY] = dynamic_cast< CSCHintIcon* >( FindChildByName( "SpyHintIcon" ) );
 		m_pClassHintIcons[TF_CLASS_ENGINEER] = dynamic_cast< CSCHintIcon* >( FindChildByName( "EngineerHintIcon" ) );
+		m_pClassHintIcons[TF_CLASS_STEVE] = dynamic_cast< CSCHintIcon* >( FindChildByName( "SteveHintIcon" ) );
 		m_pClassHintIcons[TF_CLASS_SNIPER] = dynamic_cast< CSCHintIcon* >( FindChildByName( "SniperHintIcon" ) );
 		m_pClassHintIcons[TF_CLASS_RANDOM] = dynamic_cast< CSCHintIcon* >( FindChildByName( "RandomHintIcon" ) );
 
@@ -561,6 +564,12 @@ void CTFClassMenu::ApplySchemeSettings( IScheme *pScheme )
 	}
 
 	m_pTFPlayerModelPanel = dynamic_cast<CTFPlayerModelPanel*>( FindChildByName("TFPlayerModel") );
+	if ( m_pTFPlayerModelPanel && !m_pSteveModelPanel )
+	{
+		extern vgui::Panel *SteveCreateModelPanel( vgui::Panel *pParent );
+		m_pSteveModelPanel = SteveCreateModelPanel( this );
+		m_pSteveModelPanel->SetVisible( false );
+	}
 	m_pSelectAClassLabel = dynamic_cast<CExLabel*>( FindChildByName( "ClassMenuSelect" ) );
 	m_pEditLoadoutButton = dynamic_cast<CExButton*>( FindChildByName( "EditLoadoutButton" ) );
 
@@ -693,6 +702,7 @@ const char *g_pszLegacyClassSelectVCDWeapons[TF_LAST_NORMAL_CLASS] =
 	"tf_weapon_flamethrower",				// TF_CLASS_PYRO,
 	"",										// TF_CLASS_SPY,				// weapons handled individually
 	"tf_weapon_wrench",						// TF_CLASS_ENGINEER,		
+	"",										// TF_CLASS_STEVE,
 };
 
 int g_iLegacyClassSelectWeaponSlots[TF_LAST_NORMAL_CLASS] =
@@ -707,6 +717,7 @@ int g_iLegacyClassSelectWeaponSlots[TF_LAST_NORMAL_CLASS] =
 	LOADOUT_POSITION_PRIMARY,		// TF_CLASS_PYRO,
 	LOADOUT_POSITION_MELEE,			// TF_CLASS_SPY,
 	LOADOUT_POSITION_MELEE,			// TF_CLASS_ENGINEER,		
+	LOADOUT_POSITION_MELEE,			// TF_CLASS_STEVE,
 };
 
 //-----------------------------------------------------------------------------
@@ -764,11 +775,25 @@ void CTFClassMenu::SelectClass( int iClass )
 	{
 		m_pTFPlayerModelPanel->SetVisible( false );
 		m_pTFPlayerModelPanel->ClearCarriedItems();
+		if ( m_pSteveModelPanel )
+			m_pSteveModelPanel->SetVisible( false );
 		return;
 	}
 
 	m_pTFPlayerModelPanel->SetVisible( true );
 	m_pTFPlayerModelPanel->ClearCarriedItems();
+
+	// Steve is drawn by his own panel; the studio model panel stays hidden for him.
+	if ( m_pSteveModelPanel )
+	{
+		const bool bSteve = iClass == TF_CLASS_STEVE;
+		int x, y, w, t;
+		m_pTFPlayerModelPanel->GetBounds( x, y, w, t );
+		m_pSteveModelPanel->SetBounds( x, y, w, t );
+		m_pSteveModelPanel->SetZPos( m_pTFPlayerModelPanel->GetZPos() );
+		m_pSteveModelPanel->SetVisible( bSteve );
+		m_pTFPlayerModelPanel->SetVisible( !bSteve );
+	}
 
 	if ( bRandomClass )
 	{
@@ -1351,6 +1376,7 @@ static const char *g_sDialogVariables[] = {
 	"numMedic",
 	"numSniper",
 	"numSpy",
+	"numSteve",
 	"",
 };
 
@@ -1367,6 +1393,7 @@ static const char *g_sClassImagesBlue[] = {
 	"class_sel_sm_medic_blu",
 	"class_sel_sm_sniper_blu",
 	"class_sel_sm_spy_blu",
+	"class_sel_sm_steve_blu",
 
 	"class_sel_sm_scout_blu",
 };
@@ -1384,6 +1411,7 @@ static const char *g_sClassImagesRed[] = {
 	"class_sel_sm_medic_red",
 	"class_sel_sm_sniper_red",
 	"class_sel_sm_spy_red",
+	"class_sel_sm_steve_red",
 
 	"class_sel_sm_scout_red",
 };
@@ -1401,6 +1429,7 @@ int g_ClassDefinesRemap[] = {
 	TF_CLASS_MEDIC,
 	TF_CLASS_SNIPER,
 	TF_CLASS_SPY,
+	TF_CLASS_STEVE,
 	TF_CLASS_CIVILIAN,
 };
 

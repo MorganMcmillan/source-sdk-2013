@@ -140,6 +140,10 @@ protected:
 	CUtlVector< CExButton * > m_vecItemOptionButtons;
 	CLoadoutItemOptionsPanel *m_pItemOptionPanel;
 
+	// Steve's blocky model, shown in place of the studio model (his is Engineer's).
+	vgui::Panel				*m_pSteveModelPanel;
+	void					SetClassModelVisible( bool bVisible );
+
 private:
 	void UpdatePageButtonColor( CExImageButton *pPageButton, bool bIsActive );
 

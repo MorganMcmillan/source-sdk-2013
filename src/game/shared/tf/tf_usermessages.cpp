@@ -128,6 +128,8 @@ void RegisterUserMessages()
 	usermessages->Register( "SdkRequestEquipment", -1 );
 
 	usermessages->Register( "BuiltObject", 3 ); // object type, object mode (entrance vs. exit), index
+	usermessages->Register( "SteveDamage", -1 ); // Steve: damage dealt to blocks, for the crack overlay
+	usermessages->Register( "SteveGrid", -1 ); // Steve: fragmented steve::net block messages
 
 	// NVNT register haptic user messages
 	RegisterHapticMessages();

@@ -206,7 +206,7 @@ bool CTFTeamStatusPlayerPanel::Update( void )
 					int iDeadClass = bFeigned ? g_TF_PR->GetPlayerClass( m_iPlayerIndex ) : g_TF_PR->GetPlayerClassWhenKilled( m_iPlayerIndex );
 					if ( !bAlive && !bSameTeamAsLocalPlayer && ( m_iTeam >= FIRST_GAME_TEAM ) && ( iDeadClass > TF_CLASS_UNDEFINED ) )
 					{
-						m_pClassImage->SetImage( VarArgs( "%s_alpha", ( m_iTeam == TF_TEAM_RED ) ? g_pszItemClassImagesRed[iDeadClass + 9] : g_pszItemClassImagesBlue[iDeadClass + 9] ) );
+						m_pClassImage->SetImage( TFPlayerPanelClassImage( iDeadClass, m_iTeam, true ) );
 					}
 					else
 					{
@@ -217,11 +217,11 @@ bool CTFTeamStatusPlayerPanel::Update( void )
 				{
 					if ( bAlive )
 					{
-						m_pClassImage->SetImage( VarArgs( "%s_alpha", ( m_iTeam == TF_TEAM_RED ) ? g_pszItemClassImagesRed[iClass] : g_pszItemClassImagesBlue[iClass] ) );
+						m_pClassImage->SetImage( TFPlayerPanelClassImage( iClass, m_iTeam, false ) );
 					}
 					else
 					{
-						m_pClassImage->SetImage( VarArgs( "%s_alpha", ( m_iTeam == TF_TEAM_RED ) ? g_pszItemClassImagesRed[iClass + 9] : g_pszItemClassImagesBlue[iClass + 9] ) );
+						m_pClassImage->SetImage( TFPlayerPanelClassImage( iClass, m_iTeam, true ) );
 
 					}
 				}

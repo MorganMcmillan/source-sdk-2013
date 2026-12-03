@@ -1,0 +1,1130 @@
+//========= Steve (TF2 Realms) ================================================
+//
+// CSteveGrid, client half: receives block changes, keeps per-section meshes
+// (steve::buildSectionMesh), and draws the grid, fire, primed TNT and
+// minecarts with the Minecraft models ported into steve_core.
+//
+//=============================================================================
+#include "cbase.h"
+#include <map>
+#include "steve/steve_grid.h"
+#include "steve/steve_entities.h"
+#include "steve/steve_hull.h"
+#include "c_user_message_register.h"
+#include "materialsystem/imaterialsystem.h"
+#include "materialsystem/imesh.h"
+#include "materialsystem/imaterial.h"
+#include "KeyValues.h"
+#include "cdll_int.h"
+#include "c_tf_player.h"
+#include "in_buttons.h"
+#include "view.h"
+#include "filesystem.h"
+#include "tier0/valve_minmax_off.h"
+#include "steve/weapons.h"
+#include "steve/mobs.h"
+#include "tier0/valve_minmax_on.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Panel.h"
+#include <algorithm>
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+//-----------------------------------------------------------------------------
+// Drawing helpers
+//-----------------------------------------------------------------------------
+struct SteveDrawQuad_t
+{
+	steve::Quad quad;
+	color32 color;
+};
+
+static IMaterial *SteveMaterial( steve::Texture texture, steve::DyeColor color )
+{
+	return materials->FindMaterial( SteveMaterialName( texture, color ), TEXTURE_GROUP_MODEL );
+}
+
+// Lit vertex colour: Minecraft's face shade times the map's lighting here.
+static color32 SteveLitColor( const Vector &vecPos, float flShade, float flAlpha = 1.0f )
+{
+	Vector light = engine->GetLightForPoint( vecPos, true );
+	color32 c;
+	c.r = (byte)clamp( powf( light.x, 1.0f / 2.2f ) * flShade * 255.0f, 0.0f, 255.0f );
+	c.g = (byte)clamp( powf( light.y, 1.0f / 2.2f ) * flShade * 255.0f, 0.0f, 255.0f );
+	c.b = (byte)clamp( powf( light.z, 1.0f / 2.2f ) * flShade * 255.0f, 0.0f, 255.0f );
+	c.a = (byte)clamp( flAlpha * 255.0f, 0.0f, 255.0f );
+	return c;
+}
+
+static void SteveDrawBatch( IMatRenderContext *pRenderContext, IMaterial *pMaterial, const SteveDrawQuad_t *pQuads, int nQuads )
+{
+	if ( !pMaterial || nQuads <= 0 )
+		return;
+	pRenderContext->Bind( pMaterial );
+	const int kMaxQuadsPerMesh = 8000;
+	for ( int start = 0; start < nQuads; start += kMaxQuadsPerMesh )
+	{
+		const int count = MIN( kMaxQuadsPerMesh, nQuads - start );
+		IMesh *pMesh = pRenderContext->GetDynamicMesh();
+		CMeshBuilder meshBuilder;
+		meshBuilder.Begin( pMesh, MATERIAL_QUADS, count );
+		for ( int q = 0; q < count; ++q )
+		{
+			const SteveDrawQuad_t &dq = pQuads[ start + q ];
+			// Minecraft's quads are counter-clockwise from the front (OpenGL); Source culls
+			// clockwise-front faces, so emit the vertices in reverse order.
+			static const int s_VertexOrder[4] = { 0, 3, 2, 1 };
+			for ( int v = 0; v < 4; ++v )
+			{
+				const steve::MeshVertex &mv = dq.quad.v[ s_VertexOrder[v] ];
+				meshBuilder.Position3fv( SteveToSource( mv.x, mv.y, mv.z ).Base() );
+				meshBuilder.Color4ub( dq.color.r, dq.color.g, dq.color.b, dq.color.a );
+				meshBuilder.TexCoord2f( 0, mv.u, mv.v );
+				meshBuilder.AdvanceVertex();
+			}
+		}
+		meshBuilder.End();
+		pMesh->Draw();
+	}
+}
+
+// Group quads by material and draw them. bHurt tints them red like LivingRenderer's hurt overlay.
+static void SteveDrawQuads( const std::vector< steve::Quad > &quads, const Vector &vecLightPos, float flAlpha = 1.0f,
+							IMaterial *pOverride = NULL, bool bHurt = false )
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	CUtlVector< SteveDrawQuad_t > batch;
+	CUtlVector< bool > done;
+	done.SetCount( (int)quads.size() );
+	for ( int i = 0; i < done.Count(); ++i )
+		done[i] = false;
+	for ( size_t i = 0; i < quads.size(); ++i )
+	{
+		if ( done[ (int)i ] )
+			continue;
+		batch.RemoveAll();
+		for ( size_t j = i; j < quads.size(); ++j )
+		{
+			if ( done[ (int)j ] || quads[j].texture != quads[i].texture || quads[j].color != quads[i].color )
+				continue;
+			done[ (int)j ] = true;
+			SteveDrawQuad_t dq;
+			dq.quad = quads[j];
+			dq.color = SteveLitColor( vecLightPos, quads[j].shade, flAlpha );
+			if ( bHurt )
+			{
+				// LivingRenderer.setupOverlayColor: 30% red over the texture.
+				dq.color.g = (byte)( dq.color.g * 0.55f );
+				dq.color.b = (byte)( dq.color.b * 0.55f );
+			}
+			batch.AddToTail( dq );
+		}
+		SteveDrawBatch( pRenderContext, pOverride ? pOverride : SteveMaterial( quads[i].texture, quads[i].color ), batch.Base(), batch.Count() );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Grid
+//-----------------------------------------------------------------------------
+struct C_SteveGrid::RenderSection_t
+{
+	steve::BlockPos pos;
+	struct Batch_t
+	{
+		IMaterial *pMaterial;
+		CUtlVector< SteveDrawQuad_t > quads;
+	};
+	CUtlVector< Batch_t * > batches;
+	~RenderSection_t() { batches.PurgeAndDeleteElements(); }
+};
+
+static void SteveClearBlockDamage();
+
+void C_SteveGrid::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	if ( updateType == DATA_UPDATE_CREATED )
+	{
+		SteveClearBlockDamage();
+		// The server only sends changes; ask for everything that's already built.
+		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+	}
+}
+
+void C_SteveGrid::UpdateOnRemove()
+{
+	m_RenderSections.PurgeAndDeleteElements();
+	BaseClass::UpdateOnRemove();
+}
+
+void C_SteveGrid::ReceiveFragment( bf_read &msg )
+{
+	const bool bLast = msg.ReadByte() != 0;
+	const int n = msg.ReadByte();
+	for ( int i = 0; i < n && !msg.IsOverflowed(); ++i )
+		m_Pending.AddToTail( (uint8)msg.ReadByte() );
+	if ( !bLast )
+		return;
+
+	std::vector< uint8_t > bytes( m_Pending.Base(), m_Pending.Base() + m_Pending.Count() );
+	m_Pending.RemoveAll();
+	std::vector< steve::FireChange > fires;
+	if ( !steve::net::decodeMessage( bytes, m_ClientGrid, &fires ) )
+	{
+		DevWarning( "Steve: bad grid message (%d bytes); requesting a full sync\n", (int)bytes.size() );
+		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
+		return;
+	}
+	for ( size_t i = 0; i < fires.size(); ++i )
+	{
+		const int idx = m_Fires.Find( fires[i].pos );
+		if ( fires[i].lit && idx == m_Fires.InvalidIndex() )
+			m_Fires.AddToTail( fires[i].pos );
+		else if ( !fires[i].lit && idx != m_Fires.InvalidIndex() )
+			m_Fires.FastRemove( idx );
+		m_bFireDirty = true;
+	}
+}
+
+bool C_SteveGrid::HasFire( const steve::BlockPos &p ) const
+{
+	return m_Fires.Find( p ) != m_Fires.InvalidIndex();
+}
+
+void C_SteveGrid::ClientThink()
+{
+	const std::vector< steve::BlockPos > dirty = m_ClientGrid.takeDirtySections();
+	m_ClientGrid.takeChanges();	// the client doesn't forward changes
+	if ( !dirty.empty() )
+	{
+		RebuildSections( dirty.data(), (int)dirty.size() );	// collision, for prediction
+		for ( size_t i = 0; i < dirty.size(); ++i )
+			RebuildRenderSection( dirty[i] );
+		m_bFireDirty = true;	// fire models depend on neighbouring blocks
+		ClientLeafSystem()->RenderableChanged( RenderHandle() );
+	}
+	if ( m_bFireDirty )
+	{
+		RebuildFireQuads();
+		m_bFireDirty = false;
+		ClientLeafSystem()->RenderableChanged( RenderHandle() );
+	}
+}
+
+void C_SteveGrid::RebuildRenderSection( const steve::BlockPos &section )
+{
+	for ( int i = m_RenderSections.Count() - 1; i >= 0; --i )
+	{
+		if ( m_RenderSections[i]->pos == section )
+		{
+			delete m_RenderSections[i];
+			m_RenderSections.FastRemove( i );
+		}
+	}
+	const std::vector< steve::Quad > quads = steve::buildSectionMesh( m_ClientGrid, section );
+	if ( quads.empty() )
+		return;
+
+	RenderSection_t *pSection = new RenderSection_t;
+	pSection->pos = section;
+	for ( size_t i = 0; i < quads.size(); ++i )
+	{
+		const steve::Quad &q = quads[i];
+		IMaterial *pMaterial = SteveMaterial( q.texture, q.color );
+		RenderSection_t::Batch_t *pBatch = NULL;
+		for ( int b = 0; b < pSection->batches.Count() && !pBatch; ++b )
+			if ( pSection->batches[b]->pMaterial == pMaterial )
+				pBatch = pSection->batches[b];
+		if ( !pBatch )
+		{
+			pBatch = new RenderSection_t::Batch_t;
+			pBatch->pMaterial = pMaterial;
+			pSection->batches.AddToTail( pBatch );
+		}
+		// Light sampled just outside the face, baked at build time.
+		const steve::Vec3d faceCenter{ q.block.x + 0.5 + steve::stepX( q.face ) * 0.6, q.block.y + 0.5 + steve::stepY( q.face ) * 0.6,
+									   q.block.z + 0.5 + steve::stepZ( q.face ) * 0.6 };
+		SteveDrawQuad_t dq;
+		dq.quad = q;
+		dq.color = SteveLitColor( SteveToSource( faceCenter ), q.shade );
+		pBatch->quads.AddToTail( dq );
+	}
+	m_RenderSections.AddToTail( pSection );
+}
+
+void C_SteveGrid::RebuildFireQuads()
+{
+	m_FireQuads.RemoveAll();
+	std::vector< steve::Quad > quads;
+	for ( int i = 0; i < m_Fires.Count(); ++i )
+	{
+		// Standing on something solid? (a full block, or the map)
+		const steve::BlockPos &p = m_Fires[i];
+		bool bFloor = m_ClientGrid.getBlockState( p.below() ).isFullBlock();
+		if ( !bFloor )
+		{
+			const Vector bottom = SteveToSource( p.x + 0.5f, (float)p.y, p.z + 0.5f );
+			trace_t tr;
+			UTIL_TraceLine( bottom + Vector( 0, 0, 2 ), bottom - Vector( 0, 0, 4 ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			bFloor = tr.DidHit() && !tr.startsolid;
+		}
+		steve::appendFireQuads( m_ClientGrid, p, bFloor, quads );
+	}
+	for ( size_t i = 0; i < quads.size(); ++i )
+		m_FireQuads.AddToTail( quads[i] );
+}
+
+static void SteveDrawRideGhost( C_SteveGrid *pGrid );
+static void SteveDrawMiningCracks( C_SteveGrid *pGrid );
+
+int C_SteveGrid::DrawModel( int flags )
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	for ( int s = 0; s < m_RenderSections.Count(); ++s )
+	{
+		const RenderSection_t *pSection = m_RenderSections[s];
+		for ( int b = 0; b < pSection->batches.Count(); ++b )
+			SteveDrawBatch( pRenderContext, pSection->batches[b]->pMaterial, pSection->batches[b]->quads.Base(), pSection->batches[b]->quads.Count() );
+	}
+	if ( m_FireQuads.Count() )
+	{
+		// Fire is fullbright in Minecraft.
+		CUtlVector< SteveDrawQuad_t > fire;
+		for ( int i = 0; i < m_FireQuads.Count(); ++i )
+		{
+			SteveDrawQuad_t dq;
+			dq.quad = m_FireQuads[i];
+			dq.color.r = dq.color.g = dq.color.b = dq.color.a = 255;
+			fire.AddToTail( dq );
+		}
+		for ( int t = 0; t < 2; ++t )
+		{
+			const steve::Texture tex = t ? steve::Texture::Fire1 : steve::Texture::Fire0;
+			CUtlVector< SteveDrawQuad_t > batch;
+			for ( int i = 0; i < fire.Count(); ++i )
+				if ( fire[i].quad.texture == tex )
+					batch.AddToTail( fire[i] );
+			SteveDrawBatch( pRenderContext, SteveMaterial( tex, steve::DyeColor::White ), batch.Base(), batch.Count() );
+		}
+	}
+	SteveDrawRideGhost( this );
+	SteveDrawMiningCracks( this );
+	return 1;
+}
+
+void C_SteveGrid::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	mins.Init( FLT_MAX, FLT_MAX, FLT_MAX );
+	maxs.Init( -FLT_MAX, -FLT_MAX, -FLT_MAX );
+	for ( int s = 0; s < m_RenderSections.Count(); ++s )
+	{
+		const steve::BlockPos &p = m_RenderSections[s]->pos;
+		steve::AABB box{ p.x * 16.0, p.y * 16.0, p.z * 16.0, p.x * 16.0 + 16, p.y * 16.0 + 17, p.z * 16.0 + 16 };
+		Vector a, b;
+		SteveBoxToSource( box, a, b );
+		mins = mins.Min( a );
+		maxs = maxs.Max( b );
+	}
+	for ( int i = 0; i < m_Fires.Count(); ++i )
+	{
+		const steve::BlockPos &p = m_Fires[i];
+		Vector a, b;
+		SteveBoxToSource( steve::AABB{ (double)p.x - 1, (double)p.y, (double)p.z - 1, p.x + 2.0, p.y + 2.0, p.z + 2.0 }, a, b );
+		mins = mins.Min( a );
+		maxs = maxs.Max( b );
+	}
+	if ( mins.x > maxs.x )
+	{
+		mins.Init( -1, -1, -1 );
+		maxs.Init( 1, 1, 1 );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Message hook
+//-----------------------------------------------------------------------------
+void __MsgFunc_SteveGrid( bf_read &msg )
+{
+	if ( C_SteveGrid::Get() )
+		C_SteveGrid::Get()->ReceiveFragment( msg );
+}
+USER_MESSAGE_REGISTER( SteveGrid );
+
+//-----------------------------------------------------------------------------
+// Primed TNT (TNTRenderer)
+//-----------------------------------------------------------------------------
+static IMaterial *SteveFlashMaterial()
+{
+	static IMaterial *s_pFlash = NULL;
+	if ( !s_pFlash )
+	{
+		KeyValues *pKV = new KeyValues( "UnlitGeneric" );
+		pKV->SetString( "$basetexture", "vgui/white" );
+		pKV->SetInt( "$vertexcolor", 1 );
+		pKV->SetInt( "$vertexalpha", 1 );
+		pKV->SetInt( "$additive", 1 );
+		s_pFlash = materials->CreateMaterial( "__steve_tnt_flash", pKV );
+		if ( s_pFlash )
+			s_pFlash->IncrementReferenceCount();
+	}
+	return s_pFlash;
+}
+
+void C_SteveTntEntity::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	// The entity now moves every frame, so OnDataChanged fires constantly: only a new fuse value is a new tick.
+	if ( m_iFuse != m_iLastFuse )
+	{
+		m_iLastFuse = m_iFuse;
+		m_flFuseReceivedTime = gpGlobals->curtime;
+	}
+}
+
+int C_SteveTntEntity::DrawModel( int flags )
+{
+	const float partial = clamp( ( gpGlobals->curtime - m_flFuseReceivedTime ) / STEVE_TICK_INTERVAL, 0.0f, 1.0f );
+	const steve::PrimedTntLook look = steve::primedTntLook( m_iFuse, partial );
+	std::vector< steve::Quad > quads;
+	steve::appendPrimedTntQuads( SourceToSteve( GetRenderOrigin() ), look.scale, quads );
+	const Vector center = GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f );
+	SteveDrawQuads( quads, center );
+	if ( look.flashAlpha > 0.0f )
+		SteveDrawQuads( quads, center, look.flashAlpha, SteveFlashMaterial() );
+	return 1;
+}
+
+void C_SteveTntEntity::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	const float h = 0.7f * STEVE_BLOCK_HU;
+	mins.Init( -h, -h, -0.2f * STEVE_BLOCK_HU );
+	maxs.Init( h, h, 1.2f * STEVE_BLOCK_HU );
+}
+
+//-----------------------------------------------------------------------------
+// Minecart (MinecartRenderer + MinecartModel)
+//-----------------------------------------------------------------------------
+int C_SteveCartEntity::DrawModel( int flags )
+{
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	if ( !pGrid )
+		return 0;
+	const steve::MinecartPose pose = steve::minecartPose( pGrid->Grid(), SourceToSteve( GetRenderOrigin() ), m_flCartYaw, 0.0f );
+	std::vector< steve::Quad > quads;
+	steve::appendMinecartQuads( pose, quads );
+	SteveDrawQuads( quads, GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f ) );
+	return 1;
+}
+
+void C_SteveCartEntity::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	const float h = STEVE_BLOCK_HU;
+	mins.Init( -h, -h, -0.5f * h );
+	maxs.Init( h, h, 1.5f * h );
+}
+
+//-----------------------------------------------------------------------------
+// Looking at a rail (any class, not crouching, and Steve not holding rails) shows a white wireframe minecart floating on it, like
+// the Engineer's blueprints; right click puts the player in a cart there.
+//-----------------------------------------------------------------------------
+extern steve::HeldItem SteveHeldItem();
+
+static void SteveDrawRideGhost( C_SteveGrid *pGrid )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	if ( !pPlayer || !pPlayer->IsAlive() || ( pPlayer->m_nButtons & IN_DUCK ) )
+		return;
+	// Steve can't board while holding rails (right click lays track), so no ghost then. Other classes have no hotbar.
+	const steve::HeldItem held = pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ? SteveHeldItem() : steve::HeldItem::Sword;
+	if ( held == steve::HeldItem::Rail || held == steve::HeldItem::RailUp || held == steve::HeldItem::RailDown )
+		return;
+	Vector vecForward;
+	AngleVectors( pPlayer->EyeAngles(), &vecForward );
+	const Vector eye = pPlayer->EyePosition();
+	const steve::BlockHitResult hit = pGrid->TraceBlocks( eye, eye + vecForward * 5.0f * STEVE_BLOCK_HU );
+	if ( hit.miss )
+		return;
+	const steve::BlockState rail = pGrid->Grid().getBlockState( hit.blockPos );
+	if ( !rail.isRail() )
+		return;
+	// Minecart yaw runs along the track: 0 for east-west, 90 for north-south.
+	float flYaw = 0.0f;
+	switch ( rail.railShape() )
+	{
+	case steve::RailShape::NorthSouth: case steve::RailShape::AscendingNorth: case steve::RailShape::AscendingSouth:
+		flYaw = 90.0f;
+		break;
+	default:
+		break;
+	}
+	const steve::MinecartPose pose = steve::minecartPose( pGrid->Grid(), steve::Vec3d{ hit.blockPos.x + 0.5, (double)hit.blockPos.y, hit.blockPos.z + 0.5 }, flYaw, 0.0f );
+	std::vector< steve::Quad > quads;
+	steve::appendMinecartQuads( pose, quads );
+	// Hover a little above the track.
+	for ( size_t i = 0; i < quads.size(); ++i )
+		for ( int v = 0; v < 4; ++v )
+			quads[i].v[v].y += 0.12f + 0.04f * sinf( gpGlobals->curtime * 3.0f );
+	IMaterial *pGhost = materials->FindMaterial( "steve/ghost", TEXTURE_GROUP_OTHER );
+	SteveDrawQuads( quads, SteveToSource( pose.position.x, pose.position.y, pose.position.z ), 1.0f, pGhost );
+}
+
+//-----------------------------------------------------------------------------
+// Block-breaking cracks: the destroy_stage overlay on every damaged block, showing how much of its health
+// has been dealt. The server sends the damage (see the SteveDamage message).
+//-----------------------------------------------------------------------------
+// Accumulated damage on blocks, sent by the server (damage from any source or team, and Steve's own mining).
+struct SteveBlockLess
+{
+	bool operator()( const steve::BlockPos &a, const steve::BlockPos &b ) const
+	{
+		return a.x != b.x ? a.x < b.x : a.y != b.y ? a.y < b.y : a.z < b.z;
+	}
+};
+static std::map< steve::BlockPos, float, SteveBlockLess > s_BlockDamage;
+
+static void SteveClearBlockDamage()
+{
+	s_BlockDamage.clear();
+}
+
+void __MsgFunc_SteveDamage( bf_read &msg )
+{
+	const int n = msg.ReadByte();
+	for ( int i = 0; i < n; ++i )
+	{
+		steve::BlockPos pos;
+		pos.x = msg.ReadLong();
+		pos.y = msg.ReadLong();
+		pos.z = msg.ReadLong();
+		const float f = msg.ReadByte() / 100.0f;
+		if ( f <= 0.0f )
+			s_BlockDamage.erase( pos );
+		else
+			s_BlockDamage[pos] = f;
+	}
+}
+USER_MESSAGE_REGISTER( SteveDamage );
+
+static void SteveDrawMiningCracks( C_SteveGrid *pGrid )
+{
+	if ( s_BlockDamage.empty() )
+		return;
+
+	// Each damaged block gets the destroy_stage overlay for how much of its health is gone.
+	std::vector< steve::Quad > stageQuads[10];
+	const float e = 0.004f;
+	for ( std::map< steve::BlockPos, float, SteveBlockLess >::iterator it = s_BlockDamage.begin(); it != s_BlockDamage.end(); )
+	{
+		const steve::BlockPos cell = it->first;
+		if ( pGrid->Grid().getBlockState( cell ).isAir() )
+		{
+			s_BlockDamage.erase( it++ );
+			continue;
+		}
+		const int stage = clamp( (int)( it->second * 10.0f ), 0, 9 );
+		++it;
+
+		// The block's six faces, pushed out a hair.
+		const float x0 = cell.x - e, x1 = cell.x + 1 + e, y0 = cell.y - e, y1 = cell.y + 1 + e, z0 = cell.z - e, z1 = cell.z + 1 + e;
+		struct Face_t { float v[4][3]; float n[3]; };
+		const Face_t faces[6] = {
+			{ { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y0, z1 }, { x0, y0, z1 } }, { 0, -1, 0 } },
+			{ { { x0, y1, z0 }, { x1, y1, z0 }, { x1, y1, z1 }, { x0, y1, z1 } }, { 0, 1, 0 } },
+			{ { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y1, z0 }, { x0, y1, z0 } }, { 0, 0, -1 } },
+			{ { { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 } }, { 0, 0, 1 } },
+			{ { { x0, y0, z0 }, { x0, y0, z1 }, { x0, y1, z1 }, { x0, y1, z0 } }, { -1, 0, 0 } },
+			{ { { x1, y0, z0 }, { x1, y0, z1 }, { x1, y1, z1 }, { x1, y1, z0 } }, { 1, 0, 0 } },
+		};
+		static const float s_UV[4][2] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
+		for ( int f = 0; f < 6; ++f )
+		{
+			steve::Quad q;
+			for ( int i = 0; i < 4; ++i )
+				q.v[i] = steve::MeshVertex{ faces[f].v[i][0], faces[f].v[i][1], faces[f].v[i][2], s_UV[i][0], s_UV[i][1] };
+			// Counter-clockwise from outside, as the drawing expects.
+			const float ax = q.v[1].x - q.v[0].x, ay = q.v[1].y - q.v[0].y, az = q.v[1].z - q.v[0].z;
+			const float bx = q.v[2].x - q.v[0].x, by = q.v[2].y - q.v[0].y, bz = q.v[2].z - q.v[0].z;
+			const float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+			if ( nx * faces[f].n[0] + ny * faces[f].n[1] + nz * faces[f].n[2] < 0.0f )
+			{
+				steve::MeshVertex t = q.v[1];
+				q.v[1] = q.v[3];
+				q.v[3] = t;
+			}
+			q.texture = steve::Texture::Wool;
+			q.color = steve::DyeColor::White;
+			q.face = steve::Direction::Up;
+			q.shade = 1.0f;
+			q.cutout = true;
+			q.doubleSided = false;
+			q.block = cell;
+			stageQuads[stage].push_back( q );
+		}
+	}
+	for ( int stage = 0; stage < 10; ++stage )
+	{
+		if ( stageQuads[stage].empty() )
+			continue;
+		IMaterial *pCrack = materials->FindMaterial( VarArgs( "steve/destroy/stage_%d", stage ), TEXTURE_GROUP_OTHER );
+		const steve::BlockPos &b = stageQuads[stage][0].block;
+		SteveDrawQuads( stageQuads[stage], SteveToSource( b.x + 0.5f, b.y + 0.5f, b.z + 0.5f ), 1.0f, pCrack );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Arrow (ArrowRenderer)
+//-----------------------------------------------------------------------------
+int C_SteveArrowEntity::DrawModel( int flags )
+{
+	std::vector< steve::Quad > quads;
+	steve::appendArrowQuads( SourceToSteve( GetRenderOrigin() ), m_flArrowYaw, m_flArrowPitch, quads );
+	SteveDrawQuads( quads, GetRenderOrigin() );
+	return 1;
+}
+
+void C_SteveArrowEntity::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	const float h = 0.6f * STEVE_BLOCK_HU;
+	mins.Init( -h, -h, -h );
+	maxs.Init( h, h, h );
+}
+
+//-----------------------------------------------------------------------------
+// Ender pearl and ghast fireball (SpriteRenderer): the item sprite facing the camera.
+//-----------------------------------------------------------------------------
+static void SteveAppendSprite( const Vector &vecOrigin, float flSize, steve::Texture texture, std::vector< steve::Quad > &quads )
+{
+	// The camera's axes in grid space (x, z, -y).
+	const Vector &r = CurrentViewRight(), &u = CurrentViewUp();
+	steve::appendBillboardQuads( SourceToSteve( vecOrigin ), flSize, texture, steve::Vec3d{ r.x, r.z, -r.y },
+								 steve::Vec3d{ u.x, u.z, -u.y }, quads );
+}
+
+int C_SteveEnderPearlEntity::DrawModel( int flags )
+{
+	std::vector< steve::Quad > quads;
+	SteveAppendSprite( GetRenderOrigin(), 0.25f, steve::Texture::ItemEnderPearl, quads );	// ThrowableEntity scale
+	SteveDrawQuads( quads, GetRenderOrigin() );
+	return 1;
+}
+
+void C_SteveEnderPearlEntity::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	const float h = 0.25f * STEVE_BLOCK_HU;
+	mins.Init( -h, -h, -h );
+	maxs.Init( h, h, h );
+}
+
+int C_SteveFireballEntity::DrawModel( int flags )
+{
+	// FireballEntity draws its item at scale 2 (one block across) at full brightness, in its team's colour:
+	// it changes when a Pyro reflects it.
+	std::vector< steve::Quad > quads;
+	SteveAppendSprite( GetRenderOrigin(), 1.0f, steve::fireChargeTexture( SteveTeamColor( GetTeamNumber() ) ), quads );
+	if ( quads.empty() )
+		return 0;
+	SteveDrawQuad_t dq;
+	dq.quad = quads[0];
+	dq.color.r = dq.color.g = dq.color.b = dq.color.a = 255;
+	CMatRenderContextPtr pRenderContext( materials );
+	SteveDrawBatch( pRenderContext, SteveMaterial( dq.quad.texture, dq.quad.color ), &dq, 1 );
+	return 1;
+}
+
+void C_SteveFireballEntity::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	const float h = 0.75f * STEVE_BLOCK_HU;
+	mins.Init( -h, -h, -h );
+	maxs.Init( h, h, h );
+}
+
+//-----------------------------------------------------------------------------
+// First person: Minecraft's right arm and the held item (FirstPersonRenderer), drawn by a
+// client-only entity in the view model pass in place of the weapon view model. View space is
+// Minecraft's: +x right, +y up, -z forward, the eye at the origin.
+//-----------------------------------------------------------------------------
+extern float SteveSwingProgress();
+extern int SteveDrawTicks();
+ConVar steve_hand_scale( "steve_hand_scale", "32", FCVAR_ARCHIVE, "Source units per Minecraft block for Steve's first-person hand." );
+ConVar steve_show_arm( "steve_show_arm", "1", FCVAR_ARCHIVE, "Draw Steve's first-person arm." );
+ConVar steve_show_item( "steve_show_item", "1", FCVAR_ARCHIVE, "Draw the held item in Steve's first-person hand." );
+
+class C_SteveHandEntity : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_SteveHandEntity, C_BaseEntity );
+
+	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual const Vector &GetRenderOrigin() OVERRIDE { return MainViewOrigin(); }
+	virtual const QAngle &GetRenderAngles() OVERRIDE { return MainViewAngles(); }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
+	{
+		mins.Init( -64, -64, -64 );
+		maxs.Init( 64, 64, 64 );
+	}
+	virtual int DrawModel( int flags ) OVERRIDE;
+};
+
+static void SteveHandToWorld( std::vector< steve::Quad > &quads )
+{
+	const Vector vecOrigin = MainViewOrigin();
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( MainViewAngles(), &vecForward, &vecRight, &vecUp );
+	const float flScale = steve_hand_scale.GetFloat();
+	for ( size_t i = 0; i < quads.size(); ++i )
+	{
+		for ( int v = 0; v < 4; ++v )
+		{
+			steve::MeshVertex &mv = quads[i].v[v];
+			const Vector world = vecOrigin + vecForward * ( -mv.z * flScale ) + vecRight * ( mv.x * flScale ) + vecUp * ( mv.y * flScale );
+			const steve::Vec3d g = SourceToSteve( world );
+			mv.x = (float)g.x;
+			mv.y = (float)g.y;
+			mv.z = (float)g.z;
+		}
+	}
+}
+
+// Minecraft's first-person bobbing: GameRenderer.applyBobbing (the walk bob) and
+// FirstPersonRenderer's arm sway (the hands lag behind the view), applied in view space.
+static void SteveRotateView( steve::MeshVertex &v, int axis, float flDegrees )
+{
+	const float c = cosf( DEG2RAD( flDegrees ) ), s = sinf( DEG2RAD( flDegrees ) );
+	const float x = v.x, y = v.y, z = v.z;
+	if ( axis == 0 )		{ v.y = y * c - z * s; v.z = y * s + z * c; }
+	else if ( axis == 1 )	{ v.x = x * c + z * s; v.z = -x * s + z * c; }
+	else					{ v.x = x * c - y * s; v.y = x * s + y * c; }
+}
+
+static void SteveApplyHandBob( std::vector< steve::Quad > &quads, C_TFPlayer *pPlayer )
+{
+	static float s_flDist = 0.0f, s_flBob = 0.0f, s_flLastTime = 0.0f, s_flPitchBob = 0.0f, s_flYawBob = 0.0f;
+	const float flNow = gpGlobals->curtime;
+	const float ticks = clamp( ( flNow - s_flLastTime ) / STEVE_TICK_INTERVAL, 0.0f, 4.0f );
+	s_flLastTime = flNow;
+
+	const Vector vel = pPlayer->GetAbsVelocity();
+	const float flBlocksPerTick = FastSqrt( vel.x * vel.x + vel.y * vel.y ) / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL;
+	const bool bGround = pPlayer->GetGroundEntity() != NULL;
+	// distanceWalkedModified grows by 0.6 of the distance walked; cameraYaw eases toward min(speed, 0.1).
+	if ( bGround )
+		s_flDist += flBlocksPerTick * 0.6f * ticks;
+	s_flBob += ( ( bGround ? MIN( flBlocksPerTick, 0.1f ) : 0.0f ) - s_flBob ) * MIN( 1.0f, 0.4f * ticks );
+
+	const QAngle ang = MainViewAngles();
+	const float flPitch = ang.x, flYaw = -ang.y;	// Minecraft's yaw turns the other way
+	if ( s_flYawBob == 0.0f && s_flPitchBob == 0.0f )
+	{
+		s_flPitchBob = flPitch;
+		s_flYawBob = flYaw;
+	}
+	s_flPitchBob += ( flPitch - s_flPitchBob ) * MIN( 1.0f, 0.5f * ticks );
+	s_flYawBob += AngleDiff( flYaw, s_flYawBob ) * MIN( 1.0f, 0.5f * ticks );
+
+	const float f1 = -s_flDist, f2 = s_flBob;
+	const float tx = sinf( f1 * M_PI ) * f2 * 0.5f, ty = -fabsf( cosf( f1 * M_PI ) * f2 );
+	const float rz = sinf( f1 * M_PI ) * f2 * 3.0f, rx = fabsf( cosf( f1 * M_PI - 0.2f ) * f2 ) * 5.0f;
+	const float swayX = ( flPitch - s_flPitchBob ) * 0.1f, swayY = AngleDiff( flYaw, s_flYawBob ) * 0.1f;
+	for ( size_t i = 0; i < quads.size(); ++i )
+	{
+		for ( int v = 0; v < 4; ++v )
+		{
+			steve::MeshVertex &mv = quads[i].v[v];
+			SteveRotateView( mv, 1, swayY );
+			SteveRotateView( mv, 0, swayX );
+			SteveRotateView( mv, 0, rx );
+			SteveRotateView( mv, 2, rz );
+			mv.x += tx;
+			mv.y += ty;
+		}
+	}
+}
+
+int C_SteveHandEntity::DrawModel( int flags )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || C_BasePlayer::ShouldDrawLocalPlayer() )
+		return 0;
+
+	const steve::HeldItem item = SteveHeldItem();
+	const float flSwing = SteveSwingProgress();
+
+	std::vector< steve::Quad > quads;
+	if ( steve_show_arm.GetBool() )
+		steve::appendFirstPersonArmQuads( flSwing, 0.0f, quads );
+	if ( steve_show_item.GetBool() )
+	{
+		steve::HeldPose pose;
+		pose.swingProgress = flSwing;
+		pose.equipProgress = 0.0f;
+		pose.drawTicks = ( item == steve::HeldItem::Bow || item == steve::HeldItem::Crossbow ) ? (float)SteveDrawTicks() : -1.0f;
+		steve::appendHeldItemQuads( item, SteveTeamColor( pPlayer->GetTeamNumber() ), pose, quads );
+	}
+	SteveApplyHandBob( quads, pPlayer );
+	SteveHandToWorld( quads );
+	SteveDrawQuads( quads, MainViewOrigin() );
+	return 1;
+}
+
+// Opaque-pixel masks of the held sprites (written by the asset extractor) so they can be extruded.
+static void SteveLoadSpriteMasks()
+{
+	CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	if ( !filesystem->ReadFile( "scripts/steve_sprite_masks.txt", "GAME", buf ) )
+	{
+		Warning( "steve: scripts/steve_sprite_masks.txt not found; held items will be flat (run tools/extract_minecraft_assets.py)\n" );
+		return;
+	}
+	int nLoaded = 0;
+	buf.PutChar( '\0' );
+	const char *p = (const char *)buf.Base();
+	while ( p && *p )
+	{
+		const char *pEnd = strchr( p, '\n' );
+		const int len = pEnd ? (int)( pEnd - p ) : (int)strlen( p );
+		char name[64];
+		int w = 0, h = 0, used = 0;
+		if ( len > 0 && sscanf( p, "%63s %d %d%n", name, &w, &h, &used ) == 3 && w > 0 && h > 0 )
+		{
+			const char *pBits = p + used;
+			while ( pBits < p + len && *pBits == ' ' )
+				++pBits;
+			if ( p + len - pBits >= w * h )
+			{
+				std::vector< unsigned char > opaque( (size_t)w * h );
+				for ( int i = 0; i < w * h; ++i )
+					opaque[i] = pBits[i] == '1';
+				steve::setSpriteMask( name, w, h, opaque );
+				++nLoaded;
+				DevMsg( "steve: sprite mask %s %dx%d\n", name, w, h );
+			}
+		}
+		p = pEnd ? pEnd + 1 : NULL;
+	}
+	Msg( "steve: loaded %d held-item sprite masks\n", nLoaded );
+}
+
+//-----------------------------------------------------------------------------
+// Placement preview: a white silhouette of the held block in the cell a right click would place it in.
+// The server's checks run here through the shared helpers (steve_grid.h), except no-build zones,
+// which the client can't see. A client-only translucent entity so it draws even with no blocks in view.
+//-----------------------------------------------------------------------------
+ConVar steve_place_preview( "steve_place_preview", "1", FCVAR_ARCHIVE, "Show a silhouette where the held block would be placed." );
+
+class CSteveClientPlacement : public steve::PlacementWorld
+{
+public:
+	explicit CSteveClientPlacement( C_TFPlayer *pPlayer ) : m_pPlayer( pPlayer ) {}
+	virtual bool isPlayerInside( const steve::AABB &box ) const OVERRIDE { return Steve_PlayerInBox( box ); }
+	virtual bool isNoBuildZone( const steve::BlockPos & ) const OVERRIDE { return false; }
+	virtual bool intersectsWorldGeometry( const steve::AABB &box ) const OVERRIDE { return Steve_IntersectsWorldGeometry( box ); }
+	virtual bool worldSupportsFloor( const steve::BlockPos &cell ) const OVERRIDE { return Steve_WorldSupportsFloor( cell ); }
+	virtual bool canAfford( steve::BlockState state ) const OVERRIDE
+	{
+		return m_pPlayer->GetAmmoCount( TF_AMMO_METAL ) >= Steve_CostOf( state );
+	}
+private:
+	C_TFPlayer *m_pPlayer;
+};
+
+class C_StevePlaceGhost : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_StevePlaceGhost, C_BaseEntity );
+
+	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual const Vector &GetRenderOrigin() OVERRIDE { return MainViewOrigin(); }
+	virtual const QAngle &GetRenderAngles() OVERRIDE { return vec3_angle; }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
+	{
+		// Anything within reach of the eye.
+		const float r = 16.0f * STEVE_BLOCK_HU;
+		mins.Init( -r, -r, -r );
+		maxs.Init( r, r, r );
+	}
+	virtual int DrawModel( int flags ) OVERRIDE;
+};
+
+int C_StevePlaceGhost::DrawModel( int flags )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	if ( !steve_place_preview.GetBool() || !pGrid || !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		return 0;
+	steve::BlockType type;
+	steve::RailSlope slope = steve::RailSlope::Flat;
+	switch ( SteveHeldItem() )
+	{
+	case steve::HeldItem::Wool: type = steve::BlockType::Wool; break;
+	case steve::HeldItem::Tnt: type = steve::BlockType::Tnt; break;
+	case steve::HeldItem::Rail: type = steve::BlockType::Rail; break;
+	case steve::HeldItem::RailUp: type = steve::BlockType::Rail; slope = steve::RailSlope::Up; break;
+	case steve::HeldItem::RailDown: type = steve::BlockType::Rail; slope = steve::RailSlope::Down; break;
+	default: return 0;
+	}
+	// Right-clicking a rail with anything but rails rides it (steve_weapons_server.cpp), so nothing is placed.
+	steve::PlacementHit aim;
+	if ( type != steve::BlockType::Rail && !( pPlayer->m_nButtons & IN_DUCK ) && Steve_PointedAt( pPlayer, aim ) &&
+		 aim.layer == steve::PlacementHit::Layer::Grid && pGrid->Grid().getBlockState( aim.gridPos ).isRail() )
+		return 0;
+
+	const steve::BlockState state = steve::stateForPlacement( type, steve::DyeColor::White );
+	CSteveClientPlacement world( pPlayer );
+	steve::PlacementHit used;
+	steve::BlockPos cell;
+	if ( Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope ) != steve::PlaceResult::Placed )
+		return 0;
+
+	std::vector< steve::Quad > quads;
+	steve::appendBlockQuads( NULL, cell, state, quads );
+	// Grow it a hair about the cell centre so it doesn't z-fight with neighbouring blocks or the floor.
+	const float cx = cell.x + 0.5f, cy = cell.y + 0.5f, cz = cell.z + 0.5f, k = 1.004f;
+	for ( size_t i = 0; i < quads.size(); ++i )
+		for ( int v = 0; v < 4; ++v )
+		{
+			steve::MeshVertex &mv = quads[i].v[v];
+			mv.x = cx + ( mv.x - cx ) * k;
+			mv.y = cy + ( mv.y - cy ) * k;
+			mv.z = cz + ( mv.z - cz ) * k;
+		}
+	IMaterial *pWhite = materials->FindMaterial( "steve/place_ghost", TEXTURE_GROUP_OTHER );
+	SteveDrawQuads( quads, SteveCellCenter( cell ), 1.0f, pWhite );
+	return 1;
+}
+
+static C_StevePlaceGhost *s_pStevePlaceGhost = NULL;
+
+static C_SteveHandEntity *s_pSteveHand = NULL;
+
+class CSteveHandSystem : public CAutoGameSystemPerFrame
+{
+public:
+	CSteveHandSystem() : CAutoGameSystemPerFrame( "CSteveHandSystem" ) {}
+	// The hand and the placement preview sit at the camera, but the leaf system files a renderable
+	// under the map leaves it was in when last told it moved, and only draws it while those leaves
+	// are visible. Without this they stay filed where the camera was at level start, and show only
+	// while looking toward that spot.
+	virtual void PreRender() OVERRIDE
+	{
+		if ( s_pSteveHand && s_pSteveHand->RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+			ClientLeafSystem()->RenderableChanged( s_pSteveHand->RenderHandle() );
+		if ( s_pStevePlaceGhost && s_pStevePlaceGhost->RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+			ClientLeafSystem()->RenderableChanged( s_pStevePlaceGhost->RenderHandle() );
+	}
+	virtual bool Init() OVERRIDE
+	{
+		SteveLoadSpriteMasks();
+		return true;
+	}
+	virtual void LevelInitPostEntity() OVERRIDE
+	{
+		s_pSteveHand = new C_SteveHandEntity;
+		if ( !s_pSteveHand->InitializeAsClientEntity( NULL, RENDER_GROUP_VIEW_MODEL_OPAQUE ) )
+		{
+			s_pSteveHand->Release();
+			s_pSteveHand = NULL;
+		}
+		s_pStevePlaceGhost = new C_StevePlaceGhost;
+		if ( !s_pStevePlaceGhost->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+		{
+			s_pStevePlaceGhost->Release();
+			s_pStevePlaceGhost = NULL;
+		}
+	}
+	virtual void LevelShutdownPreEntity() OVERRIDE
+	{
+		if ( s_pSteveHand )
+		{
+			s_pSteveHand->Release();
+			s_pSteveHand = NULL;
+		}
+		if ( s_pStevePlaceGhost )
+		{
+			s_pStevePlaceGhost->Release();
+			s_pStevePlaceGhost = NULL;
+		}
+	}
+};
+static CSteveHandSystem s_SteveHandSystem;
+
+//-----------------------------------------------------------------------------
+// Steve as a player: Minecraft's PlayerModel drawn in place of the studio model.
+// The studio model (Engineer's) still supplies the hitboxes and animation state.
+//-----------------------------------------------------------------------------
+int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
+{
+	// Walk cycle: LivingEntity.updateLimbSwing advances the swing by roughly four
+	// times the blocks walked, and eases the amount toward min(4 * speed, 1).
+	struct Limb_t { float flSwing; float flAmount; float flLastTime; };
+	static Limb_t s_Limbs[ MAX_PLAYERS + 1 ];
+	Limb_t &limb = s_Limbs[ clamp( pPlayer->entindex(), 0, MAX_PLAYERS ) ];
+	const float flNow = gpGlobals->curtime;
+	const float flDt = clamp( flNow - limb.flLastTime, 0.0f, 0.1f );
+	limb.flLastTime = flNow;
+	const Vector vel = pPlayer->GetAbsVelocity();
+	const float flBlocksPerTick = FastSqrt( vel.x * vel.x + vel.y * vel.y ) / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL;
+	const float flTarget = MIN( flBlocksPerTick * 4.0f, 1.0f );
+	limb.flAmount += ( flTarget - limb.flAmount ) * MIN( 1.0f, flDt / STEVE_TICK_INTERVAL * 0.4f );
+	limb.flSwing += limb.flAmount * ( flDt / STEVE_TICK_INTERVAL );
+
+	// Source yaw (0 = +X, counter-clockwise) to Minecraft yaw (0 = south, +Z): mc = -90 - yaw.
+	const QAngle angEye = pPlayer->EyeAngles();
+	steve::PlayerPose pose;
+	pose.position = SourceToSteve( pPlayer->GetRenderOrigin() );
+	pose.bodyYaw = -90.0f - pPlayer->GetRenderAngles().y;
+	pose.headYaw = -AngleNormalize( angEye.y - pPlayer->GetRenderAngles().y );
+	pose.headPitch = angEye.x;
+	pose.limbSwing = limb.flSwing;
+	pose.limbSwingAmount = limb.flAmount;
+	pose.ageInTicks = flNow / STEVE_TICK_INTERVAL;
+
+	// Crouching is Minecraft's sneaking pose. His default taunt is the same pose toggled quickly:
+	// down for the first half of each cycle, up for the second.
+	static float s_flTauntStart[ MAX_PLAYERS + 1 ];
+	static bool s_bTaunting[ MAX_PLAYERS + 1 ];
+	const int iIndex = clamp( pPlayer->entindex(), 0, MAX_PLAYERS );
+	const bool bTaunting = pPlayer->m_Shared.InCond( TF_COND_TAUNTING );
+	if ( bTaunting && !s_bTaunting[iIndex] )
+		s_flTauntStart[iIndex] = flNow;
+	s_bTaunting[iIndex] = bTaunting;
+	if ( bTaunting )
+	{
+		const float flTaunt = flNow - s_flTauntStart[iIndex];
+		pose.sneaking = flTaunt < STEVE_TAUNT_DURATION && fmodf( flTaunt, STEVE_TAUNT_CYCLE_TIME ) < STEVE_TAUNT_CYCLE_TIME * 0.5f;
+	}
+	else
+	{
+		pose.sneaking = ( pPlayer->GetFlags() & FL_DUCKING ) != 0;
+	}
+
+	std::vector< steve::Quad > quads;
+	steve::appendPlayerQuads( pose, quads );
+	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ) );
+	return 1;
+}
+
+// Steve's mobs (c_steve_mob.cpp): the ported model, lit at the mob's middle, red while hurt or dying.
+int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt )
+{
+	std::vector< steve::Quad > quads;
+	steve::appendMobQuads( type, pose, quads );
+	SteveDrawQuads( quads, vecLightPos, 1.0f, NULL, bHurt );
+	return 1;
+}
+
+// Steve's corpse: the body topples over about his feet like Minecraft's death animation, then lies there.
+// flSeconds is the time since he died.
+int SteveDrawCorpse( const Vector &vecOrigin, const QAngle &angBody, float flHeadPitch, float flSeconds )
+{
+	steve::PlayerPose pose;
+	pose.position = SourceToSteve( vecOrigin );
+	pose.bodyYaw = -90.0f - angBody.y;
+	pose.headYaw = 0.0f;
+	pose.headPitch = flHeadPitch;
+	pose.limbSwing = 0.0f;
+	pose.limbSwingAmount = 0.0f;
+	pose.ageInTicks = 0.0f;	// no idle sway on a dead body
+	pose.deathTicks = MAX( flSeconds, 0.0f ) / STEVE_TICK_INTERVAL;
+
+	std::vector< steve::Quad > quads;
+	steve::appendPlayerQuads( pose, quads );
+	SteveDrawQuads( quads, vecOrigin + Vector( 0, 0, STEVE_BLOCK_HU ) );
+	return 1;
+}
+
+CON_COMMAND( steve_client_status, "Print Steve's client-side grid state." )
+{
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	if ( !pGrid )
+	{
+		Msg( "steve_client_status: no grid entity\n" );
+		return;
+	}
+	int blocks = 0;
+	const std::vector< steve::BlockPos > sections = pGrid->Grid().nonEmptySections();
+	for ( size_t i = 0; i < sections.size(); ++i )
+		blocks += pGrid->Grid().section( sections[i] )->nonEmptyBlockCount();
+	Msg( "steve_client_status: client sections=%d blocks=%d\n", (int)sections.size(), blocks );
+}
+
+//-----------------------------------------------------------------------------
+// Class select: Steve's blocky model, drawn by a vgui panel in place of the studio model panel.
+// The quads are projected with a small orthographic camera and painted back to front.
+//-----------------------------------------------------------------------------
+class CSteveModelPanel : public vgui::Panel
+{
+	DECLARE_CLASS_SIMPLE( CSteveModelPanel, vgui::Panel );
+public:
+	CSteveModelPanel( vgui::Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName ), m_iTexture( -1 )
+	{
+		SetPaintBackgroundEnabled( false );
+		SetMouseInputEnabled( false );
+	}
+
+	virtual void Paint() OVERRIDE
+	{
+		if ( m_iTexture == -1 )
+		{
+			m_iTexture = vgui::surface()->CreateNewTextureID();
+			vgui::surface()->DrawSetTextureFile( m_iTexture, SteveMaterialName( steve::Texture::Steve, steve::DyeColor::White ), true, false );
+		}
+
+		steve::PlayerPose pose;
+		pose.position = steve::Vec3d{ 0, 0, 0 };
+		pose.bodyYaw = sinf( gpGlobals->realtime * 0.8f ) * 28.0f - 20.0f;
+		pose.headYaw = 0.0f;
+		pose.headPitch = 0.0f;
+		pose.limbSwing = 0.0f;
+		pose.limbSwingAmount = 0.0f;
+		pose.ageInTicks = gpGlobals->realtime * 20.0f;
+		std::vector< steve::Quad > quads;
+		steve::appendPlayerQuads( pose, quads );
+
+		int w, h;
+		GetSize( w, h );
+		// Steve is 1.8 blocks tall; the panel is sized for TF2's big class models, so draw him at about half its height.
+		const float flScale = h / 3.6f;
+		const float cx = w * 0.5f, cy = h * 0.82f;
+
+		// Back to front by the face's mean depth (+z is toward the viewer).
+		std::vector< std::pair< float, size_t > > order;
+		for ( size_t i = 0; i < quads.size(); ++i )
+		{
+			const steve::Quad &q = quads[i];
+			float z = 0.0f;
+			for ( int v = 0; v < 4; ++v )
+				z += q.v[v].z;
+			order.push_back( std::make_pair( z * 0.25f, i ) );
+		}
+		std::sort( order.begin(), order.end() );
+
+		vgui::surface()->DrawSetTexture( m_iTexture );
+		for ( size_t k = 0; k < order.size(); ++k )
+		{
+			const steve::Quad &q = quads[ order[k].second ];
+			// Counter-clockwise on screen (y up) faces the viewer.
+			const float ax = q.v[1].x - q.v[0].x, ay = q.v[1].y - q.v[0].y;
+			const float bx = q.v[2].x - q.v[0].x, by = q.v[2].y - q.v[0].y;
+			if ( !q.doubleSided && ax * by - ay * bx <= 0.0f )
+				continue;
+			vgui::Vertex_t verts[4];
+			for ( int v = 0; v < 4; ++v )
+			{
+				verts[v].Init( Vector2D( cx + q.v[v].x * flScale, cy - q.v[v].y * flScale ), Vector2D( q.v[v].u, q.v[v].v ) );
+			}
+			const int c = (int)clamp( q.shade * 255.0f, 0.0f, 255.0f );
+			vgui::surface()->DrawSetColor( c, c, c, 255 );
+			vgui::surface()->DrawTexturedPolygon( 4, verts );
+		}
+	}
+
+private:
+	int m_iTexture;
+};
+
+vgui::Panel *SteveCreateModelPanel( vgui::Panel *pParent )
+{
+	return new CSteveModelPanel( pParent, "SteveModel" );
+}

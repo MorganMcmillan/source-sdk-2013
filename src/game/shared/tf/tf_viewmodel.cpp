@@ -270,6 +270,10 @@ int CTFViewModel::DrawModel( int flags )
 		 return 0;
 	}
 
+	// Steve: Minecraft's arm and held item replace the weapon view model (see C_SteveHandEntity).
+	if ( pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		return 0;
+
 	return BaseClass::DrawModel( flags );
 }
 

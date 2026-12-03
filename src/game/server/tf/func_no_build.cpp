@@ -206,6 +206,26 @@ bool CFuncNoBuild::PreventsBuildOf( int iObjectType )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Steve's blocks aren't a CBaseObject, so PointInNoBuild (which needs
+// one) can't be used. Any active no-build zone blocks them, whatever
+// AllowSentry/AllowDispenser say, unless it only denies the other team.
+//-----------------------------------------------------------------------------
+bool PointInNoBuildForSteve( const Vector &vecPoint, int iBuilderTeam )
+{
+	for ( int i = 0; i < IFuncNoBuildAutoList::AutoList().Count(); ++i )
+	{
+		CFuncNoBuild *pNoBuild = static_cast< CFuncNoBuild* >( IFuncNoBuildAutoList::AutoList()[i] );
+		if ( pNoBuild->GetActive() && pNoBuild->PointIsWithin( vecPoint ) )
+		{
+			const int nDenyTeam = pNoBuild->GetTeamNumber();
+			if ( !nDenyTeam || nDenyTeam == iBuilderTeam )
+				return true;
+		}
+	}
+	return false;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Does a nobuild zone prevent us from building?
 //-----------------------------------------------------------------------------
 bool PointInNoBuild( const Vector &vecBuildOrigin, const CBaseObject* pObj )

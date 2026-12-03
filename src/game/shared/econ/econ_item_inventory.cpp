@@ -1690,6 +1690,12 @@ void CPlayerInventory::SOCacheSubscribed( const CSteamID & steamIDOwner, GCSDK::
 		return;
 	}
 
+#if defined( TF_DLL ) || defined( TF_CLIENT_DLL )
+	// Steve: everyone owns a non-tradable copy of each of Steve's items (steve/steve_items.h).
+	extern void SteveAddVirtualItems( GCSDK::CSharedObjectCache *pCache, const CSteamID &steamIDOwner );
+	SteveAddVirtualItems( m_pSOCache, m_OwnerID );
+#endif
+
 	// add all the items already in the inventory
 	CSharedObjectTypeCache *pTypeCache = m_pSOCache->FindTypeCache( CEconItem::k_nTypeID );
 	if( pTypeCache )

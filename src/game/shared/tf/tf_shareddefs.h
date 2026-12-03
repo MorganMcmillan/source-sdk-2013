@@ -213,8 +213,9 @@ enum ETFClass
 	TF_CLASS_PYRO,
 	TF_CLASS_SPY,
 	TF_CLASS_ENGINEER,		
+	TF_CLASS_STEVE,			// Steve (builder class, TF2 Realms)
 
-	// Add any new classes after Engineer
+	// Add any new classes after Steve
 	TF_CLASS_CIVILIAN,		// TF_LAST_NORMAL_CLASS
 	TF_CLASS_COUNT_ALL,
 
@@ -514,6 +515,7 @@ enum ETFWeaponType
 	TF_WEAPON_JAR_GAS,
 	TF_WEAPON_GRENADE_JAR_GAS,
 	TF_WEAPON_FLAME_BALL,
+	TF_WEAPON_STEVE,			// Steve's items (steve/tf_weapon_steve.h)
 
 
 	//
@@ -636,7 +638,12 @@ extern const char *g_pszInvasionMaps[];
 bool IsPlayingInvasionMap( void );
 
 #define SCOREBOARD_DOMINATION_ICONS		17
-#define SCOREBOARD_CLASS_ICONS			19
+// Scoreboard class icons: [0] none, [1..10] alive (Steve is 10), [11..20] dead (alive + SCOREBOARD_DEAD_ICON_OFFSET),
+// then Steve's RED-team art, which the scoreboard picks for RED players because his stock icon is BLU.
+#define SCOREBOARD_CLASS_ICONS			23
+#define SCOREBOARD_DEAD_ICON_OFFSET		10
+#define SCOREBOARD_STEVE_RED_ICON		21
+#define SCOREBOARD_STEVE_RED_DEAD_ICON	22
 #define SCOREBOARD_PING_ICONS			6
 
 extern const char *g_pszClassIcons[];

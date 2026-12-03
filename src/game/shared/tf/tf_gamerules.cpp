@@ -173,6 +173,7 @@ static int g_TauntCamRagdollAchievements[] =
 	0,		// TF_CLASS_PYRO,
 	ACHIEVEMENT_TF_SPY_FREEZECAM_FLICK,		// TF_CLASS_SPY,
 	0,		// TF_CLASS_ENGINEER,
+	0,		// TF_CLASS_STEVE,
 
 	0,		// TF_CLASS_CIVILIAN,
 	0,		// TF_CLASS_COUNT_ALL,
@@ -191,6 +192,7 @@ static int g_TauntCamAchievements[] =
 	ACHIEVEMENT_TF_PYRO_FREEZECAM_TAUNTS,		// TF_CLASS_PYRO,
 	0,		// TF_CLASS_SPY,
 	ACHIEVEMENT_TF_ENGINEER_FREEZECAM_TAUNT,	// TF_CLASS_ENGINEER,
+	0,		// TF_CLASS_STEVE,
 	0,		// TF_CLASS_CIVILIAN,
 	0,		// TF_CLASS_COUNT_ALL,
 };
@@ -209,6 +211,7 @@ static int g_TauntCamAchievements2[] =
 	0,		// TF_CLASS_PYRO,
 	0,		// TF_CLASS_SPY,
 	0,		// TF_CLASS_ENGINEER,
+	0,		// TF_CLASS_STEVE,
 
 	0,		// TF_CLASS_CIVILIAN,
 	0,		// TF_CLASS_COUNT_ALL,
@@ -1355,7 +1358,7 @@ static CViewVectors g_TFViewVectors(
 	Vector( 0, 0, 14 )		//VEC_DEAD_VIEWHEIGHT (m_vDeadViewHeight) dead view height
 );							
 
-Vector g_TFClassViewVectors[11] =
+Vector g_TFClassViewVectors[TF_CLASS_COUNT_ALL] =
 {
 	Vector( 0, 0, 72 ),		// TF_CLASS_UNDEFINED
 
@@ -1368,6 +1371,7 @@ Vector g_TFClassViewVectors[11] =
 	Vector( 0, 0, 68 ),		// TF_CLASS_PYRO,
 	Vector( 0, 0, 75 ),		// TF_CLASS_SPY,
 	Vector( 0, 0, 68 ),		// TF_CLASS_ENGINEER,
+	Vector( 0, 0, 77.76 ),	// TF_CLASS_STEVE, 1.62 blocks
 
 	Vector( 0, 0, 65 ),		// TF_CLASS_CIVILIAN,		// TF_LAST_NORMAL_CLASS
 };
@@ -5664,8 +5668,14 @@ public:
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void SteveGrid_OnRadiusDamage( const CTakeDamageInfo &info, const Vector &vecSrc, float flRadius ); // steve_grid_server.cpp
+
 void CTFGameRules::RadiusDamage( CTFRadiusDamageInfo &info )
 {
+	// Steve: explosions damage the blocks in their radius (the grid is one
+	// map-sized entity, so the per-entity line-of-sight test below can't).
+	SteveGrid_OnRadiusDamage( *info.dmgInfo, info.vecSrc, info.flRadius );
+
 	float flRadSqr = (info.flRadius * info.flRadius);
 
 	int iDamageEnemies = 0;
@@ -6647,6 +6657,13 @@ bool CTFGameRules::ApplyOnDamageModifyRules( CTakeDamageInfo &info, CBaseEntity 
 		//{
 		//	Warning( "            Val: %.2f\n", flRandomRangeVal );
 		//}
+
+		// Steve: a ghast fireball has no launcher weapon but explodes like a rocket, so it gets the
+		// rocket launcher's half short-range bonus below.
+		if ( !pWeapon && flRandomRangeVal > 0.5 && info.GetInflictor() && FClassnameIs( info.GetInflictor(), "steve_fireball" ) )
+		{
+			flRandomDamage *= 0.5f;
+		}
 
 		// Weapon Based Damage Mod
 		if ( pWeapon && pAttacker && pAttacker->IsPlayer() )
@@ -11311,6 +11328,7 @@ static kill_eater_event_t g_eClassKillEvents[] =
 	kKillEaterEvent_PyroKill,					// TF_CLASS_PYRO
 	kKillEaterEvent_SpyKill,					// TF_CLASS_SPY
 	kKillEaterEvent_EngineerKill,				// TF_CLASS_ENGINEER
+	kKillEaterEvent_EngineerKill,				// TF_CLASS_STEVE (shares the Engineer kill-eater event)
 };
 COMPILE_TIME_ASSERT( ARRAYSIZE( g_eClassKillEvents ) == (TF_LAST_NORMAL_CLASS - TF_FIRST_NORMAL_CLASS) );
 
@@ -11326,6 +11344,7 @@ static kill_eater_event_t g_eRobotClassKillEvents[] =
 	kKillEaterEvent_RobotPyroKill,					// TF_CLASS_PYRO
 	kKillEaterEvent_RobotSpyKill,					// TF_CLASS_SPY
 	kKillEaterEvent_RobotEngineerKill,				// TF_CLASS_ENGINEER
+	kKillEaterEvent_RobotEngineerKill,				// TF_CLASS_STEVE
 };
 COMPILE_TIME_ASSERT( ARRAYSIZE( g_eRobotClassKillEvents ) == (TF_LAST_NORMAL_CLASS - TF_FIRST_NORMAL_CLASS) );
 

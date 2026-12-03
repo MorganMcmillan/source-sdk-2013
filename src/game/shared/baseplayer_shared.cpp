@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "steve/steve_hull.h"
 #include "movevars_shared.h"
 #include "util_shared.h"
 #include "datacache/imdlcache.h"
@@ -363,6 +364,9 @@ Vector CBasePlayer::EyePosition( )
 //-----------------------------------------------------------------------------
 const Vector CBasePlayer::GetPlayerMins( void ) const
 {
+	Vector vecSteveMins, vecSteveMaxs;
+	if ( !IsObserver() && Steve_PlayerHull( this, ( GetFlags() & FL_DUCKING ) != 0, vecSteveMins, vecSteveMaxs ) )
+		return vecSteveMins;
 	if ( IsObserver() )
 	{
 		return VEC_OBS_HULL_MIN_SCALED( this );	
@@ -387,6 +391,9 @@ const Vector CBasePlayer::GetPlayerMins( void ) const
 //-----------------------------------------------------------------------------
 const Vector CBasePlayer::GetPlayerMaxs( void ) const
 {	
+	Vector vecSteveMins, vecSteveMaxs;
+	if ( !IsObserver() && Steve_PlayerHull( this, ( GetFlags() & FL_DUCKING ) != 0, vecSteveMins, vecSteveMaxs ) )
+		return vecSteveMaxs;
 	if ( IsObserver() )
 	{
 		return VEC_OBS_HULL_MAX_SCALED( this );	
@@ -1840,9 +1847,9 @@ void CBasePlayer::SharedSpawn()
 	SetSequence( SelectWeightedSequence( ACT_IDLE ) );
 
 	if ( GetFlags() & FL_DUCKING ) 
-		SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
+		SetCollisionBounds( Steve_HullMin( this, true ), Steve_HullMax( this, true ) );
 	else
-		SetCollisionBounds( VEC_HULL_MIN, VEC_HULL_MAX );
+		SetCollisionBounds( Steve_HullMin( this, false ), Steve_HullMax( this, false ) );
 
 	// dont let uninitialized value here hurt the player
 	m_Local.m_flFallVelocity = 0;

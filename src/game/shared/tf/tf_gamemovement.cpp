@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================
 #include "cbase.h"
+#include "steve/steve_hull.h"
 #include "gamemovement.h"
 #include "tf_gamerules.h"
 #include "tf_shareddefs.h"
@@ -96,6 +97,8 @@ extern ConVar mp_tournament_readymode_countdown;
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+ConVar steve_jump_height_scale( "steve_jump_height_scale", "1.2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Steve's jump height relative to the other classes." );
+
 class CTFGameMovement : public CGameMovement
 {
 public:
@@ -196,8 +199,48 @@ void CTFGameMovement::PlayerMove()
 	if ( m_pTFPlayer->m_Shared.InCond( TF_COND_LOST_FOOTING ) )
 		{ mv->m_flClientMaxSpeed = mv->m_flMaxSpeed; }
 
+	// Steve sneaks like Minecraft: crouching on the ground never carries him off an edge
+	// (Entity.maybeBackOffFromEdge).
+	const bool bSteveSneak = m_pTFPlayer->IsPlayerClass( TF_CLASS_STEVE ) && ( mv->m_nButtons & IN_DUCK ) && !( mv->m_nButtons & IN_JUMP ) &&
+							 m_pTFPlayer->GetGroundEntity() != NULL;
+	const Vector vecSneakStart = mv->GetAbsOrigin();
+
 	// call base class to do movement
 	BaseClass::PlayerMove();
+
+	if ( bSteveSneak )
+	{
+		const float flStepDown = 18.0f;
+		trace_t trSupport;
+		const Vector vecEnd = mv->GetAbsOrigin();
+		TracePlayerBBox( vecEnd, vecEnd - Vector( 0, 0, flStepDown ), PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, trSupport );
+		if ( trSupport.fraction >= 1.0f && !trSupport.startsolid )
+		{
+			// Nothing underneath: keep whichever axes still have ground, as Minecraft does per axis.
+			Vector vecFix = vecSneakStart;
+			const Vector candX( vecEnd.x, vecSneakStart.y, vecSneakStart.z ), candY( vecSneakStart.x, vecEnd.y, vecSneakStart.z );
+			Vector vecVel = mv->m_vecVelocity;
+			const Vector *pCands[2] = { &candX, &candY };
+			for ( int i = 0; i < 2; ++i )
+			{
+				TracePlayerBBox( *pCands[i], *pCands[i] - Vector( 0, 0, flStepDown ), PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, trSupport );
+				if ( trSupport.fraction < 1.0f || trSupport.startsolid )
+				{
+					vecFix = *pCands[i];
+					if ( i == 0 ) vecVel.y = 0; else vecVel.x = 0;
+					break;
+				}
+			}
+			if ( vecFix == vecSneakStart )
+			{
+				vecVel.x = 0;
+				vecVel.y = 0;
+			}
+			mv->SetAbsOrigin( vecFix );
+			mv->m_vecVelocity = vecVel;
+			CategorizePosition();
+		}
+	}
 
 	// handle player's interaction with water
 	int nNewWaterLevel = m_pTFPlayer->GetWaterLevel();
@@ -250,7 +293,7 @@ void CTFGameMovement::PlayerMove()
 //-----------------------------------------------------------------------------
 Vector CTFGameMovement::GetPlayerViewOffset( bool ducked ) const
 {
-	return ( ( ducked ) ? ( VEC_DUCK_VIEW_SCALED( m_pTFPlayer ) ) : ( m_pTFPlayer->GetClassEyeHeight() ) );
+	return ( ( ducked ) ? ( Steve_DuckView( m_pTFPlayer, VEC_DUCK_VIEW_SCALED( m_pTFPlayer ) ) ) : ( m_pTFPlayer->GetClassEyeHeight() ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -1312,6 +1355,12 @@ bool CTFGameMovement::CheckJumpButton()
 		flJumpMod *= 1.8f;
 	}
 	
+	// Steve jumps higher so he can pillar up. Jump height goes with the square of the launch speed.
+	if ( m_pTFPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		flJumpMod *= sqrtf( MAX( steve_jump_height_scale.GetFloat(), 0.0f ) );
+	}
+
 	float flMul = ( 289.0f * flJumpMod ) * flGroundFactor;
 
 	// Save the current z velocity.
@@ -2197,6 +2246,10 @@ void CTFGameMovement::AirMove( void )
 	VectorSubtract( mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
 }
 
+// Steve: merges the block grid into a player-movement trace (steve_grid.cpp). The engine's own client-side trace
+// does not reach the grid, so prediction would otherwise walk through blocks the server stops you at.
+extern void SteveGrid_MergeTrace( const Ray_t &ray, unsigned int fMask, trace_t &pm );
+
 extern void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vector& minsSrc,
 							  const Vector& maxsSrc, IHandleEntity *player, unsigned int fMask,
 							  int collisionGroup, trace_t& pm );
@@ -2300,6 +2353,7 @@ CBaseHandle CTFGameMovement::TestPlayerPosition( const Vector& pos, int collisio
 	
 	CTraceFilterObject traceFilter( mv->m_nPlayerHandle.Get(), collisionGroup );
 	enginetrace->TraceRay( ray, PlayerSolidMask(), &traceFilter, &pm );
+	SteveGrid_MergeTrace( ray, PlayerSolidMask(), pm );
 
 	if ( (pm.contents & PlayerSolidMask()) && pm.m_pEnt )
 	{
@@ -2316,15 +2370,20 @@ CBaseHandle CTFGameMovement::TestPlayerPosition( const Vector& pos, int collisio
 //-----------------------------------------------------------------------------
 void CTFGameMovement::TracePlayerBBox( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm )
 {
-	if( tf_solidobjects.GetBool() == false )
-		return BaseClass::TracePlayerBBox( start, end, fMask, collisionGroup, pm );
-
 	Ray_t ray;
 	ray.Init( start, end, GetPlayerMins(), GetPlayerMaxs() );
+
+	if( tf_solidobjects.GetBool() == false )
+	{
+		BaseClass::TracePlayerBBox( start, end, fMask, collisionGroup, pm );
+		SteveGrid_MergeTrace( ray, fMask, pm );
+		return;
+	}
 	
 	CTraceFilterObject traceFilter( mv->m_nPlayerHandle.Get(), collisionGroup );
 
 	enginetrace->TraceRay( ray, fMask, &traceFilter, &pm );
+	SteveGrid_MergeTrace( ray, fMask, pm );
 }
 
 //-----------------------------------------------------------------------------

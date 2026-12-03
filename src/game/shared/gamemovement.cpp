@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================//
 #include "cbase.h"
+#include "steve/steve_hull.h"
 #include "gamemovement.h"
 #include "in_buttons.h"
 #include <stdarg.h>
@@ -708,6 +709,9 @@ bool CGameMovement::CheckInterval( IntervalType_t type )
 //-----------------------------------------------------------------------------
 Vector CGameMovement::GetPlayerMins( bool ducked ) const
 {
+	Vector vecSteveMins, vecSteveMaxs;
+	if ( Steve_PlayerHull( player, ducked, vecSteveMins, vecSteveMaxs ) )
+		return vecSteveMins;
 	return ducked ? VEC_DUCK_HULL_MIN_SCALED( player ) : VEC_HULL_MIN_SCALED( player );
 }
 
@@ -718,6 +722,9 @@ Vector CGameMovement::GetPlayerMins( bool ducked ) const
 //-----------------------------------------------------------------------------
 Vector CGameMovement::GetPlayerMaxs( bool ducked ) const
 {	
+	Vector vecSteveMins, vecSteveMaxs;
+	if ( Steve_PlayerHull( player, ducked, vecSteveMins, vecSteveMaxs ) )
+		return vecSteveMaxs;
 	return ducked ? VEC_DUCK_HULL_MAX_SCALED( player ) : VEC_HULL_MAX_SCALED( player );
 }
 
@@ -734,6 +741,9 @@ Vector CGameMovement::GetPlayerMins( void ) const
 	}
 	else
 	{
+		Vector vecSteveMins, vecSteveMaxs;
+		if ( Steve_PlayerHull( player, player->m_Local.m_bDucked, vecSteveMins, vecSteveMaxs ) )
+			return vecSteveMins;
 		return player->m_Local.m_bDucked  ? VEC_DUCK_HULL_MIN_SCALED( player ) : VEC_HULL_MIN_SCALED( player );
 	}
 }
@@ -751,6 +761,9 @@ Vector CGameMovement::GetPlayerMaxs( void ) const
 	}
 	else
 	{
+		Vector vecSteveMins, vecSteveMaxs;
+		if ( Steve_PlayerHull( player, player->m_Local.m_bDucked, vecSteveMins, vecSteveMaxs ) )
+			return vecSteveMaxs;
 		return player->m_Local.m_bDucked  ? VEC_DUCK_HULL_MAX_SCALED( player ) : VEC_HULL_MAX_SCALED( player );
 	}
 }
@@ -3657,6 +3670,8 @@ void CGameMovement::SetGroundEntity( trace_t *pm )
 // move the player down to the new floor and get stuck on a leaning wall that
 // the original trace hit first.
 //-----------------------------------------------------------------------------
+extern void SteveGrid_MergeTrace( const Ray_t &ray, unsigned int fMask, trace_t &pm );	// steve_grid.cpp
+
 void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vector& minsSrc,
 							  const Vector& maxsSrc, IHandleEntity *player, unsigned int fMask,
 							  int collisionGroup, trace_t& pm )
@@ -3674,6 +3689,7 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	maxs.Init( MIN( 0, maxsSrc.x ), MIN( 0, maxsSrc.y ), maxsSrc.z );
 	ray.Init( start, end, mins, maxs );
 	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
+	SteveGrid_MergeTrace( ray, fMask, pm );
 	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
 	{
 		pm.fraction = fraction;
@@ -3686,6 +3702,7 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	maxs = maxsSrc;
 	ray.Init( start, end, mins, maxs );
 	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
+	SteveGrid_MergeTrace( ray, fMask, pm );
 	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
 	{
 		pm.fraction = fraction;
@@ -3698,6 +3715,7 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	maxs.Init( MIN( 0, maxsSrc.x ), maxsSrc.y, maxsSrc.z );
 	ray.Init( start, end, mins, maxs );
 	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
+	SteveGrid_MergeTrace( ray, fMask, pm );
 	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
 	{
 		pm.fraction = fraction;
@@ -3710,6 +3728,7 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	maxs.Init( maxsSrc.x, MIN( 0, maxsSrc.y ), maxsSrc.z );
 	ray.Init( start, end, mins, maxs );
 	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
+	SteveGrid_MergeTrace( ray, fMask, pm );
 	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
 	{
 		pm.fraction = fraction;

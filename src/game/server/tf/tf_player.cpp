@@ -6,6 +6,7 @@
 //=============================================================================
 
 #include "cbase.h"
+#include "steve/steve_hull.h"
 #include "tf_player.h"
 #include "tf_gamerules.h"
 #include "tf_gamestats.h"
@@ -843,6 +844,8 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropInt( SENDINFO( m_iCampaignMedals ) ),
 	SendPropInt( SENDINFO( m_iPlayerSkinOverride ) ),
 	SendPropBool( SENDINFO( m_bViewingCYOAPDA ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_flSteveCooldownEnd ), SendPropFloat( SENDINFO_ARRAY( m_flSteveCooldownEnd ), 0, SPROP_NOSCALE ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_flSteveCooldownLength ), SendPropFloat( SENDINFO_ARRAY( m_flSteveCooldownLength ), 0, SPROP_NOSCALE ) ),
 	SendPropBool( SENDINFO( m_bRegenerating ) ),
 	SendPropEHandle( SENDINFO( m_hOffHandWeapon ) ),
 END_SEND_TABLE()
@@ -1105,6 +1108,11 @@ CTFPlayer::CTFPlayer()
 	m_flNextScorePointForPD = -1;
 
 	m_iPlayerSkinOverride = 0;
+	for ( int i = 0; i < 3; ++i )
+	{
+		m_flSteveCooldownEnd.Set( i, 0.0f );
+		m_flSteveCooldownLength.Set( i, 0.0f );
+	}
 
 	m_nPrevRoundTeamNum = TEAM_UNASSIGNED;
 	m_flLastDamageResistSoundTime = -1.f;
@@ -14081,11 +14089,31 @@ int CTFPlayer::GiveAmmo( int iCount, int iAmmoIndex, bool bSuppressSound )
 //			iMax - Max carrying capability of the player
 // Output : Amount of ammo actually given
 //-----------------------------------------------------------------------------
+int SteveServer_GiveProjectileAmmo( CTFPlayer *pPlayer, int iPrimaryCount );	// steve_weapons_server.cpp
+
 int CTFPlayer::GiveAmmo( int iCount, int iAmmoIndex, bool bSuppressSound, EAmmoSource eAmmoSource )
 {
 	if ( iCount <= 0 )
 	{
 		return 0;
+	}
+
+	// Steve: ender pearls and ghast fireballs live in the grenade pools, which ammo packs, dropped ammo
+	// and dispensers never fill. Whenever they hand Steve primary ammo, refill those pools by the same
+	// fraction too (counted in what was given, so a pack is used up even when only those were low).
+	static bool s_bSteveGiving = false;
+	if ( !s_bSteveGiving && iAmmoIndex == TF_AMMO_PRIMARY && IsPlayerClass( TF_CLASS_STEVE ) &&
+		 ( eAmmoSource == kAmmoSource_Pickup || eAmmoSource == kAmmoSource_DispenserOrCart ) )
+	{
+		s_bSteveGiving = true;
+		const int iExtra = SteveServer_GiveProjectileAmmo( this, iCount );
+		const int iGiven = GiveAmmo( iCount, iAmmoIndex, bSuppressSound, eAmmoSource );
+		s_bSteveGiving = false;
+		if ( iExtra > 0 && iGiven <= 0 && !bSuppressSound )
+		{
+			EmitSound( "BaseCombatCharacter.AmmoPickup" );
+		}
+		return iGiven + iExtra;
 	}
 
 	// Metal always ignores the eAmmoSource settings, which are really used only for determining
@@ -15141,6 +15169,18 @@ float CTFPlayer::PlayCritReceivedSound( void )
 //-----------------------------------------------------------------------------
 void CTFPlayer::PainSound( const CTakeDamageInfo &info )
 {
+	// Steve oofs like Minecraft's player, not like the Engineer.
+	if ( IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		static float s_flNextHurt[ MAX_PLAYERS + 1 ];
+		if ( IsAlive() && gpGlobals->curtime >= s_flNextHurt[ entindex() ] )
+		{
+			s_flNextHurt[ entindex() ] = gpGlobals->curtime + 0.5f;
+			EmitSound( "Steve.entity.player.hurt" );
+		}
+		return;
+	}
+
 	// Don't make sounds if we just died. DeathSound will handle that.
 	if ( !IsAlive() )
 		return;
@@ -15244,6 +15284,12 @@ void CTFPlayer::PainSound( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CTFPlayer::DeathSound( const CTakeDamageInfo &info )
 {
+	if ( IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		EmitSound( "Steve.entity.player.death" );
+		return;
+	}
+
 	// Don't make death sounds when choosing a class
 	if ( IsPlayerClass( TF_CLASS_UNDEFINED ) )
 		return;
@@ -15614,6 +15660,13 @@ void CTFPlayer::CreateRagdollEntity( void )
 //-----------------------------------------------------------------------------
 void CTFPlayer::CreateRagdollEntity( bool bGib, bool bBurning, bool bElectrocuted, bool bOnGround, bool bCloakedCorpse, bool bGoldRagdoll, bool bIceRagdoll, bool bBecomeAsh, int iDamageCustom, bool bCritOnHardHit )
 {
+	// Steve doesn't ragdoll or gib: the tf_ragdoll below is only the corpse that carries his death
+	// to the clients, which play Minecraft's falling-over animation instead of physics.
+	if ( IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		bGib = bBurning = bElectrocuted = bCloakedCorpse = bGoldRagdoll = bIceRagdoll = bBecomeAsh = false;
+	}
+
 	// If we already have a ragdoll destroy it.
 	CTFRagdoll *pRagdoll = dynamic_cast<CTFRagdoll*>( m_hRagdoll.Get() );
 	if( pRagdoll )
@@ -16945,7 +16998,7 @@ void CTFPlayer::RefreshCollisionBounds( void )
 {
 	BaseClass::RefreshCollisionBounds();
 
-	SetViewOffset( ( IsDucked() ) ? ( VEC_DUCK_VIEW_SCALED( this ) ) : ( GetClassEyeHeight() ) );
+	SetViewOffset( ( IsDucked() ) ? ( Steve_DuckView( this, VEC_DUCK_VIEW_SCALED( this ) ) ) : ( GetClassEyeHeight() ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -17747,7 +17800,8 @@ float CTFPlayer::PlayTauntRemapInputScene()
 //-----------------------------------------------------------------------------
 void CTFPlayer::OnTauntSucceeded( const char* pszSceneName, int iTauntIndex /*= 0*/, int iTauntConcept /*= 0*/ )
 {
-	float flDuration = GetSceneDuration( pszSceneName ) + 0.2f;
+	// Steve's default taunt has no scene: he crouches and uncrouches (drawn by the client).
+	float flDuration = pszSceneName ? ( GetSceneDuration( pszSceneName ) + 0.2f ) : STEVE_TAUNT_DURATION;
 
 	float flDurationMod = 1;
 	CALL_ATTRIB_HOOK_FLOAT( flDurationMod, mult_gesture_time ); // Modify by attributes.
@@ -17854,6 +17908,15 @@ void CTFPlayer::Taunt( taunts_t iTauntIndex, int iTauntConcept )
 	pExpresser->AllowMultipleScenes();
 
 	m_hTauntItem = NULL;
+
+	// Steve's default taunt is a sneak-spam, not a voice line and scene.
+	if ( IsPlayerClass( TF_CLASS_STEVE ) && iTauntIndex == TAUNT_BASE_WEAPON )
+	{
+		m_flTauntAttackTime = 0;
+		m_iTauntAttack = TAUNTATK_NONE;
+		OnTauntSucceeded( NULL, iTauntIndex, MP_CONCEPT_PLAYER_TAUNT );
+		return;
+	}
 
 	m_bInitTaunt = true;
 	char szResponse[AI_Response::MAX_RESPONSE_NAME];

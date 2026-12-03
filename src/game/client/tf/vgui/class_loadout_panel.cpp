@@ -178,6 +178,17 @@ const LoadoutPanelPositioningInstance g_LoadoutPanelPositioning_Engineer =
 	}
 };
 
+// Steve: primary, secondary and melee (steve/steve_items.h). His builder lives in the hidden
+// building slot, like Engineer's buildings, and he has no cosmetics or taunts yet.
+const LoadoutPanelPositioningInstance g_LoadoutPanelPositioning_Steve =
+{
+	{
+		1,	// LOADOUT_POSITION_PRIMARY = 0,
+		2,	// LOADOUT_POSITION_SECONDARY,
+		3,	// LOADOUT_POSITION_MELEE,
+	}
+};
+
 const LoadoutPanelPositioningInstance *g_VisibleLoadoutSlotsPerClass[] =
 {
 	&g_DefaultLoadoutPanelPositioning,			// TF_CLASS_UNDEFINED
@@ -190,6 +201,7 @@ const LoadoutPanelPositioningInstance *g_VisibleLoadoutSlotsPerClass[] =
 	&g_DefaultLoadoutPanelPositioning,			// TF_CLASS_PYRO
 	&g_LoadoutPanelPositioning_Spy,				// TF_CLASS_SPY
 	&g_LoadoutPanelPositioning_Engineer,		// TF_CLASS_ENGINEER
+	&g_LoadoutPanelPositioning_Steve,			// TF_CLASS_STEVE
 };
 
 COMPILE_TIME_ASSERT( ARRAYSIZE( g_VisibleLoadoutSlotsPerClass ) == TF_LAST_NORMAL_CLASS );
@@ -419,6 +431,7 @@ CClassLoadoutPanel::CClassLoadoutPanel( vgui::Panel *parent )
 	m_iCurrentTeamIndex = TF_TEAM_RED;
 	m_iCurrentSlotIndex = -1;
 	m_pPlayerModelPanel = NULL;
+	m_pSteveModelPanel = NULL;
 	m_pSelectionPanel = NULL;
 	m_pTauntHintLabel = NULL;
 	m_pTauntLabel = NULL;
@@ -769,16 +782,43 @@ void CClassLoadoutPanel::OnShowPanel( bool bVisible, bool bReturningFromArmory )
 	}
 }
 //-----------------------------------------------------------------------------
+// Purpose: Shows or hides the class model. Steve's studio model is Engineer's, so his
+//			blocky model (c_steve_grid.cpp) is drawn in the same place instead.
+//-----------------------------------------------------------------------------
+void CClassLoadoutPanel::SetClassModelVisible( bool bVisible )
+{
+	const bool bSteve = m_iCurrentClassIndex == TF_CLASS_STEVE;
+	if ( m_pPlayerModelPanel )
+	{
+		m_pPlayerModelPanel->SetVisible( bVisible && !bSteve );
+	}
+
+	if ( bSteve && !m_pSteveModelPanel )
+	{
+		extern vgui::Panel *SteveCreateModelPanel( vgui::Panel *pParent );
+		m_pSteveModelPanel = SteveCreateModelPanel( this );
+	}
+	if ( m_pSteveModelPanel )
+	{
+		m_pSteveModelPanel->SetVisible( bVisible && bSteve );
+		if ( bSteve && m_pPlayerModelPanel )
+		{
+			int x, y, w, h;
+			m_pPlayerModelPanel->GetBounds( x, y, w, h );
+			m_pSteveModelPanel->SetBounds( x, y, w, h );
+			m_pSteveModelPanel->SetZPos( m_pPlayerModelPanel->GetZPos() );
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CClassLoadoutPanel::PostShowPanel( bool bVisible )
 {
 	if ( bVisible )
 	{
-		if ( m_pPlayerModelPanel )
-		{
-			m_pPlayerModelPanel->SetVisible( true );
-		}
+		SetClassModelVisible( true );
 
 		if ( m_pBuildablesButton )
 		{
@@ -897,6 +937,9 @@ void CClassLoadoutPanel::UpdateModelPanels( void )
 		m_pPlayerModelPanel->HoldItemInSlot( m_iCurrentSlotIndex );
 	}
 
+	// Steve: swap the studio model for his blocky one if the class changed while the model is up.
+	SetClassModelVisible( ( m_pPlayerModelPanel && m_pPlayerModelPanel->IsVisible() ) || ( m_pSteveModelPanel && m_pSteveModelPanel->IsVisible() ) );
+
 	SetDialogVariable( "loadoutclass", g_pVGuiLocalize->Find( pData->m_szLocalizableName ) );
 
 	UpdatePassiveAttributes();
@@ -985,10 +1028,7 @@ void CClassLoadoutPanel::OnCancelSelection( void )
 		m_pSelectionPanel = NULL;
 	}
 
-	if ( m_pPlayerModelPanel )
-	{
-		m_pPlayerModelPanel->SetVisible( true );
-	}
+	SetClassModelVisible( true );
 }
 
 //-----------------------------------------------------------------------------
@@ -1002,6 +1042,10 @@ void CClassLoadoutPanel::RespawnPlayer()
 		GCSDK::CGCMsg< MsgGCEmpty_t > msg( k_EMsgGCRespawnPostLoadoutChange );
 		GCClientSystem()->BSendMessage( msg );
 	}
+
+	// Steve: there's no GC to do the above, so send Steve's items to the server directly (hud_steve.cpp).
+	extern void SteveSendLoadoutToServer();
+	SteveSendLoadoutToServer();
 }
 
 //-----------------------------------------------------------------------------
@@ -1202,10 +1246,7 @@ void CClassLoadoutPanel::OnCommand( const char *command )
 				m_pSelectionPanel = new CEquipSlotItemSelectionPanel( this, m_iCurrentClassIndex, iSlot );
 				m_pSelectionPanel->ShowPanel( 0, true );
 
-				if ( m_pPlayerModelPanel )
-				{
-					m_pPlayerModelPanel->SetVisible( false );
-				}
+				SetClassModelVisible( false );
 
 				ClearItemOptionsMenu();
 

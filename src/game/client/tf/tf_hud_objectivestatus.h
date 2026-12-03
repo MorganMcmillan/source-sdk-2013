@@ -53,8 +53,16 @@ public:
 private:
 
 	void	SetVisiblePanels( void );
+	void	UpdateSteveOffset( void );
 
 private:
+
+	// The bottom-of-screen panels are shifted up to clear Steve's hotbar. Each panel can reload its own
+	// layout at any time (the escort panel does when its team or hills change), which puts it back, so
+	// we keep the layout Y we last saw and the Y we set, and redo the shift whenever they differ.
+	enum { STEVE_SHIFTED_PANELS = 4 };
+	int						m_nSteveLayoutY[ STEVE_SHIFTED_PANELS ];
+	int						m_nSteveShiftedY[ STEVE_SHIFTED_PANELS ];
 
 	float					m_flNextThink;
 

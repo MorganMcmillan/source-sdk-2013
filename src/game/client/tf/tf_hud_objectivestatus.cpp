@@ -61,6 +61,11 @@ CTFHudObjectiveStatus::CTFHudObjectiveStatus( const char *pElementName )
 	, m_pTrainingPanel( NULL )
 	, m_pRobotDestructionPanel( NULL )
 {
+	for ( int i = 0; i < STEVE_SHIFTED_PANELS; ++i )
+	{
+		m_nSteveLayoutY[i] = m_nSteveShiftedY[i] = INT_MIN;
+	}
+
 	Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
 
@@ -316,10 +321,45 @@ void CTFHudObjectiveStatus::SetVisiblePanels( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Steve's hotbar and hearts (hud_steve.cpp) sit where the objective UI does at the bottom of the screen.
+extern int SteveHudObjectiveOffset();
+
+void CTFHudObjectiveStatus::UpdateSteveOffset()
+{
+	const int nWanted = SteveHudObjectiveOffset();
+
+	// Only the panels anchored to the bottom of the screen move; the training and Robot Destruction
+	// panels sit at the top.
+	Panel *pBottomPanels[ STEVE_SHIFTED_PANELS ] = { m_pFlagPanel, m_pControlPointIconsPanel, m_pEscortPanel, m_pMultipleEscortPanel };
+	for ( int i = 0; i < STEVE_SHIFTED_PANELS; ++i )
+	{
+		if ( !pBottomPanels[i] )
+			continue;
+
+		int x, y;
+		pBottomPanels[i]->GetPos( x, y );
+
+		// Anywhere but where we put it means the panel was laid out again.
+		if ( y != m_nSteveShiftedY[i] )
+		{
+			m_nSteveLayoutY[i] = y;
+		}
+
+		const int nNewY = m_nSteveLayoutY[i] - nWanted;
+		if ( nNewY != y )
+		{
+			pBottomPanels[i]->SetPos( x, nNewY );
+		}
+		m_nSteveShiftedY[i] = nNewY;
+	}
+}
+
 void CTFHudObjectiveStatus::Think()
 {
 	if ( !TeamplayRoundBasedRules() || !TFGameRules() )
 		return;
+
+	UpdateSteveOffset();
 
 	SetVisiblePanels();
 }

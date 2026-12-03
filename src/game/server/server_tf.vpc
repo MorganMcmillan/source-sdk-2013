@@ -18,7 +18,7 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\game\shared\hl2;.\tf;.\tf\vgui;$SRCDIR\statemachine;$SRCDIR\game\shared\Multiplayer;$SRCDIR\game\shared\tf"
+		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\..\..\steve_core\include;$SRCDIR\game\shared\hl2;.\tf;.\tf\vgui;$SRCDIR\statemachine;$SRCDIR\game\shared\Multiplayer;$SRCDIR\game\shared\tf"
 		$PreprocessorDefinitions		"$BASE;TF_DLL;ENABLE_GC_MATCHMAKING;GLOWS_ENABLE;USE_DYNAMIC_ASSET_LOADING;NEXT_BOT"
 		$PreprocessorDefinitions		"$BASE;DISABLE_GC_CONNECTION;DISABLE_IN_SOURCESDK;INVENTORY_VIA_WEBAPI" [$SOURCESDK]		
 	}
@@ -1069,6 +1069,53 @@ $Project "Server (TF)"
 			$File	"$SRCDIR\game\shared\weapon_ifmbasecamera.h"
 			$File	"$SRCDIR\game\shared\weapon_ifmsteadycam.cpp"
 			$File	"$SRCDIR\game\shared\weapon_ifmsteadycam.h"
+		}
+		$Folder	"Steve"
+		{
+			$File	"$SRCDIR\game\shared\tf\steve\steve_shared.h"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_loadout.h"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_grid.h"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_grid.cpp"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_entities.h"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_entities.cpp"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_items.h"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_items.cpp"
+			$File	"$SRCDIR\game\shared\tf\steve\tf_weapon_steve.h"
+			$File	"$SRCDIR\game\shared\tf\steve\tf_weapon_steve.cpp"
+			$File	"$SRCDIR\game\shared\tf\steve\steve_mob.h"
+			$File	"tf\steve\steve_grid_server.cpp"
+			$File	"tf\steve\steve_weapons_server.cpp"
+			$File	"tf\steve\steve_mob_server.cpp"
+			$Folder	"steve_core"
+			{
+				$File	"$SRCDIR\..\..\steve_core\src\steve_bit_array.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_block_grid.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_chunk_section.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_direction.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_entity_models.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_mobs.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_explosion.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_fire.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_hud.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_meshing.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_minecart.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_network.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_placement.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_rail.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_raycast.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_shapes.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_weapons.cpp" \
+						"$SRCDIR\..\..\steve_core\src\steve_world.cpp"
+				{
+					$Configuration
+					{
+						$Compiler
+						{
+							$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+						}
+					}
+				}
+			}
 		}
 	}
 }

@@ -573,6 +573,8 @@ void CTFFlameManager::SetHitTarget( void )
 	}
 }
 
+extern void SteveGrid_FlameDamage( const Vector &vecPos, const Vector &vecVel, const CTakeDamageInfo &info ); // steve_grid_server.cpp
+
 bool CFlameEntityEnum::EnumEntity( IHandleEntity *pHandleEntity )
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
@@ -601,7 +603,7 @@ bool CFlameEntityEnum::EnumEntity( IHandleEntity *pHandleEntity )
 		// only add enemy robots
 		m_Targets.AddToTail( pEnt );
 	}
-	else if ( FClassnameIs( pEnt, "func_breakable" ) || FClassnameIs( pEnt, "tf_pumpkin_bomb" ) || FClassnameIs( pEnt, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEnt, "tf_generic_bomb" ) )
+	else if ( FClassnameIs( pEnt, "steve_grid" ) || FClassnameIs( pEnt, "func_breakable" ) || FClassnameIs( pEnt, "tf_pumpkin_bomb" ) || FClassnameIs( pEnt, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEnt, "tf_generic_bomb" ) )
 	{
 		m_Targets.AddToTail( pEnt );
 	}
@@ -638,7 +640,7 @@ bool CTFFlameManager::IsValidBurnTarget( CBaseEntity *pEntity ) const
 		// only add enemy robots
 		return true;
 	}
-	else if ( FClassnameIs( pEntity, "func_breakable" ) || FClassnameIs( pEntity, "tf_pumpkin_bomb" ) || FClassnameIs( pEntity, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEntity, "tf_generic_bomb" ) )
+	else if ( FClassnameIs( pEntity, "steve_grid" ) || FClassnameIs( pEntity, "func_breakable" ) || FClassnameIs( pEntity, "tf_pumpkin_bomb" ) || FClassnameIs( pEntity, "tf_merasmus_trick_or_treat_prop" ) || FClassnameIs( pEntity, "tf_generic_bomb" ) )
 	{
 		return true;
 	}
@@ -791,6 +793,12 @@ void CTFFlameManager::OnCollide( CBaseEntity *pEnt, int iPointIndex )
 			m_bBurnedEnemy = true;
 			m_hFlameThrower->IncrementFlameDamageCount();
 		}*/
+
+		if ( FClassnameIs( pEnt, "steve_grid" ) )
+		{
+			SteveGrid_FlameDamage( GetAbsOrigin(), GetAbsVelocity(), info );
+			return;
+		}
 
 		// We collided with pEnt, so try to find a place on their surface to show blood
 		trace_t pTrace;

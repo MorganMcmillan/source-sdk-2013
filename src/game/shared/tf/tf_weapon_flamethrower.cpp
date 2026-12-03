@@ -3111,6 +3111,13 @@ void CTFFlameEntity::OnCollide( CBaseEntity *pOther )
 		m_hFlameThrower->IncrementFlameDamageCount();
 	}
 
+	if ( FClassnameIs( pOther, "steve_grid" ) )
+	{
+		extern void SteveGrid_FlameDamage( const Vector &vecPos, const Vector &vecVel, const CTakeDamageInfo &info ); // steve_grid_server.cpp
+		SteveGrid_FlameDamage( GetAbsOrigin(), GetAbsVelocity(), info );
+		return;
+	}
+
 	// We collided with pOther, so try to find a place on their surface to show blood
 	trace_t pTrace;
 	UTIL_TraceLine( WorldSpaceCenter(), pOther->WorldSpaceCenter(), MASK_SOLID|CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &pTrace );

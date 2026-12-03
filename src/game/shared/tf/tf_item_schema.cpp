@@ -1465,7 +1465,7 @@ static PlayerClassInfo_t gs_PlayerClassData[] =
 	{ "Pyro",		"#TF_Class_Name_Pyro" },
 	{ "Spy",		"#TF_Class_Name_Spy" },
 	{ "Engineer",	"#TF_Class_Name_Engineer" },
-	{ "Invalid",	"" }						// lots of code loops over these classes based on LOADOUT_COUNT, which is wrong, but this allows them to do it safely
+	{ "Steve",		"#TF_Class_Name_Steve" }	// TF_CLASS_STEVE (10): items_steve.txt uses "steve" in used_by_classes. Also the LOADOUT_COUNT - 1 entry that loops over these rely on.
 };
 
 bool BIsPlayerClassValid( int iClass )

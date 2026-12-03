@@ -760,6 +760,15 @@ void CTFProjectile_Arrow::ArrowTouch( CBaseEntity *pOther )
 		}
 	}
 
+	// Steve's blocks take damage from arrows like from any other weapon.
+	if ( FClassnameIs( pOther, "steve_grid" ) )
+	{
+		CTakeDamageInfo info( this, GetOwnerEntity(), GetDamage(), DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE );
+		info.SetDamagePosition( GetAbsOrigin() );
+		info.SetDamageForce( GetAbsVelocity() );
+		pOther->TakeDamage( info );
+	}
+
 	CTFMerasmusTrickOrTreatProp *pMerasmusProp = dynamic_cast< CTFMerasmusTrickOrTreatProp* >( pOther );
 	CTFRobotDestruction_Robot *pRobot = dynamic_cast< CTFRobotDestruction_Robot* >( pOther );
 	if ( pOther->IsWorld() || ( !pOtherCombatCharacter && !pPumpkinBomb && !pMerasmusProp && !bShield && !pRobot ) )

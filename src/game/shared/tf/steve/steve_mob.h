@@ -1,0 +1,53 @@
+//========= Steve (TF2 Realms) ================================================
+//
+// Steve's mobs: hostile Minecraft mobs from his spawn eggs, on his team and
+// hunting the other one (steve_core's mobs.h has the Minecraft side).
+//
+//  - Server (steve_mob_server.cpp): a NextBotCombatCharacter that paths on
+//    TF2's nav mesh, picks enemy players and enemy mobs like the Halloween
+//    skeletons do, and runs the mob's Minecraft AI timers at 20 Hz.
+//  - Client (c_steve_mob.cpp): draws the ported model with steve_core's
+//    appendMobQuads, animated from its own velocity and the networked state.
+//
+// Mobs have no studio model: their hitbox is their bounding box, as in
+// Minecraft. Health and damage are scaled like Steve's hearts (mobTf2Scale).
+//
+//=============================================================================
+#ifndef STEVE_MOB_H
+#define STEVE_MOB_H
+#ifdef _WIN32
+#pragma once
+#endif
+
+#include "steve_shared.h"
+
+#include "tier0/valve_minmax_off.h"
+#include "steve/mobs.h"
+#include "tier0/valve_minmax_on.h"
+
+// Entity name of each mob (steve::MobType order).
+inline const char *SteveMobClassname( steve::MobType type )
+{
+	switch ( type )
+	{
+	case steve::MobType::Zombie:			return "steve_zombie";
+	case steve::MobType::Skeleton:			return "steve_skeleton";
+	case steve::MobType::WitherSkeleton:	return "steve_wither_skeleton";
+	case steve::MobType::Creeper:			return "steve_creeper";
+	case steve::MobType::Vindicator:		return "steve_vindicator";
+	case steve::MobType::Ravager:			return "steve_ravager";
+	case steve::MobType::Ghast:				return "steve_ghast";
+	default:								return "steve_zombie";
+	}
+}
+
+// Size of a mob's hitbox in Hammer units: EntityType's width and height.
+inline void SteveMobBounds( steve::MobType type, Vector &mins, Vector &maxs )
+{
+	const steve::MobStats &stats = steve::mobStats( type );
+	const float flHalf = stats.width * 0.5f * STEVE_BLOCK_HU;
+	mins.Init( -flHalf, -flHalf, 0.0f );
+	maxs.Init( flHalf, flHalf, stats.height * STEVE_BLOCK_HU );
+}
+
+#endif // STEVE_MOB_H

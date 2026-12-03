@@ -1,0 +1,620 @@
+//========= Steve (TF2 Realms) ================================================
+//
+// CSteveGrid, shared half: network table, custom collision, bounds.
+//
+//=============================================================================
+#include "cbase.h"
+#include "steve_grid.h"
+#include "physics_shared.h"
+#include "vphysics_interface.h"
+#include "collisionutils.h"
+#include "tf_shareddefs.h"
+#include "steve/steve_hull.h"
+#include "steve_entities.h"
+#include "in_buttons.h"
+#ifdef CLIENT_DLL
+#include "c_tf_player.h"
+#else
+#include "tf_player.h"
+#endif
+
+#ifdef GAME_DLL
+#include "tier0/valve_minmax_off.h"
+#include "steve/world.h"
+#include "tier0/valve_minmax_on.h"
+#endif
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+CSteveGrid *CSteveGrid::s_pGrid = NULL;
+
+//-----------------------------------------------------------------------------
+// Steve's hull (steve_hull.h)
+//-----------------------------------------------------------------------------
+bool Steve_PlayerHull( const CBaseEntity *pEnt, bool bDucked, Vector &mins, Vector &maxs )
+{
+	CTFPlayer *pPlayer = ToTFPlayer( const_cast< CBaseEntity * >( pEnt ) );
+	if ( !pPlayer || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		return false;
+	const float flHalfWidth = 0.3f * STEVE_BLOCK_HU;	// 0.6 blocks wide
+	mins.Init( -flHalfWidth, -flHalfWidth, 0.0f );
+	maxs.Init( flHalfWidth, flHalfWidth, ( bDucked ? 1.5f : 1.8f ) * STEVE_BLOCK_HU );
+	return true;
+}
+
+Vector Steve_HullMin( const CBaseEntity *pEnt, bool bDucked )
+{
+	Vector mins, maxs;
+	if ( Steve_PlayerHull( pEnt, bDucked, mins, maxs ) )
+		return mins;
+	return bDucked ? VEC_DUCK_HULL_MIN : VEC_HULL_MIN;
+}
+
+Vector Steve_HullMax( const CBaseEntity *pEnt, bool bDucked )
+{
+	Vector mins, maxs;
+	if ( Steve_PlayerHull( pEnt, bDucked, mins, maxs ) )
+		return maxs;
+	return bDucked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX;
+}
+
+Vector Steve_DuckView( const CBaseEntity *pEnt, const Vector &vecDefault )
+{
+	Vector mins, maxs;
+	if ( Steve_PlayerHull( pEnt, true, mins, maxs ) )
+		return Vector( 0, 0, 1.27f * STEVE_BLOCK_HU );
+	return vecDefault;
+}
+
+// Metal costs (design doc prototype values; TBD). Replicated for the HUD's item counts.
+ConVar steve_cost_wool( "steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block." );
+ConVar steve_cost_rail( "steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail." );
+ConVar steve_cost_tnt( "steve_cost_tnt", "8", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT." );
+
+IMPLEMENT_NETWORKCLASS_ALIASED( SteveGrid, DT_SteveGrid )
+
+BEGIN_NETWORK_TABLE( CSteveGrid, DT_SteveGrid )
+END_NETWORK_TABLE()
+
+LINK_ENTITY_TO_CLASS( steve_grid, CSteveGrid );
+
+const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
+{
+	static const char *s_Wool[16] = {
+		"steve/blocks/white_wool", "steve/blocks/orange_wool", "steve/blocks/magenta_wool", "steve/blocks/light_blue_wool",
+		"steve/blocks/yellow_wool", "steve/blocks/lime_wool", "steve/blocks/pink_wool", "steve/blocks/gray_wool",
+		"steve/blocks/light_gray_wool", "steve/blocks/cyan_wool", "steve/blocks/purple_wool", "steve/blocks/blue_wool",
+		"steve/blocks/brown_wool", "steve/blocks/green_wool", "steve/blocks/red_wool", "steve/blocks/black_wool",
+	};
+	switch ( texture )
+	{
+	case steve::Texture::Wool: return s_Wool[ (int)color & 15 ];
+	case steve::Texture::TntSide: return "steve/blocks/tnt_side";
+	case steve::Texture::TntTop: return "steve/blocks/tnt_top";
+	case steve::Texture::TntBottom: return "steve/blocks/tnt_bottom";
+	case steve::Texture::Rail: return "steve/blocks/rail";
+	case steve::Texture::RailCorner: return "steve/blocks/rail_corner";
+	case steve::Texture::OakPlanks: return "steve/blocks/oak_planks";
+	case steve::Texture::Fire0: return "steve/blocks/fire_0";
+	case steve::Texture::Fire1: return "steve/blocks/fire_1";
+	case steve::Texture::Minecart: return "steve/blocks/minecart";
+	case steve::Texture::Steve: return "steve/blocks/steve";
+	case steve::Texture::Arrow: return "steve/blocks/arrow";
+	case steve::Texture::ItemSword: return "steve/items/sword";
+	case steve::Texture::ItemBow: return "steve/items/bow";
+	case steve::Texture::ItemBowPulling0: return "steve/items/bow_pulling_0";
+	case steve::Texture::ItemBowPulling1: return "steve/items/bow_pulling_1";
+	case steve::Texture::ItemBowPulling2: return "steve/items/bow_pulling_2";
+	case steve::Texture::ItemCrossbow: return "steve/items/crossbow";
+	case steve::Texture::ItemCrossbowPulling0: return "steve/items/crossbow_pulling_0";
+	case steve::Texture::ItemCrossbowPulling1: return "steve/items/crossbow_pulling_1";
+	case steve::Texture::ItemCrossbowPulling2: return "steve/items/crossbow_pulling_2";
+	case steve::Texture::ItemCrossbowArrow: return "steve/items/crossbow_arrow";
+	case steve::Texture::ItemRod: return "steve/items/fishing_rod";
+	case steve::Texture::ItemMinecart: return "steve/items/minecart";
+	case steve::Texture::ItemFlintAndSteel: return "steve/items/flint_and_steel";
+	case steve::Texture::ItemEnderPearl: return "steve/items/ender_pearl";
+	case steve::Texture::ItemFireChargeRed: return "steve/items/fire_charge_red";
+	case steve::Texture::ItemFireChargeBlu: return "steve/items/fire_charge_blu";
+	// Mobs: each team's recolour (tools/recolor_team_assets.py).
+	case steve::Texture::Zombie: return color == steve::DyeColor::Blue ? "steve/mobs/zombie_blu" : "steve/mobs/zombie_red";
+	case steve::Texture::ItemZombieSpawnEgg: return "steve/items/zombie_spawn_egg";
+	}
+	return "debug/debugempty";
+}
+
+steve::DyeColor SteveTeamColor( int iTeam )
+{
+	if ( iTeam == TF_TEAM_RED )
+		return steve::DyeColor::Red;
+	if ( iTeam == TF_TEAM_BLUE )
+		return steve::DyeColor::Blue;
+	return steve::DyeColor::White;
+}
+
+CSteveGrid::CSteveGrid()
+{
+#ifdef GAME_DLL
+	m_pWorld = NULL;
+	m_pHooks = NULL;
+	m_flTickAccumulator = 0.0f;
+	m_flLastThink = 0.0f;
+#else
+	m_bFireDirty = false;
+#endif
+	s_pGrid = this;
+}
+
+CSteveGrid::~CSteveGrid()
+{
+	m_Collides.Purge();
+	if ( s_pGrid == this )
+		s_pGrid = NULL;
+}
+
+#ifdef CLIENT_DLL
+steve::BlockGrid &CSteveGrid::Grid()
+{
+	return m_ClientGrid;
+}
+#endif
+
+void CSteveGrid::Spawn()
+{
+#ifdef GAME_DLL
+	InitServerWorld();
+#endif
+	BaseClass::Spawn();
+	SetMoveType( MOVETYPE_NONE );
+	SetSolid( SOLID_CUSTOM );
+	AddSolidFlags( FSOLID_CUSTOMRAYTEST | FSOLID_CUSTOMBOXTEST );
+	CollisionProp()->SetSurroundingBoundsType( USE_GAME_CODE );
+	SetAbsOrigin( vec3_origin );
+	SetAbsAngles( vec3_angle );
+	RecomputeBounds();
+}
+
+void CSteveGrid::RebuildSections( const steve::BlockPos *pSections, int nCount )
+{
+	for ( int s = 0; s < nCount; ++s )
+	{
+		const steve::BlockPos &pos = pSections[s];
+
+		// Drop the old collide for this section.
+		for ( int i = m_Collides.Count() - 1; i >= 0; --i )
+		{
+			if ( m_Collides[i].pos == pos )
+				m_Collides.FastRemove( i );
+		}
+
+		const std::vector< steve::AABB > boxes = steve::buildSectionCollision( Grid(), pos );
+		if ( boxes.empty() )
+			continue;
+
+		SectionCollide_t sc;
+		sc.pos = pos;
+		sc.mins.Init( FLT_MAX, FLT_MAX, FLT_MAX );
+		sc.maxs.Init( -FLT_MAX, -FLT_MAX, -FLT_MAX );
+		for ( size_t b = 0; b < boxes.size(); ++b )
+		{
+			Vector mins, maxs;
+			SteveBoxToSource( boxes[b], mins, maxs );
+			sc.boxMins.push_back( mins );
+			sc.boxMaxs.push_back( maxs );
+			sc.mins = sc.mins.Min( mins );
+			sc.maxs = sc.maxs.Max( maxs );
+		}
+		m_Collides.AddToTail( sc );
+	}
+	RecomputeBounds();
+}
+
+void CSteveGrid::RecomputeBounds()
+{
+	Vector mins( FLT_MAX, FLT_MAX, FLT_MAX ), maxs( -FLT_MAX, -FLT_MAX, -FLT_MAX );
+	for ( int i = 0; i < m_Collides.Count(); ++i )
+	{
+		mins = mins.Min( m_Collides[i].mins );
+		maxs = maxs.Max( m_Collides[i].maxs );
+	}
+	if ( !m_Collides.Count() )
+	{
+		mins.Init( -1, -1, -1 );
+		maxs.Init( 1, 1, 1 );
+	}
+	SetCollisionBounds( mins, maxs );
+	// The partition entry was made at spawn with tiny bounds; refresh it so engine traces find the entity.
+	CollisionProp()->MarkSurroundingBoundsDirty();
+	CollisionProp()->MarkPartitionHandleDirty();
+}
+
+void CSteveGrid::ComputeWorldSpaceSurroundingBox( Vector *pWorldMins, Vector *pWorldMaxs )
+{
+	// The collision bounds are already in world space (the entity sits at the origin, unrotated).
+	*pWorldMins = CollisionProp()->OBBMins() + GetAbsOrigin();
+	*pWorldMaxs = CollisionProp()->OBBMaxs() + GetAbsOrigin();
+}
+
+// Steve's blocks are all axis-aligned boxes, so a swept box (or ray) against them is the classic
+// slab test on each block expanded by the swept box's half-size. This replaces vphysics' TraceBox,
+// whose tolerance reports a box resting against a block as "started inside" and makes the engine's
+// stuck-resolution shove the player around.
+static const float kStevePlaneEpsilon = 0.03125f;	// Source's DIST_EPSILON
+
+bool CSteveGrid::TestCollision( const Ray_t &ray, unsigned int fContentsMask, trace_t &tr )
+{
+	if ( !( fContentsMask & CONTENTS_SOLID ) )
+		return false;
+
+	const Vector vecCenter = ray.m_Start;		// the swept box's centre
+	const Vector vecDelta = ray.m_Delta;
+	const Vector vecExt = ray.m_Extents;
+	const Vector vecStartPos = ray.m_Start + ray.m_StartOffset;	// where the caller's trace starts
+
+	// The swept box, to skip sections it can't touch.
+	const Vector sweepMins = vecCenter.Min( vecCenter + vecDelta ) - vecExt;
+	const Vector sweepMaxs = vecCenter.Max( vecCenter + vecDelta ) + vecExt;
+
+	bool bStartSolid = false;
+	float flBest = 2.0f;
+	int iBestAxis = 0;
+	float flBestSign = 1.0f, flBestFace = 0.0f;
+
+	for ( int i = 0; i < m_Collides.Count() && !bStartSolid; ++i )
+	{
+		const SectionCollide_t &sc = m_Collides[i];
+		if ( !IsBoxIntersectingBox( sweepMins, sweepMaxs, sc.mins, sc.maxs ) )
+			continue;
+		for ( int b = 0; b < (int)sc.boxMins.size(); ++b )
+		{
+			const Vector bmin = sc.boxMins[b] - vecExt, bmax = sc.boxMaxs[b] + vecExt;
+			if ( !IsBoxIntersectingBox( sweepMins, sweepMaxs, bmin, bmax ) )
+				continue;
+
+			float tEnter = -FLT_MAX, tExit = FLT_MAX;
+			int enterAxis = 0;
+			float enterSign = 1.0f, enterFace = 0.0f;
+			bool bMiss = false;
+			for ( int k = 0; k < 3 && !bMiss; ++k )
+			{
+				const float c = vecCenter[k], d = vecDelta[k];
+				if ( fabsf( d ) < 1e-6f )
+				{
+					// Not moving on this axis: must already be within the slab (a hair of slack, like a touching face).
+					if ( c < bmin[k] - kStevePlaneEpsilon * 0.0f || c > bmax[k] )
+						bMiss = true;
+					continue;
+				}
+				float t1 = ( bmin[k] - c ) / d, t2 = ( bmax[k] - c ) / d;
+				float sign = -1.0f, face = sc.boxMins[b][k];	// entering through the min face: normal points -axis
+				if ( t1 > t2 )
+				{
+					const float tmp = t1; t1 = t2; t2 = tmp;
+					sign = 1.0f;
+					face = sc.boxMaxs[b][k];
+				}
+				if ( t1 > tEnter )
+				{
+					tEnter = t1;
+					enterAxis = k;
+					enterSign = sign;
+					enterFace = face;
+				}
+				if ( t2 < tExit )
+					tExit = t2;
+				if ( tEnter > tExit )
+					bMiss = true;
+			}
+			if ( bMiss || tExit <= 0.0f || tEnter >= 1.0f )
+				continue;
+
+			if ( tEnter < 0.0f )
+			{
+				// The centre starts inside the expanded box: either genuinely overlapping, or touching a face.
+				// Depth = distance to the nearest face; deeper than the epsilon is "stuck", otherwise the
+				// player is resting on the surface and only collides if moving into it.
+				float flDepth = FLT_MAX;
+				int depthAxis = 0;
+				float depthSign = 1.0f;
+				for ( int k = 0; k < 3; ++k )
+				{
+					const float lo = vecCenter[k] - bmin[k], hi = bmax[k] - vecCenter[k];
+					if ( lo < flDepth ) { flDepth = lo; depthAxis = k; depthSign = -1.0f; }
+					if ( hi < flDepth ) { flDepth = hi; depthAxis = k; depthSign = 1.0f; }
+				}
+				if ( flDepth > kStevePlaneEpsilon )
+				{
+					bStartSolid = true;
+					break;
+				}
+				if ( vecDelta[depthAxis] * depthSign < 0.0f && flBest > 0.0f )
+				{
+					flBest = 0.0f;
+					iBestAxis = depthAxis;
+					flBestSign = depthSign;
+					flBestFace = depthSign < 0.0f ? sc.boxMins[b][depthAxis] : sc.boxMaxs[b][depthAxis];
+				}
+				continue;
+			}
+			if ( tEnter < flBest )
+			{
+				flBest = tEnter;
+				iBestAxis = enterAxis;
+				flBestSign = enterSign;
+				flBestFace = enterFace;
+			}
+		}
+	}
+
+	if ( !bStartSolid && flBest >= 1.0f )
+		return false;
+
+	tr.startsolid = tr.allsolid = bStartSolid;
+	tr.startpos = vecStartPos;
+	tr.plane.normal = vec3_origin;
+	tr.plane.type = 3;
+	tr.plane.signbits = 0;
+	tr.plane.dist = 0.0f;
+	tr.fractionleftsolid = 0.0f;
+	if ( bStartSolid )
+	{
+		tr.fraction = 0.0f;
+		tr.endpos = vecStartPos;
+	}
+	else
+	{
+		tr.plane.normal[ iBestAxis ] = flBestSign;
+		tr.plane.type = (byte)iBestAxis;
+		tr.plane.dist = flBestSign * flBestFace;
+		// Stop a hair short of the surface (Source's DIST_EPSILON) so the box never ends up touching.
+		float flFraction = flBest;
+		const float flApproach = fabsf( vecDelta[ iBestAxis ] );
+		if ( flApproach > 0.001f )
+			flFraction = MAX( 0.0f, flFraction - kStevePlaneEpsilon / flApproach );
+		tr.fraction = flFraction;
+		tr.endpos = vecStartPos + vecDelta * flFraction;
+	}
+	tr.contents = CONTENTS_SOLID;
+	tr.m_pEnt = this;
+	tr.hitgroup = 0;
+	tr.physicsbone = 0;
+	tr.surface.name = "**studio**";
+	tr.surface.flags = 0;
+	tr.surface.surfaceProps = 0;
+	return true;
+}
+
+steve::BlockHitResult CSteveGrid::TraceBlocks( const Vector &vecStart, const Vector &vecEnd ) const
+{
+	return steve::clip( Grid(), SourceToSteve( vecStart ), SourceToSteve( vecEnd ) );
+}
+
+void CSteveGrid::DebugCollision( const Vector &vecStart, const Vector &vecDir )
+{
+#ifdef GAME_DLL
+	const char *pszSide = "server";
+#else
+	const char *pszSide = "client";
+#endif
+	const Vector &obbMins = CollisionProp()->OBBMins(), &obbMaxs = CollisionProp()->OBBMaxs();
+	Msg( "steve %s: %d section collides, solid type %d flags %d, bounds %.0f %.0f %.0f to %.0f %.0f %.0f\n", pszSide,
+		 m_Collides.Count(), (int)GetSolid(), (int)GetSolidFlags(), obbMins.x, obbMins.y, obbMins.z, obbMaxs.x, obbMaxs.y, obbMaxs.z );
+
+	Vector wsMins, wsMaxs;
+	CollisionProp()->WorldSpaceSurroundingBounds( &wsMins, &wsMaxs );
+	Msg( "steve %s: partition handle valid=%d, world bounds %.0f %.0f %.0f to %.0f %.0f %.0f\n", pszSide,
+		 (int)( CollisionProp()->GetPartitionHandle() != PARTITION_INVALID_HANDLE ), wsMins.x, wsMins.y, wsMins.z, wsMaxs.x, wsMaxs.y, wsMaxs.z );
+	const Vector hullMins( -24, -24, 0 ), hullMaxs( 24, 24, 82 );
+	const Vector vecEnd = vecStart + vecDir * 480.0f;
+
+	Ray_t ray;
+	ray.Init( vecStart, vecEnd, hullMins, hullMaxs );
+	trace_t direct;
+	direct.fraction = 1.0f;
+	const bool bDirect = TestCollision( ray, MASK_PLAYERSOLID, direct );
+	Msg( "steve %s: TestCollision hit=%d fraction=%.3f startsolid=%d\n", pszSide, (int)bDirect, direct.fraction, (int)direct.startsolid );
+
+	trace_t tr;
+	UTIL_TraceHull( vecStart, vecEnd, hullMins, hullMaxs, MASK_PLAYERSOLID, NULL, COLLISION_GROUP_NONE, &tr );
+	Msg( "steve %s: engine hull trace fraction=%.3f hit entity=%s\n", pszSide, tr.fraction,
+		 tr.m_pEnt ? tr.m_pEnt->GetClassname() : "none" );
+
+	// Where the grid itself says the first block along this line is.
+	const steve::BlockHitResult hit = TraceBlocks( vecStart + Vector( 0, 0, 36 ), vecEnd + Vector( 0, 0, 36 ) );
+	Msg( "steve %s: grid ray hit=%d at block %d %d %d\n", pszSide, (int)!hit.miss, hit.blockPos.x, hit.blockPos.y, hit.blockPos.z );
+}
+
+#ifdef GAME_DLL
+CON_COMMAND( steve_sv_trace, "Server collision self-check: sweeps a player hull along your view direction." )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	if ( !pPlayer || !CSteveGrid::Get() )
+		return;
+	Vector fwd;
+	AngleVectors( pPlayer->EyeAngles(), &fwd );
+	fwd.z = 0;
+	fwd.NormalizeInPlace();
+	CSteveGrid::Get()->DebugCollision( pPlayer->GetAbsOrigin(), fwd );
+}
+#else
+CON_COMMAND( steve_trace, "Client collision self-check: sweeps a player hull along your view direction." )
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer || !CSteveGrid::Get() )
+		return;
+	Vector fwd;
+	AngleVectors( pPlayer->EyeAngles(), &fwd );
+	fwd.z = 0;
+	fwd.NormalizeInPlace();
+	CSteveGrid::Get()->DebugCollision( pPlayer->GetAbsOrigin(), fwd );
+}
+#endif
+
+//-----------------------------------------------------------------------------
+// Merges the grid into a player-movement trace: whichever is nearer wins.
+//-----------------------------------------------------------------------------
+void SteveGrid_MergeTrace( const Ray_t &ray, unsigned int fMask, trace_t &pm )
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	if ( !pGrid )
+		return;
+	trace_t gridTrace;
+	if ( pGrid->TestCollision( ray, fMask, gridTrace ) && ( gridTrace.startsolid || gridTrace.fraction < pm.fraction ) )
+		pm = gridTrace;
+}
+
+//-----------------------------------------------------------------------------
+// Placement, shared by the server and the client's placement preview (steve_grid.h).
+//-----------------------------------------------------------------------------
+ConVar steve_reach( "steve_reach", "5", FCVAR_REPLICATED | FCVAR_NOTIFY, "Placement reach in blocks." );
+ConVar steve_rail_range( "steve_rail_range", "32", FCVAR_REPLICATED | FCVAR_NOTIFY,
+						  "How many rails of a run a rail aimed at the track walks along to place past its end.", true, 1, false, 0 );
+
+int Steve_CostOf( steve::BlockState state )
+{
+	switch ( state.type() )
+	{
+	case steve::BlockType::Wool: return steve_cost_wool.GetInt();
+	case steve::BlockType::Rail: return steve_cost_rail.GetInt();
+	case steve::BlockType::Tnt: return steve_cost_tnt.GetInt();
+	default: return 0;
+	}
+}
+
+bool Steve_PointedAt( CBasePlayer *pPlayer, steve::PlacementHit &hit )
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	if ( !pPlayer || !pGrid )
+		return false;
+	Vector vecForward;
+	AngleVectors( pPlayer->EyeAngles(), &vecForward );
+	const Vector eye = pPlayer->EyePosition();
+	const Vector end = eye + vecForward * steve_reach.GetFloat() * STEVE_BLOCK_HU;
+
+	const steve::BlockHitResult gridHit = pGrid->TraceBlocks( eye, end );
+	CTraceFilterWorldAndPropsOnly filter;
+	trace_t tr;
+	UTIL_TraceLine( eye, end, MASK_SOLID_BRUSHONLY, &filter, &tr );
+	const bool bWorld = tr.fraction < 1.0f && !tr.startsolid;
+	if ( gridHit.miss && !bWorld )
+		return false;
+	const float gridDist = gridHit.miss ? FLT_MAX : ( SteveToSource( gridHit.location ) - eye ).Length();
+	const float worldDist = bWorld ? ( tr.endpos - eye ).Length() : FLT_MAX;
+	if ( gridDist <= worldDist )
+	{
+		hit.layer = steve::PlacementHit::Layer::Grid;
+		hit.location = gridHit.location;
+		hit.face = gridHit.direction;
+		hit.gridPos = gridHit.blockPos;
+	}
+	else
+	{
+		hit.layer = steve::PlacementHit::Layer::World;
+		hit.location = SourceToSteve( tr.endpos );
+		hit.face = SourceNormalToSteve( tr.plane.normal );
+	}
+	return true;
+}
+
+steve::Direction Steve_FacingDirection( CBasePlayer *pPlayer )
+{
+	Vector vecForward;
+	AngleVectors( QAngle( 0, pPlayer->EyeAngles().y, 0 ), &vecForward );
+	return SourceNormalToSteve( vecForward );
+}
+
+steve::PlaceResult Steve_FindPlacement( const steve::PlacementWorld &world, CBasePlayer *pPlayer, steve::BlockState state,
+										steve::PlacementHit &used, steve::BlockPos *pCell, bool *pbSilent,
+										steve::RailSlope slope )
+{
+	if ( pbSilent )
+		*pbSilent = false;
+	steve::PlacementHit hit;
+	if ( !Steve_PointedAt( pPlayer, hit ) )
+	{
+		if ( pbSilent )
+			*pbSilent = true;
+		return steve::PlaceResult::CellOccupied;
+	}
+	steve::PlacementHit attempts[2];
+	const bool bCrouching = ( pPlayer->m_nButtons & IN_DUCK ) != 0;
+	const int n = steve::placementAttempts( CSteveGrid::Get()->Grid(), hit, state, Steve_FacingDirection( pPlayer ), bCrouching, attempts, slope,
+												 steve_rail_range.GetInt() );
+	steve::PlaceResult first = steve::PlaceResult::Placed;
+	for ( int i = 0; i < n; ++i )
+	{
+		const steve::PlaceResult r = steve::validatePlacement( CSteveGrid::Get()->Grid(), world, attempts[i], state, pCell );
+		if ( r == steve::PlaceResult::Placed )
+		{
+			used = attempts[i];
+			return r;
+		}
+		if ( i == 0 )
+			first = r;
+	}
+	// Extending a rail with nowhere to go does nothing, quietly.
+	if ( pbSilent && n > 1 )
+		*pbSilent = true;
+	return first;
+}
+
+// Ignores players and Steve's own entities: "is there map geometry or a building here?"
+class CSteveSolidFilter : public CTraceFilterSimple
+{
+public:
+	CSteveSolidFilter() : CTraceFilterSimple( NULL, COLLISION_GROUP_NONE ) {}
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask ) OVERRIDE
+	{
+		CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+		if ( pEntity && ( pEntity->IsPlayer() || pEntity == CSteveGrid::Get() || dynamic_cast< CSteveTntEntity * >( pEntity ) ||
+						  dynamic_cast< CSteveCartEntity * >( pEntity ) ) )
+			return false;
+		return CTraceFilterSimple::ShouldHitEntity( pHandleEntity, contentsMask );
+	}
+};
+
+bool Steve_IntersectsWorldGeometry( const steve::AABB &box )
+{
+	Vector mins, maxs;
+	SteveBoxToSource( box, mins, maxs );
+	const Vector c = ( mins + maxs ) * 0.5f;
+	const Vector ext = ( maxs - mins ) * 0.5f - Vector( 0.5f, 0.5f, 0.5f );
+	CSteveSolidFilter filter;
+	trace_t tr;
+	UTIL_TraceHull( c, c, -ext, ext, MASK_SOLID, &filter, &tr );
+	return tr.startsolid || tr.allsolid;
+}
+
+bool Steve_WorldSupportsFloor( const steve::BlockPos &cell )
+{
+	const Vector bottom = SteveToSource( cell.x + 0.5f, (float)cell.y, cell.z + 0.5f );
+	const float h = STEVE_BLOCK_HU * 0.25f;
+	CTraceFilterWorldAndPropsOnly filter;
+	trace_t tr;
+	// A block may sink up to half a cell into a floor that is off the lattice, so look for the floor from inside the cell.
+	UTIL_TraceHull( bottom + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f + 2 ), bottom - Vector( 0, 0, 4 ), Vector( -h, -h, 0 ), Vector( h, h, 1 ),
+					MASK_PLAYERSOLID_BRUSHONLY, &filter, &tr );
+	return tr.DidHit() && !tr.startsolid && tr.plane.normal.z > 0.7f;
+}
+
+bool Steve_PlayerInBox( const steve::AABB &box )
+{
+	Vector mins, maxs;
+	SteveBoxToSource( box, mins, maxs );
+	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !pPlayer || !pPlayer->IsAlive() )
+			continue;
+#ifdef CLIENT_DLL
+		if ( pPlayer->IsDormant() )
+			continue;
+#endif
+		const Vector pMins = pPlayer->GetAbsOrigin() + pPlayer->WorldAlignMins();
+		const Vector pMaxs = pPlayer->GetAbsOrigin() + pPlayer->WorldAlignMaxs();
+		if ( IsBoxIntersectingBox( mins, maxs, pMins, pMaxs ) )
+			return true;
+	}
+	return false;
+}

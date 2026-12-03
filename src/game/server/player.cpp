@@ -5,6 +5,7 @@
 //===========================================================================//
 
 #include "cbase.h"
+#include "steve/steve_hull.h"
 #include "const.h"
 #include "baseplayer_shared.h"
 #include "trains.h"
@@ -4654,11 +4655,11 @@ void CBasePlayer::PostThink()
 			VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Bounds" );
 			if ( GetFlags() & FL_DUCKING )
 			{
-				SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
+				SetCollisionBounds( Steve_HullMin( this, true ), Steve_HullMax( this, true ) );
 			}
 			else
 			{
-				SetCollisionBounds( VEC_HULL_MIN, VEC_HULL_MAX );
+				SetCollisionBounds( Steve_HullMin( this, false ), Steve_HullMax( this, false ) );
 			}
 			VPROF_SCOPE_END();
 
@@ -5346,13 +5347,13 @@ int CBasePlayer::Restore( IRestore &restore )
 	{
 		// Use the crouch HACK
 		FixPlayerCrouchStuck( this );
-		UTIL_SetSize(this, VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX);
+		UTIL_SetSize(this, Steve_HullMin( this, true ), Steve_HullMax( this, true ));
 		m_Local.m_bDucked = true;
 	}
 	else
 	{
 		m_Local.m_bDucked = false;
-		UTIL_SetSize(this, VEC_HULL_MIN, VEC_HULL_MAX);
+		UTIL_SetSize(this, Steve_HullMin( this, false ), Steve_HullMax( this, false ));
 	}
 
 	// We need to get at m_vecAbsOrigin as it was restored but can't let it be
@@ -8514,8 +8515,10 @@ void CBasePlayer::InitVCollision( const Vector &vecAbsOrigin, const Vector &vecA
 	if ( sv_turbophysics.GetBool() )
 		return;
 	
-	CPhysCollide *pModel = PhysCreateBbox( VEC_HULL_MIN_SCALED( this ), VEC_HULL_MAX_SCALED( this ) );
-	CPhysCollide *pCrouchModel = PhysCreateBbox( VEC_DUCK_HULL_MIN_SCALED( this ), VEC_DUCK_HULL_MAX_SCALED( this ) );
+	Vector vecSteveMins, vecSteveMaxs, vecSteveCrouchMins, vecSteveCrouchMaxs;
+	const bool bSteve = Steve_PlayerHull( this, false, vecSteveMins, vecSteveMaxs ) && Steve_PlayerHull( this, true, vecSteveCrouchMins, vecSteveCrouchMaxs );
+	CPhysCollide *pModel = bSteve ? PhysCreateBbox( vecSteveMins, vecSteveMaxs ) : PhysCreateBbox( VEC_HULL_MIN_SCALED( this ), VEC_HULL_MAX_SCALED( this ) );
+	CPhysCollide *pCrouchModel = bSteve ? PhysCreateBbox( vecSteveCrouchMins, vecSteveCrouchMaxs ) : PhysCreateBbox( VEC_DUCK_HULL_MIN_SCALED( this ), VEC_DUCK_HULL_MAX_SCALED( this ) );
 
 	SetupVPhysicsShadow( vecAbsOrigin, vecAbsVelocity, pModel, "player_stand", pCrouchModel, "player_crouch" );
 }

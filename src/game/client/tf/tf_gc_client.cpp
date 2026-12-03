@@ -44,6 +44,7 @@
 #include "filesystem.h"
 #include "steam/isteamuser.h"
 #include "mini_sha256.h"
+#include "steve/steve_items.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -819,6 +820,10 @@ void CTFGCClientSystem::SDK_SelectItemsToSendToServer( CMsgAuthorizeServerItemRe
 	{
 		CEconItem* pItem = ( CEconItem* )pItemCache->GetObject( i );
 		if ( !pItem->IsEquipped() )
+			continue;
+
+		// Steve's virtual items aren't real items; the server makes its own copies (steve/steve_items.h).
+		if ( IsSteveVirtualItemId( pItem->GetID() ) )
 			continue;
 
 		pMsg->add_item_id( pItem->GetID() );

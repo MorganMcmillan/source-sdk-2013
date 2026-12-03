@@ -134,6 +134,7 @@ extern ConVar sc_look_sensitivity_scale;
 extern bool TournamentHudElementKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 extern bool ArenaClassLayoutKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 extern bool CoachingHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
+extern bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 extern bool ItemTestHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 extern bool ShouldScoreBoardHandleKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 
@@ -1484,6 +1485,11 @@ int	ClientModeTFNormal::HudElementKeyInput( int down, ButtonCode_t keynum, const
 	}
 
 	if ( ItemTestHandlesKeyInput( down, keynum, pszCurrentBinding ) )
+	{
+		return 0;
+	}
+
+	if ( SteveHandlesKeyInput( down, keynum, pszCurrentBinding ) )
 	{
 		return 0;
 	}

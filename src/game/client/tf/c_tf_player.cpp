@@ -36,6 +36,7 @@
 #include "c_te_effect_dispatch.h"
 #include "tf_fx_muzzleflash.h"
 #include "tf_gamerules.h"
+#include "steve/steve_shared.h"
 #include "view_scene.h"
 #include "c_baseobject.h"
 #include "toolframework_client.h"
@@ -577,6 +578,8 @@ C_TFRagdoll::C_TFRagdoll()
 	m_flHeadScale = 1.f;
 	m_flTorsoScale = 1.f;
 	m_flHandScale = 1.f;
+	m_flSteveDeathTime = -1.0f;
+	m_flSteveHeadPitch = 0.0f;
 
 	UseClientSideAnimation();
 
@@ -1230,6 +1233,16 @@ void C_TFRagdoll::OnDataChanged( DataUpdateType_t type )
 			pPlayer->UpdateMVMEyeGlowEffect( false );
 		}
 
+		// Steve never ragdolls, gibs or dissolves: he falls over like Minecraft's player.
+		if ( m_iClass == TF_CLASS_STEVE )
+		{
+			if ( bCreateRagdoll )
+			{
+				CreateSteveCorpse();
+			}
+			return;
+		}
+
 		if ( bCreateRagdoll )
 		{
 			if ( m_bGib )
@@ -1372,8 +1385,81 @@ bool C_TFRagdoll::IsRagdollVisible()
 #define DISSOLVE_FADE_OUT_START_TIME		2.0f
 #define DISSOLVE_FADE_OUT_END_TIME			2.0f
 
+//-----------------------------------------------------------------------------
+// Steve's corpse. The tf_ragdoll only carries his death here: it keeps the class's studio model so the
+// entity is drawn, and DrawModel paints the Minecraft player model toppling over instead.
+//-----------------------------------------------------------------------------
+ConVar steve_corpse_time( "steve_corpse_time", "3", FCVAR_ARCHIVE, "Seconds Steve's body lies there before it disappears." );
+
+void C_TFRagdoll::CreateSteveCorpse()
+{
+	C_TFPlayer *pPlayer = GetPlayer();
+
+	TFPlayerClassData_t *pData = GetPlayerClassData( m_iClass );
+	if ( pData )
+	{
+		SetModelIndex( modelinfo->GetModelIndex( pData->GetModelName() ) );
+	}
+
+	// He falls where he stood, facing the way he faced.
+	SetNetworkOrigin( m_vecRagdollOrigin );
+	SetAbsOrigin( m_vecRagdollOrigin );
+	SetAbsVelocity( vec3_origin );
+	if ( pPlayer && !pPlayer->IsDormant() )
+	{
+		SetAbsAngles( pPlayer->GetRenderAngles() );
+		m_flSteveHeadPitch = pPlayer->EyeAngles().x;
+	}
+
+	m_flSteveDeathTime = gpGlobals->curtime;
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+int C_TFRagdoll::DrawModel( int flags )
+{
+	if ( m_flSteveDeathTime < 0.0f )
+	{
+		if ( m_iClass == TF_CLASS_STEVE )
+			return 0;	// no corpse was made for him (he died as the player appeared)
+
+		return BaseClass::DrawModel( flags );
+	}
+
+	extern int SteveDrawCorpse( const Vector &vecOrigin, const QAngle &angBody, float flHeadPitch, float flSeconds );
+	return SteveDrawCorpse( GetAbsOrigin(), GetAbsAngles(), m_flSteveHeadPitch, gpGlobals->curtime - m_flSteveDeathTime );
+}
+
+void C_TFRagdoll::GetRenderBounds( Vector &theMins, Vector &theMaxs )
+{
+	if ( m_flSteveDeathTime < 0.0f )
+	{
+		BaseClass::GetRenderBounds( theMins, theMaxs );
+		return;
+	}
+
+	// He is 1.8 blocks tall and lies down within that radius, in any direction.
+	const float flRadius = 2.0f * STEVE_BLOCK_HU;
+	theMins.Init( -flRadius, -flRadius, -flRadius );
+	theMaxs.Init( flRadius, flRadius, flRadius );
+}
+
 void C_TFRagdoll::ClientThink( void )
 {
+	if ( m_flSteveDeathTime >= 0.0f )
+	{
+		if ( gpGlobals->curtime - m_flSteveDeathTime >= steve_corpse_time.GetFloat() )
+		{
+			EndFadeOut();
+			m_flSteveDeathTime = -1.0f;
+			AddEffects( EF_NODRAW );
+		}
+		else
+		{
+			SetNextClientThink( CLIENT_THINK_ALWAYS );
+		}
+		return;
+	}
+
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 
 	// Store off the un-shrunken head location for blood spurts.
@@ -3832,6 +3918,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_TFPlayer, DT_TFPlayer, CTFPlayer )
 	RecvPropInt( RECVINFO( m_iCampaignMedals ) ),
 	RecvPropInt( RECVINFO( m_iPlayerSkinOverride ) ),
 	RecvPropBool( RECVINFO( m_bViewingCYOAPDA ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_flSteveCooldownEnd ), RecvPropFloat( RECVINFO( m_flSteveCooldownEnd[0] ) ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_flSteveCooldownLength ), RecvPropFloat( RECVINFO( m_flSteveCooldownLength[0] ) ) ),
 	RecvPropBool( RECVINFO( m_bRegenerating ) ),
 	RecvPropEHandle( RECVINFO( m_hOffHandWeapon ) ),
 END_RECV_TABLE()
@@ -4019,6 +4107,11 @@ C_TFPlayer::C_TFPlayer() :
 	m_pPasstimeAskForBallReticle = NULL;
 
 	m_iPlayerSkinOverride = 0;
+	for ( int i = 0; i < 3; ++i )
+	{
+		m_flSteveCooldownEnd[i] = 0.0f;
+		m_flSteveCooldownLength[i] = 0.0f;
+	}
 
 	ListenForGameEvent( "player_hurt" );
 	ListenForGameEvent( "hltv_changed_mode" );
@@ -6949,6 +7042,18 @@ int C_TFPlayer::DrawModel( int flags )
 		{
 			m_hHalloweenBombHat->RemoveEffects( EF_NODRAW );
 		}
+	}
+
+	// Steve: Minecraft's blocky player model replaces the studio model.
+	if ( IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		// A dying player is drawn for the deathcam (the server clears EF_NODRAW), but Steve's body is
+		// the corpse that falls over (C_TFRagdoll), not this frozen, still-walking model.
+		if ( !IsAlive() )
+			return 0;
+
+		extern int SteveDrawPlayerModel( C_TFPlayer *pPlayer );
+		return SteveDrawPlayerModel( this );
 	}
 
 	CMatRenderContextPtr pRenderContext( materials );

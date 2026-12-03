@@ -972,6 +972,19 @@ private:
 	float m_flTempForceDrawViewModelCycle  = 0.0f;
 
 	CNetworkVar( int, m_iPlayerSkinOverride );
+
+public:
+	// Steve: how much of the cooldown is left on the item in hotbar slot 1-3 (index 0-2): 1 just used .. 0 ready.
+	float GetSteveCooldownFraction( int iSlot ) const
+	{
+		if ( iSlot < 0 || iSlot >= 3 || m_flSteveCooldownLength[iSlot] <= 0.0f )
+			return 0.0f;
+		const float flLeft = m_flSteveCooldownEnd[iSlot] - gpGlobals->curtime;
+		return flLeft <= 0.0f ? 0.0f : MIN( 1.0f, flLeft / m_flSteveCooldownLength[iSlot] );
+	}
+private:
+	float m_flSteveCooldownEnd[3];
+	float m_flSteveCooldownLength[3];
 };
 
 inline C_TFPlayer* ToTFPlayer( C_BaseEntity *pEntity )
@@ -1033,6 +1046,10 @@ public:
 
 	virtual void OnDataChanged( DataUpdateType_t type );
 
+	// Steve's corpse is the blocky model playing Minecraft's death animation, not a ragdoll.
+	virtual int DrawModel( int flags );
+	virtual void GetRenderBounds( Vector &theMins, Vector &theMaxs );
+
 	IRagdoll* GetIRagdoll() const;
 
 	void ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName );
@@ -1079,6 +1096,7 @@ private:
 	void Interp_Copy( C_BaseAnimatingOverlay *pSourceEntity );
 
 	void CreateTFRagdoll();
+	void CreateSteveCorpse();
 	void CreateTFGibs( bool bDestroyRagdoll = true, bool bCurrentPosition = false );
 	void CreateWearableGibs( bool bDisguiseWearables );
 	void CreateTFHeadGib();
@@ -1126,6 +1144,8 @@ private:
 	float m_flHeadScale;
 	float m_flTorsoScale;
 	float m_flHandScale;
+	float m_flSteveDeathTime;	// when Steve's corpse started to fall, or < 0 if this isn't one
+	float m_flSteveHeadPitch;
 
 	CMaterialReference		m_MaterialOverride;
 

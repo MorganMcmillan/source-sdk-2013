@@ -1,0 +1,221 @@
+//========= Steve (TF2 Realms) ================================================
+//
+// Development aid: with "+steve_autotest 1" on the command line, drives a
+// scripted session once the local player is in the game (join a team and
+// class, build a layout, trigger TNT, ride a cart, light fire, take
+// screenshots), then quits. Event-driven off the first in-game frame, so it
+// doesn't depend on load times. Output goes to the console log (-condebug).
+//
+//=============================================================================
+#include "cbase.h"
+#include "c_baseplayer.h"
+#include "cdll_int.h"
+#include "igamesystem.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items." );
+
+struct AutoStep_t
+{
+	float flTime;
+	const char *pszCommand;
+};
+
+// Layout (grid coordinates relative to the player's feet cell; dz is south):
+//   wool wall, 5x3, to the north-east at z-4
+//   an 8-rail line with a slope at the end, to the south-east at z+3
+//   two TNT to the west, lit with flint and steel
+static const AutoStep_t s_Steps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class" },
+	{ 9.0f, "sv_cheats 1" },
+	{ 9.3f, "steve_ignore_nobuild 1" },
+	{ 9.3f, "steve_hud 1" },
+	{ 9.3f, "god" },
+	{ 9.3f, "steve_reach 12" },
+	{ 10.0f, "echo STEVE_AUTOTEST: layout" },
+	{ 10.0f, "steve_setblock wool 3 0 -4 5" },
+	{ 10.0f, "steve_setblock wool 3 1 -4 5" },
+	{ 10.0f, "steve_setblock wool 3 2 -4 5" },
+	{ 10.0f, "steve_setblock rail 0 0 3 8" },
+	{ 10.0f, "steve_setblock wool 8 0 3" },
+	{ 10.0f, "steve_setblock rail 8 1 3" },
+	{ 10.0f, "steve_setblock rail 9 1 3" },
+	{ 10.0f, "steve_setblock tnt -3 0 0" },
+	{ 10.0f, "steve_setblock tnt -3 1 0" },
+	{ 11.5f, "steve_status" },
+	{ 11.5f, "steve_client_status" },
+
+	// Screenshots of each structure.
+	{ 9.5f, "hidepanel class" },
+	{ 11.0f, "hidepanel class" },
+	{ 11.7f, "steve_status" },
+	{ 12.0f, "setang 12 39 0" },
+	{ 12.8f, "jpeg" },
+	{ 13.5f, "setang 18 -37 0" },
+	{ 14.3f, "jpeg" },
+	{ 15.0f, "setang 14 180 0" },
+	{ 15.8f, "jpeg" },
+
+	// Placement by aiming: wool on the floor, then on top of it.
+	{ 16.5f, "echo STEVE_AUTOTEST: placement" },
+	{ 16.5f, "setang 60 90 0" },
+	{ 17.0f, "steve_place wool" },
+	{ 17.5f, "setang 40 90 0" },
+	{ 18.0f, "steve_place wool" },
+	{ 18.5f, "steve_status" },
+
+	// Fire on the wool wall.
+	{ 19.0f, "echo STEVE_AUTOTEST: fire" },
+	{ 19.0f, "setang 12 39 0" },
+	{ 19.5f, "steve_ignite" },
+	{ 20.5f, "steve_status" },
+	{ 21.5f, "steve_status" },
+	{ 22.5f, "steve_status" },
+	{ 23.3f, "steve_status" },
+	{ 24.0f, "jpeg" },
+	{ 24.2f, "steve_status" },
+
+	// TNT: stand beside it and light it with flint and steel.
+	{ 24.5f, "echo STEVE_AUTOTEST: tnt" },
+	{ 24.5f, "steve_tp -4 0" },
+	{ 25.5f, "setang 20 0 0" },
+	{ 25.6f, "steve_select 5" },
+	{ 25.6f, "+steve_secondary" },
+	{ 25.65f, "-steve_secondary" },
+	{ 25.7f, "steve_status" },
+	{ 26.5f, "jpeg" },
+	{ 29.0f, "jpeg" },
+	{ 30.0f, "steve_status" },
+
+	// Minecart: spawn on the first rail (relative to where the player now stands), get in, push forward.
+	{ 31.0f, "echo STEVE_AUTOTEST: cart" },
+	{ 31.0f, "steve_tp 4 3" },
+	{ 31.5f, "steve_spawncart 0 0 0" },
+	{ 31.7f, "steve_ride" },
+	{ 32.0f, "setang 0 0 0" },
+	{ 32.2f, "+forward" },
+	{ 34.0f, "jpeg" },
+	{ 35.0f, "-forward" },
+	{ 35.2f, "steve_status" },
+	{ 35.5f, "steve_ride" },
+	{ 36.0f, "steve_client_status" },
+
+	{ 36.5f, "echo STEVE_AUTOTEST: done" },
+	{ 37.0f, "quit" },
+};
+
+// Mode 2: class-select screen with Steve under Defense, then play as Steve.
+static const AutoStep_t s_ClassSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: class mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 4.0f, "changeclass" },
+	{ 6.0f, "jpeg" },
+	{ 6.5f, "join_class steve" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class" },
+	{ 8.5f, "god" },
+	{ 8.5f, "steve_ignore_nobuild 1" },
+	{ 13.0f, "setang 60 0 0" },
+	{ 13.5f, "steve_use" },
+	{ 14.0f, "steve_slot 3" },
+	{ 14.3f, "setang 45 40 0" },
+	{ 14.6f, "steve_use" },
+	{ 15.0f, "steve_status" },
+	{ 15.5f, "jpeg" },
+	{ 16.0f, "thirdperson" },
+	{ 16.5f, "setang 10 180 0" },
+	{ 17.0f, "jpeg" },
+	{ 18.0f, "echo STEVE_AUTOTEST: done" },
+	{ 18.5f, "quit" },
+};
+
+// Mode 3: Steve's weapons against a wool wall to the east.
+static const AutoStep_t s_WeaponSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: weapon mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 9.0f, "sv_cheats 1" },
+	{ 9.2f, "hidepanel class_red" },
+	{ 9.8f, "hidepanel class_red" },
+	{ 9.3f, "god" },
+	{ 9.5f, "steve_setblock wool 4 0 0 1" },
+	{ 9.5f, "steve_setblock wool 4 0 1 1" },
+	{ 9.5f, "steve_setblock wool 4 0 -1 1" },
+	{ 9.5f, "steve_setblock wool 4 1 0 1" },
+	{ 10.0f, "setang 5 0 0" },
+	// Stock loadout: bow in slot 1, sword in 2, TNT in 3, wool in 4.
+	{ 9.6f, "steve_equip 60000; steve_equip 60010" },
+	{ 10.4f, "steve_cl_items; steve_items" },
+	{ 10.5f, "steve_slot 1" },
+	{ 11.0f, "+steve_secondary" },
+	{ 12.0f, "-steve_secondary" },
+	{ 12.6f, "jpeg" },
+	// Alternates (crossbow, fishing rod), equipped as TF2 items; applied straight away while still in the spawn room.
+	{ 12.7f, "steve_equip 60001; steve_equip 60011" },
+	{ 12.95f, "steve_cl_items; steve_items" },
+	{ 13.0f, "steve_slot 1" },
+	{ 13.3f, "+steve_secondary" },
+	{ 15.0f, "-steve_secondary" },
+	{ 15.5f, "jpeg" },
+	{ 16.0f, "steve_slot 2" },
+	{ 16.2f, "steve_tp 2 0" },
+	{ 16.8f, "+steve_primary" },
+	{ 16.9f, "-steve_primary" },
+	{ 17.5f, "steve_status" },
+	{ 17.6f, "jpeg" },
+	{ 17.8f, "steve_slot 4" },
+	{ 17.9f, "+steve_primary" },
+	{ 18.4f, "-steve_primary" },
+	{ 18.5f, "steve_slot 3" },
+	{ 18.6f, "+steve_secondary" },
+	{ 18.7f, "-steve_secondary" },
+	// TF2's own loadout screen for Steve: his primary, secondary and melee items.
+	{ 18.9f, "tf_show_preset_explanation_in_class_loadout 0" },
+	{ 19.0f, "open_charinfo_direct" },
+	{ 23.0f, "jpeg" },
+	{ 23.5f, "echo STEVE_AUTOTEST: done" },
+	{ 24.0f, "quit" },
+};
+
+class CSteveAutoTest : public CAutoGameSystemPerFrame
+{
+public:
+	CSteveAutoTest() : CAutoGameSystemPerFrame( "CSteveAutoTest" ), m_flStart( -1.0f ), m_iNext( 0 ) {}
+
+	virtual void LevelShutdownPostEntity() OVERRIDE
+	{
+		m_flStart = -1.0f;
+		m_iNext = 0;
+	}
+
+	virtual void Update( float frametime ) OVERRIDE
+	{
+		if ( !steve_autotest.GetBool() || !engine->IsInGame() || !C_BasePlayer::GetLocalPlayer() )
+			return;
+		if ( m_flStart < 0.0f )
+			m_flStart = gpGlobals->realtime;
+		const float t = gpGlobals->realtime - m_flStart;
+		const int iMode = steve_autotest.GetInt();
+		const AutoStep_t *pSteps = iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
+		{
+			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );
+			++m_iNext;
+		}
+	}
+
+private:
+	float m_flStart;
+	int m_iNext;
+};
+static CSteveAutoTest s_SteveAutoTest;

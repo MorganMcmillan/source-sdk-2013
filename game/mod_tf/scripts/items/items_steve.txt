@@ -1,0 +1,434 @@
+// Steve's items (TF2 Realms). Merged into TF2's items_game.txt when the item schema loads
+// (SteveMergeItemSchema, src/game/shared/tf/steve/steve_items.cpp). Definition indices
+// 60000-60099 are reserved for Steve; keep them in sync with SteveItemDef_t (steve_items.h).
+// Stock items are base items; the rest are owned by everyone as non-tradable virtual items.
+// The icons (materials/backpack/steve) are made by tools/extract_minecraft_assets.py.
+"items_steve"
+{
+	"items"
+	{
+		"60000"
+		{
+			"name"	"Steve Bow"
+			"item_class"	"tf_weapon_steve_bow"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Bow"
+			"item_name"	"#Steve_Item_Bow"
+			"item_description"	"#Steve_Item_Bow_Desc"
+			"item_slot"	"primary"
+			"item_quality"	"normal"
+			"baseitem"	"1"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/bow"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60001"
+		{
+			"name"	"Steve Crossbow"
+			"item_class"	"tf_weapon_steve_crossbow"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Crossbow"
+			"item_name"	"#Steve_Item_Crossbow"
+			"item_description"	"#Steve_Item_Crossbow_Desc"
+			"item_slot"	"primary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/crossbow"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60002"
+		{
+			"name"	"Steve Ender Pearl"
+			"item_class"	"tf_weapon_steve_pearl"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_EnderPearl"
+			"item_name"	"#Steve_Item_EnderPearl"
+			"item_description"	"#Steve_Item_EnderPearl_Desc"
+			"item_slot"	"primary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/ender_pearl"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60010"
+		{
+			"name"	"Steve TNT"
+			"item_class"	"tf_weapon_steve_tnt"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_TNT"
+			"item_name"	"#Steve_Item_TNT"
+			"item_description"	"#Steve_Item_TNT_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"normal"
+			"baseitem"	"1"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/tnt_side"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60011"
+		{
+			"name"	"Steve Fishing Rod"
+			"item_class"	"tf_weapon_steve_rod"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Rod"
+			"item_name"	"#Steve_Item_Rod"
+			"item_description"	"#Steve_Item_Rod_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/fishing_rod"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60012"
+		{
+			"name"	"Steve Fire Charge"
+			"item_class"	"tf_weapon_steve_fireball"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Fireball"
+			"item_name"	"#Steve_Item_Fireball"
+			"item_description"	"#Steve_Item_Fireball_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/fire_charge_red"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60020"
+		{
+			"name"	"Steve Zombie Spawn Egg"
+			"item_class"	"tf_weapon_steve_spawn_egg"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_SpawnEgg"
+			"item_name"	"#Steve_Item_EggZombie"
+			"item_description"	"#Steve_Item_EggZombie_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/zombie_spawn_egg"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60030"
+		{
+			"name"	"Steve Iron Sword"
+			"item_class"	"tf_weapon_steve_sword"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Sword"
+			"item_name"	"#Steve_Item_Sword"
+			"item_description"	"#Steve_Item_Sword_Desc"
+			"item_slot"	"melee"
+			"item_quality"	"normal"
+			"baseitem"	"1"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/sword"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60040"
+		{
+			"name"	"Steve Building Blocks"
+			"item_class"	"tf_weapon_steve_builder"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Builder"
+			"item_name"	"#Steve_Item_Builder"
+			"item_description"	"#Steve_Item_Builder_Desc"
+			"item_slot"	"building"
+			"item_quality"	"normal"
+			"baseitem"	"1"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/wool"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+	}
+}

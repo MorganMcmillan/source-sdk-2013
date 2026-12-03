@@ -1,0 +1,149 @@
+//========= Steve (TF2 Realms) ================================================
+//
+// Steve's mobs on the client (steve/steve_mob.h): no studio model, just the
+// ported Minecraft model (steve_core's appendMobQuads), animated like
+// LivingRenderer does it:
+//   walking   LivingEntity.updateLimbSwing, from how fast the mob is moving
+//   head      turned toward its target, at most 75 degrees off its body (BodyController)
+//   arms      the networked swing and aggressive state (zombie arms up)
+//   hurt      a red tint for 10 ticks after a hit, and while dying
+//   dying     the 20-tick topple
+//
+//=============================================================================
+#include "cbase.h"
+#include "NextBot/C_NextBot.h"
+#include "steve/steve_mob.h"
+#include "c_tf_player.h"
+#include "model_types.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+extern int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt );
+
+class C_SteveMob : public C_NextBotCombatCharacter
+{
+public:
+	DECLARE_CLASS( C_SteveMob, C_NextBotCombatCharacter );
+	DECLARE_CLIENTCLASS();
+
+	C_SteveMob();
+
+	virtual bool ShouldDraw( void ) OVERRIDE { return !IsDormant(); }	// there's no studio model to say so
+	virtual bool ShouldInterpolate( void ) OVERRIDE { return true; }
+	virtual int DrawModel( int flags ) OVERRIDE;
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
+	virtual RenderGroup_t GetRenderGroup( void ) OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
+	virtual ShadowType_t ShadowCastType( void ) OVERRIDE { return SHADOWS_NONE; }
+	virtual void UpdateClientSideAnimation( void ) OVERRIDE {}
+
+private:
+	steve::MobType GetMobType( void ) const
+	{
+		return m_nMobType >= 0 && m_nMobType < (int)steve::MobType::Count ? (steve::MobType)m_nMobType : steve::MobType::Zombie;
+	}
+
+	int m_nMobType;
+	bool m_bAggressive;
+	float m_flSwingTime;
+	float m_flHurtTime;
+	float m_flDeathTime;
+	EHANDLE m_hTarget;
+
+	// LivingEntity.updateLimbSwing, integrated on the client from the drawn position.
+	Vector m_vecLastPos;
+	float m_flLastTime;
+	float m_flLimbSwing;
+	float m_flLimbAmount;
+};
+
+IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
+	RecvPropInt( RECVINFO( m_nMobType ) ),
+	RecvPropBool( RECVINFO( m_bAggressive ) ),
+	RecvPropFloat( RECVINFO( m_flSwingTime ) ),
+	RecvPropFloat( RECVINFO( m_flHurtTime ) ),
+	RecvPropFloat( RECVINFO( m_flDeathTime ) ),
+	RecvPropEHandle( RECVINFO( m_hTarget ) ),
+END_RECV_TABLE()
+
+C_SteveMob::C_SteveMob()
+{
+	m_nMobType = 0;
+	m_bAggressive = false;
+	m_flSwingTime = m_flHurtTime = m_flDeathTime = 0.0f;
+	m_vecLastPos = vec3_origin;
+	m_flLastTime = -1.0f;
+	m_flLimbSwing = m_flLimbAmount = 0.0f;
+}
+
+void C_SteveMob::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	SteveMobBounds( GetMobType(), mins, maxs );
+	// Arms held out in front, and the body lying down after death.
+	const float flReach = MAX( maxs.z, STEVE_BLOCK_HU );
+	mins.x = MIN( mins.x, -flReach );
+	mins.y = MIN( mins.y, -flReach );
+	maxs.x = MAX( maxs.x, flReach );
+	maxs.y = MAX( maxs.y, flReach );
+}
+
+int C_SteveMob::DrawModel( int flags )
+{
+	if ( !( flags & STUDIO_RENDER ) && !( flags & STUDIO_TRANSPARENCY ) )
+		return 0;
+
+	const float flNow = gpGlobals->curtime;
+	const Vector vecOrigin = GetRenderOrigin();
+	const bool bDead = m_flDeathTime > 0.0f;
+
+	// Walk cycle, as for Steve (SteveDrawPlayerModel): the swing advances with the distance moved.
+	if ( m_flLastTime < 0.0f )
+	{
+		m_vecLastPos = vecOrigin;
+		m_flLastTime = flNow;
+	}
+	const float flDt = clamp( flNow - m_flLastTime, 0.0f, 0.1f );
+	if ( flDt > 0.0f )
+	{
+		const float flBlocksPerTick = bDead ? 0.0f : ( vecOrigin - m_vecLastPos ).Length2D() / STEVE_BLOCK_HU / flDt * STEVE_TICK_INTERVAL;
+		const float flTarget = MIN( flBlocksPerTick * 4.0f, 1.0f );
+		m_flLimbAmount += ( flTarget - m_flLimbAmount ) * MIN( 1.0f, flDt / STEVE_TICK_INTERVAL * 0.4f );
+		m_flLimbSwing += m_flLimbAmount * ( flDt / STEVE_TICK_INTERVAL );
+	}
+	m_vecLastPos = vecOrigin;
+	m_flLastTime = flNow;
+
+	const steve::MobStats &stats = steve::mobStats( GetMobType() );
+	steve::MobPose pose;
+	pose.position = SourceToSteve( vecOrigin );
+	const float flBodyYaw = GetRenderAngles().y;
+	pose.bodyYaw = -90.0f - flBodyYaw;	// Source yaw to Minecraft yaw
+	pose.limbSwing = m_flLimbSwing;
+	pose.limbSwingAmount = m_flLimbAmount;
+	pose.ageInTicks = flNow / STEVE_TICK_INTERVAL;
+	pose.aggressive = m_bAggressive;
+	pose.team = SteveTeamColor( GetTeamNumber() );
+
+	// LookControl: the head turns toward the target, within 75 degrees of the body.
+	C_BaseEntity *pTarget = m_hTarget.Get();
+	if ( pTarget && !bDead )
+	{
+		const Vector vecEye = vecOrigin + Vector( 0, 0, stats.eyeHeight * STEVE_BLOCK_HU );
+		QAngle angLook;
+		VectorAngles( pTarget->WorldSpaceCenter() - vecEye, angLook );
+		pose.headYaw = clamp( -AngleNormalize( angLook.y - flBodyYaw ), -75.0f, 75.0f );
+		pose.headPitch = clamp( AngleNormalize( angLook.x ), -40.0f, 40.0f );
+	}
+
+	// LivingEntity.swing: a 6-tick arm swing from when the server swung.
+	if ( m_flSwingTime > 0.0f )
+	{
+		const float flSwing = ( flNow - m_flSwingTime ) / ( 6.0f * STEVE_TICK_INTERVAL );
+		pose.attackAnim = flSwing >= 0.0f && flSwing < 1.0f ? flSwing : 0.0f;
+	}
+	if ( bDead )
+		pose.deathTicks = ( flNow - m_flDeathTime ) / STEVE_TICK_INTERVAL;
+
+	const bool bHurt = bDead || ( m_flHurtTime > 0.0f && flNow - m_flHurtTime < steve::kMobHurtTicks * STEVE_TICK_INTERVAL );
+	return SteveDrawMob( GetMobType(), pose, vecOrigin + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), bHurt );
+}

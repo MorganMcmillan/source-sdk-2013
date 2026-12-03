@@ -110,6 +110,7 @@ protected:
 
 	CTFClassTipsPanel		*m_pClassTipsPanel;
 	CTFPlayerModelPanel		*m_pTFPlayerModelPanel;
+	vgui::Panel				*m_pSteveModelPanel;	// Steve's blocky model (see c_steve_grid.cpp)
 	CExButton				*m_pEditLoadoutButton;
 	CExLabel				*m_pSelectAClassLabel;
 	CExplanationPopup		*m_pClassHighlightPanel;

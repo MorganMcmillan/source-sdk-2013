@@ -4627,6 +4627,12 @@ bool CEconItemSchema::BInitSchema( KeyValues *pKVRawDefinition, CUtlVector<CUtlS
 {
 	double flInitSchemaTime = Plat_FloatTime();
 
+#if defined( TF_DLL ) || defined( TF_CLIENT_DLL )
+	// Steve: merge the mod's items (scripts/items/items_steve.txt) and let class 10 equip items.
+	extern void SteveMergeItemSchema( KeyValues *pKVRawDefinition );
+	SteveMergeItemSchema( pKVRawDefinition );
+#endif
+
 	m_unMinLevel = pKVRawDefinition->GetInt( "item_level_min", 0 );
 	m_unMaxLevel = pKVRawDefinition->GetInt( "item_level_max", 0 );
 

@@ -196,7 +196,7 @@ bool CTFPlayerPanel::Update( void )
 					}
 					else
 					{
-						m_pClassImage->SetImage( VarArgs( "%s_alpha", ( GetTeam() == TF_TEAM_RED ) ? g_pszItemClassImagesRed[iClass] : g_pszItemClassImagesBlue[iClass] ) );
+						m_pClassImage->SetImage( TFPlayerPanelClassImage( iClass, GetTeam(), false ) );
 					}
 				}
 			}

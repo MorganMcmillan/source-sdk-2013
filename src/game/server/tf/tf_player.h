@@ -1552,6 +1552,22 @@ private:
 
 	CNetworkVar( int, m_iPlayerSkinOverride );
 
+public:
+	// Steve: when the item in hotbar slot 1-3 (index 0-2) is off cooldown, and how long that cooldown is,
+	// for the hotbar's cooldown overlay (steve_weapons_server.cpp sets them from its own timers).
+	void SetSteveCooldown( int iSlot, float flEnd, float flLength )
+	{
+		if ( iSlot < 0 || iSlot >= 3 )
+			return;
+		if ( m_flSteveCooldownEnd[iSlot] != flEnd )
+			m_flSteveCooldownEnd.Set( iSlot, flEnd );
+		if ( m_flSteveCooldownLength[iSlot] != flLength )
+			m_flSteveCooldownLength.Set( iSlot, flLength );
+	}
+private:
+	CNetworkArray( float, m_flSteveCooldownEnd, 3 );
+	CNetworkArray( float, m_flSteveCooldownLength, 3 );
+
 	CUtlMap<int, float> m_PlayersExtinguished;	// userID and most recent time they were extinguished for bonus points
 
 	float m_flLastAutobalanceTime;
