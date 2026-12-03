@@ -25,6 +25,11 @@
 #include "steve/mobs.h"
 #include "tier0/valve_minmax_on.h"
 
+// Mobs killed by a player go in the kill feed like an Engineer's buildings, through TF2's
+// "object_destroyed" event, with this plus the steve::MobType as its "objecttype" (beyond TF2's own
+// object types, which the event's other listeners check for).
+#define STEVE_MOB_OBJECTTYPE_BASE 100
+
 // Entity name of each mob (steve::MobType order).
 inline const char *SteveMobClassname( steve::MobType type )
 {

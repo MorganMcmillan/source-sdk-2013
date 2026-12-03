@@ -196,6 +196,7 @@ struct SteveArrowSim_t
 	steve::Vec3d prevPos;	// position one tick ago, for smooth motion between ticks
 	float flAcc;			// time since the last tick
 	CHandle< CBasePlayer > hCredit;	// who the damage is credited to (the shooter, or a skeleton's owner)
+	EHANDLE hInflictor;		// a mob that shot it (the kill feed names the mob, as it does a sentry), else NULL
 	float flDamageScale;	// TF2 damage per half-heart; 0 = steve_arrow_damage_scale
 };
 
@@ -225,6 +226,7 @@ CSteveArrowEntity *CSteveArrowEntity::Launch( CBaseEntity *pOwner, CBasePlayer *
 	pArrow->m_pSim->flBornTime = gpGlobals->curtime;
 	pArrow->m_pSim->flStuckTime = 0.0f;
 	pArrow->m_pSim->hCredit = pCredit;
+	pArrow->m_pSim->hInflictor = pOwner && !pOwner->IsPlayer() ? pOwner : NULL;
 	pArrow->m_pSim->flDamageScale = flDamageScale;
 	pArrow->SetOwnerEntity( pOwner );
 	pArrow->ChangeTeam( pOwner->GetTeamNumber() );
@@ -280,7 +282,8 @@ void CSteveArrowEntity::ArrowThink()
 			EmitSound( "Steve.entity.arrow.hit" );
 		if ( bVictimAlive && pVictim->GetTeamNumber() != GetTeamNumber() )
 		{
-			CTakeDamageInfo info( this, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * ( m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : steve_arrow_damage_scale.GetFloat() ),
+			CBaseEntity *pInflictor = m_pSim->hInflictor.Get() ? m_pSim->hInflictor.Get() : (CBaseEntity *)this;
+			CTakeDamageInfo info( pInflictor, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * ( m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : steve_arrow_damage_scale.GetFloat() ),
 								  DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE, TF_DMG_CUSTOM_NONE );
 			info.SetDamagePosition( SteveToSource( result.location ) );
 			info.SetDamageForce( SteveDeltaToSource( state.delta ) );

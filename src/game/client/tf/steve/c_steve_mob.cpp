@@ -9,12 +9,21 @@
 //   hurt      a red tint for 10 ticks after a hit, and while dying
 //   dying     the 20-tick topple
 //
+// Mobs belong to the Steve who hatched them, like an Engineer's buildings: his
+// team sees "<mob> summoned by <Steve>" and its health when looking at one
+// (tf_hud_target_id.cpp), and its kills are his, with the mob's egg as the
+// kill icon (d_steve_<mob>).
+//
 //=============================================================================
 #include "cbase.h"
 #include "NextBot/C_NextBot.h"
 #include "steve/steve_mob.h"
 #include "c_tf_player.h"
 #include "model_types.h"
+#include "hud.h"
+#include "fmtstr.h"
+#include "vgui/ILocalize.h"
+#include "tier3/tier3.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -37,6 +46,14 @@ public:
 	virtual ShadowType_t ShadowCastType( void ) OVERRIDE { return SHADOWS_NONE; }
 	virtual void UpdateClientSideAnimation( void ) OVERRIDE {}
 
+	// Target ID, as for an Engineer's building: his team (and spies, and spectators) see whose it is and
+	// its health.
+	virtual bool IsVisibleToTargetID( void ) const OVERRIDE;
+	virtual int GetHealth( void ) const OVERRIDE { return m_flDeathTime > 0.0f ? 0 : m_iHealth; }
+	virtual int GetMaxHealth( void ) const OVERRIDE { return MAX( 1, m_iMobMaxHealth ); }
+	// "<mob> summoned by <owner>".
+	void GetTargetIDString( wchar_t *pszID, int nIDBytes ) const;
+
 private:
 	steve::MobType GetMobType( void ) const
 	{
@@ -51,6 +68,7 @@ private:
 	float m_flStunTime;
 	float m_flDrawStart;
 	float m_flSwelling;
+	int m_iMobMaxHealth;
 	EHANDLE m_hTarget;
 
 	// LivingEntity.updateLimbSwing, integrated on the client from the drawn position.
@@ -72,6 +90,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropFloat( RECVINFO( m_flStunTime ) ),
 	RecvPropFloat( RECVINFO( m_flDrawStart ) ),
 	RecvPropFloat( RECVINFO( m_flSwelling ) ),
+	RecvPropInt( RECVINFO( m_iHealth ) ),
+	RecvPropInt( RECVINFO( m_iMobMaxHealth ) ),
 	RecvPropEHandle( RECVINFO( m_hTarget ) ),
 END_RECV_TABLE()
 
@@ -80,11 +100,100 @@ C_SteveMob::C_SteveMob()
 	m_nMobType = 0;
 	m_bAggressive = false;
 	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;
+	m_iMobMaxHealth = 0;
 	m_vecLastPos = vec3_origin;
 	m_flLastTime = -1.0f;
 	m_flLimbSwing = m_flLimbAmount = 0.0f;
 	m_nDebugDraws = 0;
 }
+
+bool C_SteveMob::IsVisibleToTargetID( void ) const
+{
+	C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
+	if ( !pLocal )
+		return false;
+	return pLocal->GetTeamNumber() == TEAM_SPECTATOR || pLocal->IsPlayerClass( TF_CLASS_SPY ) ||
+		   pLocal->InSameDisguisedTeam( const_cast< C_SteveMob * >( this ) );
+}
+
+void C_SteveMob::GetTargetIDString( wchar_t *pszID, int nIDBytes ) const
+{
+	pszID[0] = L'\0';
+	const wchar_t *pszMob = g_pVGuiLocalize->Find( CFmtStr( "#Steve_Mob_%s", steve::mobStats( GetMobType() ).name ) );
+	if ( !pszMob )
+		pszMob = L"";
+	wchar_t wszOwner[ MAX_PLAYER_NAME_LENGTH ];
+	wszOwner[0] = L'\0';
+	C_BasePlayer *pOwner = ToBasePlayer( GetOwnerEntity() );
+	if ( pOwner )
+		g_pVGuiLocalize->ConvertANSIToUnicode( pOwner->GetPlayerName(), wszOwner, sizeof( wszOwner ) );
+	const wchar_t *pszFormat = g_pVGuiLocalize->Find( "#Steve_Mob_TargetID" );
+	if ( pszFormat )
+		g_pVGuiLocalize->ConstructString( pszID, nIDBytes, pszFormat, 2, pszMob, wszOwner );
+}
+
+// For tf_hud_target_id.cpp: the ID line and health when the target is one of Steve's mobs.
+bool SteveMobTargetID( C_BaseEntity *pEnt, wchar_t *pszID, int nIDBytes, float &flHealth, float &flMaxHealth )
+{
+	C_SteveMob *pMob = dynamic_cast< C_SteveMob * >( pEnt );
+	if ( !pMob )
+		return false;
+	pMob->GetTargetIDString( pszID, nIDBytes );
+	flHealth = (float)pMob->GetHealth();
+	flMaxHealth = (float)pMob->GetMaxHealth();
+	return true;
+}
+
+// For tf_hud_deathnotice.cpp: the name of a mob from an "object_destroyed" event's objecttype
+// (STEVE_MOB_OBJECTTYPE_BASE + its steve::MobType), or false if it isn't one.
+bool SteveMobObjectName( int iObjectType, char *pszName, int nSize )
+{
+	const int iMob = iObjectType - STEVE_MOB_OBJECTTYPE_BASE;
+	if ( iMob < 0 || iMob >= (int)steve::MobType::Count )
+		return false;
+	const char *pszToken = CFmtStr( "#Steve_Mob_%s", steve::mobStats( (steve::MobType)iMob ).name );
+	const wchar_t *pszLocalized = g_pVGuiLocalize->Find( pszToken );
+	if ( pszLocalized )
+		g_pVGuiLocalize->ConvertUnicodeToANSI( pszLocalized, pszName, nSize );
+	else
+		V_strncpy( pszName, steve::mobStats( (steve::MobType)iMob ).name, nSize );
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Kill icons: a mob's kills show its spawn egg (d_steve_<mob>; dneg_ when you're in it), as a
+// sentry's show the sentry. The kill feed names the mob (it's the inflictor: its bite, a skeleton's
+// arrow, a creeper's blast).
+//-----------------------------------------------------------------------------
+class CSteveMobKillIcons : public CAutoGameSystem
+{
+public:
+	CSteveMobKillIcons() : CAutoGameSystem( "CSteveMobKillIcons" ) {}
+
+	virtual void LevelInitPostEntity() OVERRIDE
+	{
+		for ( int i = 0; i < (int)steve::MobType::Count; ++i )
+		{
+			if ( (steve::MobType)i == steve::MobType::Ghast )
+				continue;	// no egg yet
+			const char *pszName = steve::mobStats( (steve::MobType)i ).name;
+			const char *pszPrefixes[] = { "d_", "dneg_" };
+			for ( int p = 0; p < ARRAYSIZE( pszPrefixes ); ++p )
+			{
+				CHudTexture tex;
+				V_sprintf_safe( tex.szShortName, "%ssteve_%s", pszPrefixes[p], pszName );
+				V_sprintf_safe( tex.szTextureFile, "vgui/steve/items/%s_spawn_egg", pszName );
+				tex.bRenderUsingFont = false;
+				tex.rc.left = 0;
+				tex.rc.top = 0;
+				tex.rc.right = 16;
+				tex.rc.bottom = 16;
+				gHUD.AddSearchableHudIconToList( tex );
+			}
+		}
+	}
+};
+static CSteveMobKillIcons s_SteveMobKillIcons;
 
 void C_SteveMob::GetRenderBounds( Vector &mins, Vector &maxs )
 {

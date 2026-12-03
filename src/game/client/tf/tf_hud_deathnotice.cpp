@@ -35,6 +35,9 @@
 //#include "econ/econ_controls.h"
 #include "passtime_game_events.h"
 
+// Steve's mobs in the kill feed (steve/c_steve_mob.cpp).
+extern bool SteveMobObjectName( int iObjectType, char *pszName, int nSize );
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -933,7 +936,19 @@ void CTFHudDeathNotice::OnGameEvent( IGameEvent *event, int iDeathNoticeMsg )
 		{
 			// if this is an object destroyed message, set the victim name to "<object type> (<owner>)"
 			int iObjectType = event->GetInt( "objecttype" );
-			if ( iObjectType >= 0 && iObjectType < OBJ_LAST )
+			char szMobName[MAX_PLAYER_NAME_LENGTH];
+			if ( SteveMobObjectName( iObjectType, szMobName, sizeof( szMobName ) ) )
+			{
+				// One of Steve's mobs (steve/c_steve_mob.cpp): "<Mob> (<owner>)".
+				DeathNoticeItem &msg = m_DeathNotices[ iDeathNoticeMsg ];
+				char szVictimBuf[MAX_PLAYER_NAME_LENGTH*2];
+				if ( msg.Victim.szName[0] )
+					Q_snprintf( szVictimBuf, ARRAYSIZE( szVictimBuf ), "%s (%s)", szMobName, msg.Victim.szName );
+				else
+					Q_strncpy( szVictimBuf, szMobName, ARRAYSIZE( szVictimBuf ) );
+				Q_strncpy( msg.Victim.szName, szVictimBuf, ARRAYSIZE( msg.Victim.szName ) );
+			}
+			else if ( iObjectType >= 0 && iObjectType < OBJ_LAST )
 			{
 				// get the localized name for the object
 				char szLocalizedObjectName[MAX_PLAYER_NAME_LENGTH];

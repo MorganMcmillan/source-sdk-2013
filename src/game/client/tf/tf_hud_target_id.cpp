@@ -32,6 +32,9 @@
 #include "econ/econ_item_description.h"
 #include "inputsystem/iinputsystem.h"
 
+// Steve's mobs (steve/c_steve_mob.cpp): their ID line and health, like a building's.
+extern bool SteveMobTargetID( C_BaseEntity *pEnt, wchar_t *pszID, int nIDBytes, float &flHealth, float &flMaxHealth );
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -921,6 +924,17 @@ void CTargetID::UpdateID( void )
 							break;
 						}
 					}
+				}
+			}
+			// Steve's mobs: "<mob> summoned by <Steve>" and its health (only shown to his team, spies and
+			// spectators: C_SteveMob::IsVisibleToTargetID).
+			else if ( SteveMobTargetID( pEnt, sIDString, sizeof( sIDString ), flHealth, flMaxHealth ) )
+			{
+				bShowHealth = true;
+				iMaxBuffedHealth = (int)flMaxHealth;
+				if ( m_pTargetKillStreakIcon )
+				{
+					m_pTargetKillStreakIcon->SetVisible( false );
 				}
 			}
 			// Generic

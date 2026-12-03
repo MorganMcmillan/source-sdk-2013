@@ -23,6 +23,8 @@
 #include "tier0/valve_minmax_on.h"
 #include "tf_player.h"
 #include "tf_gamerules.h"
+#include "tf_weaponbase.h"
+#include "GameEventListener.h"
 #include "nav_mesh/tf_nav_area.h"
 #include "nav_pathfind.h"
 #include "func_respawnroom.h"
@@ -260,6 +262,7 @@ private:
 	void CreeperTick( CBaseCombatCharacter *pTarget );
 	void CreeperExplode( void );
 	void EmitMobSound( const char *pszEvent );
+	void AnnounceDeath( const CTakeDamageInfo &info );
 	void TickSounds( void );
 	const char *SoundName( const char *pszEvent ) const;
 
@@ -288,6 +291,8 @@ private:
 	CNetworkVar( float, m_flStunTime );		// ravager: when its last stun began, or 0 (the roar follows it)
 	CNetworkVar( float, m_flDrawStart );	// skeleton: when it began drawing its bow, or 0
 	CNetworkVar( float, m_flSwelling );		// creeper: getSwelling (0 until lit)
+	CNetworkVar( int, m_iMobMaxHealth );	// for the target ID's health bar (with m_iHealth)
+	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_iHealth );	// sent (DT_SteveMob), so changes must be noticed
 	CNetworkHandle( CBaseCombatCharacter, m_hTarget );	// what it's after; the client turns its head to it
 };
 
@@ -310,6 +315,9 @@ IMPLEMENT_SERVERCLASS_ST( CSteveMob, DT_SteveMob )
 	SendPropFloat( SENDINFO( m_flStunTime ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flDrawStart ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flSwelling ), 0, SPROP_NOSCALE ),
+	// Health for teammates' target ID, as a building's.
+	SendPropInt( SENDINFO( m_iHealth ), -1, SPROP_VARINT | SPROP_CHANGES_OFTEN ),
+	SendPropInt( SENDINFO( m_iMobMaxHealth ), -1, SPROP_VARINT | SPROP_UNSIGNED ),
 	SendPropEHandle( SENDINFO( m_hTarget ) ),
 END_SEND_TABLE()
 
@@ -652,6 +660,7 @@ CSteveMob::CSteveMob()
 	m_flStunTime = 0.0f;
 	m_flDrawStart = 0.0f;
 	m_flSwelling = 0.0f;
+	m_iMobMaxHealth = 0;
 	m_bBowActive = false;
 	m_flMoveScale = 1.0f;
 	m_flSpeedAttr = 0.0f;
@@ -717,6 +726,7 @@ void CSteveMob::Spawn( void )
 	const int iHealth = MAX( 1, (int)( Stats().maxHealth * TfScale() + 0.5f ) );
 	SetMaxHealth( iHealth );
 	SetHealth( iHealth );
+	m_iMobMaxHealth = iHealth;
 	AddFlag( FL_NPC );
 	m_flSpawnTime = gpGlobals->curtime;
 	m_flSpeedAttr = Stats().movementSpeed;
@@ -873,13 +883,13 @@ void CSteveMob::HitTarget( CBaseCombatCharacter *pTarget )
 	const float flStrength = steve::mobHitKnockback( GetMobType() );
 	Knockback( pTarget, Vector( vecDir.x * flStrength, vecDir.y * flStrength, MIN( 0.4f, flStrength ) ) );
 
-	// WitherSkeletonEntity.doHurtTarget: Wither for 200 ticks, 1 half-heart every 40 ticks. As TF2's bleed
-	// (a tick every 0.5 s): the same damage a second, for 10 seconds.
+	// WitherSkeletonEntity.doHurtTarget: Wither, 1 half-heart every 40 ticks. As TF2's bleed (a tick every
+	// 0.5 s): the same damage a second, for 5 seconds (vanilla's 10 shortened for TF2's pace).
 	CTFPlayer *pVictim = ToTFPlayer( pTarget );
 	if ( GetMobType() == steve::MobType::WitherSkeleton && pVictim && pVictim->IsAlive() && GetOwnerPlayer() )
 	{
 		const int nBleed = MAX( 1, (int)( TfScale() * SteveMobDamageScale( GetMobType() ) / 4.0f + 0.5f ) );
-		pVictim->m_Shared.MakeBleed( GetOwnerPlayer(), NULL, 10.0f, nBleed );
+		pVictim->m_Shared.MakeBleed( GetOwnerPlayer(), NULL, 5.0f, nBleed );
 	}
 }
 
@@ -1023,6 +1033,7 @@ int CSteveMob::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 void CSteveMob::Event_Killed( const CTakeDamageInfo &info )
 {
+	AnnounceDeath( info );
 	EmitMobSound( "death" );
 	m_flDeathTime = gpGlobals->curtime;
 	m_bAggressive = false;
@@ -1033,6 +1044,44 @@ void CSteveMob::Event_Killed( const CTakeDamageInfo &info )
 	// LivingEntity.tickDeath: removed when deathTime reaches 20. NextBot stops updating the dead,
 	// so this can't wait for the behavior.
 	SetContextThink( &CBaseEntity::SUB_Remove, gpGlobals->curtime + steve::kMobDeathTicks * STEVE_TICK_INTERVAL, "SteveMobRemove" );
+}
+
+// The kill feed, as when an Engineer's building is destroyed (CBaseObject::Killed): "<killer> [weapon]
+// <Mob> (<owner>)". Only for a player's kill; the death notice names the mob from its objecttype.
+void CSteveMob::AnnounceDeath( const CTakeDamageInfo &info )
+{
+	CTFPlayer *pOwner = GetOwnerPlayer();
+	CTFPlayer *pScorer = ToTFPlayer( info.GetAttacker() );
+	if ( !pOwner || !pScorer || pScorer == pOwner || !TFGameRules() )
+		return;
+	IGameEvent *event = gameeventmanager->CreateEvent( "object_destroyed" );
+	if ( !event )
+		return;
+
+	int iWeaponID = TF_WEAPON_NONE;
+	const char *pszWeapon = TFGameRules()->GetKillingWeaponName( info, NULL, &iWeaponID );
+	const char *pszWeaponLog = pszWeapon;
+	CTFWeaponBase *pWeapon = dynamic_cast< CTFWeaponBase * >( pScorer->Weapon_OwnsThisID( iWeaponID ) );
+	CEconItemView *pItem = pWeapon ? pWeapon->GetAttributeContainer()->GetItem() : NULL;
+	if ( pItem && pItem->GetStaticData() )
+	{
+		if ( pItem->GetStaticData()->GetIconClassname() )
+			pszWeapon = pItem->GetStaticData()->GetIconClassname();
+		if ( pItem->GetStaticData()->GetLogClassname() )
+			pszWeaponLog = pItem->GetStaticData()->GetLogClassname();
+	}
+
+	event->SetInt( "userid", pOwner->GetUserID() );
+	event->SetInt( "attacker", pScorer->GetUserID() );
+	event->SetString( "weapon", pszWeapon );
+	event->SetString( "weapon_logclassname", pszWeaponLog );
+	event->SetInt( "weaponid", iWeaponID );
+	event->SetInt( "priority", 6 );
+	event->SetInt( "objecttype", STEVE_MOB_OBJECTTYPE_BASE + (int)GetMobType() );
+	event->SetInt( "index", entindex() );
+	event->SetBool( "was_building", false );
+	event->SetInt( "team", GetTeamNumber() );
+	gameeventmanager->FireEvent( event );
 }
 
 //-----------------------------------------------------------------------------
@@ -1111,12 +1160,13 @@ void CSteveMob::CreeperExplode( void )
 	owner.team = GetTeamNumber();
 	const steve::Vec3d center = SourceToSteve( GetAbsOrigin() );
 	const float flScale = TfScale() * SteveMobDamageScale( GetMobType() );
-	// Out of the way first: the blast mustn't count it.
+	// Out of the way first: the blast mustn't count it. (It's still there to be the inflictor, so the kill
+	// feed shows the creeper; UTIL_Remove takes it at the end of the frame.)
 	m_takedamage = DAMAGE_NO;
 	AddSolidFlags( FSOLID_NOT_SOLID );
 	UTIL_Remove( this );
 	if ( pGrid )
-		pGrid->World().explode( center, steve::CreeperBrain::kExplosionRadius, owner, flScale );
+		pGrid->World().explode( center, steve::CreeperBrain::kExplosionRadius, owner, flScale, entindex() );
 	if ( steve_mob_debug.GetBool() )
 		Msg( "steve_mob: creeper #%d exploded\n", entindex() );
 }
