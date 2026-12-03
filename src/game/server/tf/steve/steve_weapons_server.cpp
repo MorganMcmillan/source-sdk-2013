@@ -69,13 +69,13 @@ ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Gha
 ConVar steve_rod_pull_scale( "steve_rod_pull_scale", "0.6", FCVAR_NOTIFY, "Scale on FishingBobberEntity's pull toward the owner." );
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
-ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "20", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
-ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "25", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
-ConVar steve_egg_cooldown_wither_skeleton( "steve_egg_cooldown_wither_skeleton", "35", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg." );
-ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "30", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
-ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "35", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
-ConVar steve_egg_cooldown_ravager( "steve_egg_cooldown_ravager", "75", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg." );
-ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "45", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
+ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "5", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
+ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "8", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
+ConVar steve_egg_cooldown_wither_skeleton( "steve_egg_cooldown_wither_skeleton", "12", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg." );
+ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "15", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
+ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "20", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
+ConVar steve_egg_cooldown_ravager( "steve_egg_cooldown_ravager", "35", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg." );
+ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "20", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
 static ConVar *const s_pEggCooldowns[] = {	// steve::MobType order
 	&steve_egg_cooldown_zombie, &steve_egg_cooldown_skeleton, &steve_egg_cooldown_wither_skeleton, &steve_egg_cooldown_creeper,
 	&steve_egg_cooldown_vindicator, &steve_egg_cooldown_ravager, &steve_egg_cooldown_ghast,
@@ -195,6 +195,8 @@ struct SteveArrowSim_t
 	float flStuckTime;
 	steve::Vec3d prevPos;	// position one tick ago, for smooth motion between ticks
 	float flAcc;			// time since the last tick
+	CHandle< CBasePlayer > hCredit;	// who the damage is credited to (the shooter, or a skeleton's owner)
+	float flDamageScale;	// TF2 damage per half-heart; 0 = steve_arrow_damage_scale
 };
 
 CSteveArrowEntity::~CSteveArrowEntity()
@@ -203,6 +205,12 @@ CSteveArrowEntity::~CSteveArrowEntity()
 }
 
 CSteveArrowEntity *CSteveArrowEntity::Launch( CBasePlayer *pOwner, double x, double y, double z, double dx, double dy, double dz, bool bCrit, double flBaseDamage )
+{
+	return Launch( pOwner, pOwner, x, y, z, dx, dy, dz, bCrit, flBaseDamage, 0.0f );
+}
+
+CSteveArrowEntity *CSteveArrowEntity::Launch( CBaseEntity *pOwner, CBasePlayer *pCredit, double x, double y, double z, double dx, double dy, double dz,
+											  bool bCrit, double flBaseDamage, float flDamageScale )
 {
 	CSteveArrowEntity *pArrow = (CSteveArrowEntity *)CreateEntityByName( "steve_arrow" );
 	if ( !pArrow )
@@ -216,6 +224,8 @@ CSteveArrowEntity *CSteveArrowEntity::Launch( CBasePlayer *pOwner, double x, dou
 	st.ownerId = pOwner->entindex();
 	pArrow->m_pSim->flBornTime = gpGlobals->curtime;
 	pArrow->m_pSim->flStuckTime = 0.0f;
+	pArrow->m_pSim->hCredit = pCredit;
+	pArrow->m_pSim->flDamageScale = flDamageScale;
 	pArrow->SetOwnerEntity( pOwner );
 	pArrow->ChangeTeam( pOwner->GetTeamNumber() );
 	pArrow->SetAbsOrigin( SteveToSource( st.pos ) );
@@ -258,7 +268,7 @@ void CSteveArrowEntity::ArrowThink()
 		m_flArrowPitch = (float)( atan2( state.delta.y, horizontal ) * 180.0 / M_PI );
 	}
 
-	CBasePlayer *pOwner = ToBasePlayer( GetOwnerEntity() );
+	CBasePlayer *pOwner = m_pSim->hCredit.Get();
 	if ( result.kind == steve::ArrowTickResult::Kind::HitPlayer )
 	{
 		// A player, or (index above maxClients) any other entity a bullet would hit: an Engineer
@@ -270,7 +280,7 @@ void CSteveArrowEntity::ArrowThink()
 			EmitSound( "Steve.entity.arrow.hit" );
 		if ( bVictimAlive && pVictim->GetTeamNumber() != GetTeamNumber() )
 		{
-			CTakeDamageInfo info( this, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * steve_arrow_damage_scale.GetFloat(),
+			CTakeDamageInfo info( this, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * ( m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : steve_arrow_damage_scale.GetFloat() ),
 								  DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE, TF_DMG_CUSTOM_NONE );
 			info.SetDamagePosition( SteveToSource( result.location ) );
 			info.SetDamageForce( SteveDeltaToSource( state.delta ) );

@@ -33,6 +33,11 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_ROD,			STEVE_ITEM_ROD,			-1 },	false },
 	{ { STEVE_ITEMDEF_FIRE_CHARGE,	STEVE_ITEM_FIRE_CHARGE,	-1 },	false },
 	{ { STEVE_ITEMDEF_EGG_ZOMBIE,	STEVE_ITEM_SPAWN_EGG,	0 },	false },	// steve::MobType::Zombie
+	{ { STEVE_ITEMDEF_EGG_SKELETON,	STEVE_ITEM_SPAWN_EGG,	1 },	false },	// steve::MobType::Skeleton
+	{ { STEVE_ITEMDEF_EGG_WITHER_SKELETON, STEVE_ITEM_SPAWN_EGG, 2 },	false },	// steve::MobType::WitherSkeleton
+	{ { STEVE_ITEMDEF_EGG_CREEPER,	STEVE_ITEM_SPAWN_EGG,	3 },	false },	// steve::MobType::Creeper
+	{ { STEVE_ITEMDEF_EGG_VINDICATOR, STEVE_ITEM_SPAWN_EGG,	4 },	false },	// steve::MobType::Vindicator
+	{ { STEVE_ITEMDEF_EGG_RAVAGER,	STEVE_ITEM_SPAWN_EGG,	5 },	false },	// steve::MobType::Ravager
 	{ { STEVE_ITEMDEF_SWORD,		STEVE_ITEM_SWORD,		-1 },	true },
 	{ { STEVE_ITEMDEF_BUILDER,		STEVE_ITEM_BUILDER,		-1 },	true },
 };

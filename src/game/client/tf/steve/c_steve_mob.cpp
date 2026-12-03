@@ -48,6 +48,9 @@ private:
 	float m_flSwingTime;
 	float m_flHurtTime;
 	float m_flDeathTime;
+	float m_flStunTime;
+	float m_flDrawStart;
+	float m_flSwelling;
 	EHANDLE m_hTarget;
 
 	// LivingEntity.updateLimbSwing, integrated on the client from the drawn position.
@@ -66,6 +69,9 @@ IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropFloat( RECVINFO( m_flSwingTime ) ),
 	RecvPropFloat( RECVINFO( m_flHurtTime ) ),
 	RecvPropFloat( RECVINFO( m_flDeathTime ) ),
+	RecvPropFloat( RECVINFO( m_flStunTime ) ),
+	RecvPropFloat( RECVINFO( m_flDrawStart ) ),
+	RecvPropFloat( RECVINFO( m_flSwelling ) ),
 	RecvPropEHandle( RECVINFO( m_hTarget ) ),
 END_RECV_TABLE()
 
@@ -73,7 +79,7 @@ C_SteveMob::C_SteveMob()
 {
 	m_nMobType = 0;
 	m_bAggressive = false;
-	m_flSwingTime = m_flHurtTime = m_flDeathTime = 0.0f;
+	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;
 	m_vecLastPos = vec3_origin;
 	m_flLastTime = -1.0f;
 	m_flLimbSwing = m_flLimbAmount = 0.0f;
@@ -136,18 +142,44 @@ int C_SteveMob::DrawModel( int flags )
 		const Vector vecEye = vecOrigin + Vector( 0, 0, stats.eyeHeight * STEVE_BLOCK_HU );
 		QAngle angLook;
 		VectorAngles( pTarget->WorldSpaceCenter() - vecEye, angLook );
-		pose.headYaw = clamp( -AngleNormalize( angLook.y - flBodyYaw ), -75.0f, 75.0f );
+		pose.headYaw = clamp( -AngleNormalize( angLook.y - flBodyYaw ), -stats.maxHeadYaw, stats.maxHeadYaw );
 		pose.headPitch = clamp( AngleNormalize( angLook.x ), -40.0f, 40.0f );
 	}
 
+	// The ravager's counters, run down on the client as RavagerEntity.aiStep does: the bite (10 ticks from
+	// when it bit), the stun (40 ticks), then the roar (20 ticks).
+	if ( GetMobType() == steve::MobType::Ravager )
+	{
+		if ( m_flSwingTime > 0.0f && !bDead )
+		{
+			const float flBite = steve::RavagerBrain::kAttackTicks - ( flNow - m_flSwingTime ) / STEVE_TICK_INTERVAL;
+			pose.attackTicks = flBite > 0.0f && flBite <= steve::RavagerBrain::kAttackTicks ? flBite : 0.0f;
+		}
+		if ( m_flStunTime > 0.0f && !bDead )
+		{
+			const float flTicks = ( flNow - m_flStunTime ) / STEVE_TICK_INTERVAL;
+			const float flStun = steve::RavagerBrain::kStunTicks, flRoar = steve::RavagerBrain::kRoarTicks;
+			if ( flTicks >= 0.0f && flTicks < flStun )
+				pose.stunnedTicks = flStun - flTicks;
+			else if ( flTicks >= flStun && flTicks < flStun + flRoar )
+				pose.roarTicks = flStun + flRoar - flTicks;
+		}
+		// Stunned, its head hangs; the target isn't looked at.
+		if ( pose.stunnedTicks > 0.0f )
+			pose.headYaw = pose.headPitch = 0.0f;
+	}
 	// LivingEntity.swing: a 6-tick arm swing from when the server swung.
-	if ( m_flSwingTime > 0.0f )
+	else if ( m_flSwingTime > 0.0f )
 	{
 		const float flSwing = ( flNow - m_flSwingTime ) / ( 6.0f * STEVE_TICK_INTERVAL );
 		pose.attackAnim = flSwing >= 0.0f && flSwing < 1.0f ? flSwing : 0.0f;
 	}
 	if ( bDead )
 		pose.deathTicks = ( flNow - m_flDeathTime ) / STEVE_TICK_INTERVAL;
+	// The skeleton's draw (the bow's pulling sprites) and the creeper's swell.
+	if ( m_flDrawStart > 0.0f && !bDead )
+		pose.drawTicks = MAX( 0.0f, ( flNow - m_flDrawStart ) / STEVE_TICK_INTERVAL );
+	pose.swelling = m_flSwelling;
 
 	const bool bHurt = bDead || ( m_flHurtTime > 0.0f && flNow - m_flHurtTime < steve::kMobHurtTicks * STEVE_TICK_INTERVAL );
 	return SteveDrawMob( GetMobType(), pose, vecOrigin + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), bHurt );

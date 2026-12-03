@@ -102,6 +102,10 @@ public:
 	// Server simulation lives in steve_weapons_server.cpp.
 	virtual ~CSteveArrowEntity();
 	static CSteveArrowEntity *Launch( CBasePlayer *pOwner, double x, double y, double z, double dx, double dy, double dz, bool bCrit, double flBaseDamage );
+	// Shot by something other than a player (a skeleton): it never hits pShooter, pCredit gets the damage
+	// and kills, and flDamageScale is TF2 damage per half-heart (0: steve_arrow_damage_scale).
+	static CSteveArrowEntity *Launch( CBaseEntity *pShooter, CBasePlayer *pCredit, double x, double y, double z, double dx, double dy, double dz,
+									  bool bCrit, double flBaseDamage, float flDamageScale );
 	void ArrowThink();
 	void ArrowFrame();
 	struct SteveArrowSim_t *m_pSim;

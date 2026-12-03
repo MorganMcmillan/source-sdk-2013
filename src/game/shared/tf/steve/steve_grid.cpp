@@ -120,6 +120,18 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	// Mobs: each team's recolour (tools/recolor_team_assets.py).
 	case steve::Texture::Zombie: return color == steve::DyeColor::Blue ? "steve/mobs/zombie_blu" : "steve/mobs/zombie_red";
 	case steve::Texture::ItemZombieSpawnEgg: return "steve/items/zombie_spawn_egg";
+	case steve::Texture::Ravager: return color == steve::DyeColor::Blue ? "steve/mobs/ravager_blu" : "steve/mobs/ravager_red";
+	case steve::Texture::ItemRavagerSpawnEgg: return "steve/items/ravager_spawn_egg";
+	case steve::Texture::Skeleton: return color == steve::DyeColor::Blue ? "steve/mobs/skeleton_blu" : "steve/mobs/skeleton_red";
+	case steve::Texture::WitherSkeleton: return color == steve::DyeColor::Blue ? "steve/mobs/wither_skeleton_blu" : "steve/mobs/wither_skeleton_red";
+	case steve::Texture::Creeper: return color == steve::DyeColor::Blue ? "steve/mobs/creeper_blu" : "steve/mobs/creeper_red";
+	case steve::Texture::Vindicator: return color == steve::DyeColor::Blue ? "steve/mobs/vindicator_blu" : "steve/mobs/vindicator_red";
+	case steve::Texture::ItemSkeletonSpawnEgg: return "steve/items/skeleton_spawn_egg";
+	case steve::Texture::ItemWitherSkeletonSpawnEgg: return "steve/items/wither_skeleton_spawn_egg";
+	case steve::Texture::ItemCreeperSpawnEgg: return "steve/items/creeper_spawn_egg";
+	case steve::Texture::ItemVindicatorSpawnEgg: return "steve/items/vindicator_spawn_egg";
+	case steve::Texture::ItemStoneSword: return "steve/items/stone_sword";
+	case steve::Texture::ItemIronAxe: return "steve/items/iron_axe";
 	}
 	return "debug/debugempty";
 }

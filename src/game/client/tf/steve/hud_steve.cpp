@@ -82,6 +82,11 @@ steve::HeldItem SteveHotbarItem( int iSlot )
 			// One egg sprite per mob (steve::HeldItem::SpawnEgg*, steve::MobType order).
 			switch ( SteveHotbarMob( C_TFPlayer::GetLocalTFPlayer(), iSlot ) )
 			{
+			case (int)steve::MobType::Ravager:	return steve::HeldItem::SpawnEggRavager;
+			case (int)steve::MobType::Skeleton:	return steve::HeldItem::SpawnEggSkeleton;
+			case (int)steve::MobType::WitherSkeleton: return steve::HeldItem::SpawnEggWitherSkeleton;
+			case (int)steve::MobType::Creeper:	return steve::HeldItem::SpawnEggCreeper;
+			case (int)steve::MobType::Vindicator: return steve::HeldItem::SpawnEggVindicator;
 			case (int)steve::MobType::Zombie:
 			default:						return steve::HeldItem::SpawnEggZombie;
 			}
@@ -449,7 +454,9 @@ private:
 											"vgui/steve/items/sword", "vgui/steve/items/bow", "vgui/steve/items/crossbow",
 											"vgui/steve/items/fishing_rod", "vgui/steve/items/rail", "vgui/steve/items/rail",
 											"vgui/steve/items/ender_pearl", pszFireCharge,
-											"vgui/steve/items/zombie_spawn_egg" };
+											"vgui/steve/items/zombie_spawn_egg", "vgui/steve/items/ravager_spawn_egg",
+											"vgui/steve/items/skeleton_spawn_egg", "vgui/steve/items/wither_skeleton_spawn_egg",
+											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::FireCharge;	// team-coloured

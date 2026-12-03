@@ -14,6 +14,7 @@
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/imesh.h"
 #include "materialsystem/imaterial.h"
+#include "materialsystem/MaterialSystemUtil.h"
 #include "KeyValues.h"
 #include "cdll_int.h"
 #include "c_tf_player.h"
@@ -1011,6 +1012,15 @@ int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector 
 	std::vector< steve::Quad > quads;
 	steve::appendMobQuads( type, pose, quads );
 	SteveDrawQuads( quads, vecLightPos, 1.0f, NULL, bHurt );
+	// LivingRenderer's white overlay (the creeper's flash): the same quads again in white.
+	const float flWhite = steve::mobWhiteOverlay( type, pose );
+	if ( flWhite > 0.0f )
+	{
+		static CMaterialReference s_FlashMaterial;
+		if ( !s_FlashMaterial.IsValid() )
+			s_FlashMaterial.Init( "steve/mob_flash", TEXTURE_GROUP_MODEL );
+		SteveDrawQuads( quads, vecLightPos, flWhite, s_FlashMaterial, false );
+	}
 	return 1;
 }
 

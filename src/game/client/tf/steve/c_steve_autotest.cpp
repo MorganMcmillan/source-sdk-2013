@@ -15,7 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = zombie spawn egg." );
+ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = zombie spawn egg, 5 = ravager spawn egg." );
 
 struct AutoStep_t
 {
@@ -197,7 +197,7 @@ static const AutoStep_t s_MobSteps[] = {
 	{ 8.0f, "sv_cheats 1" },
 	{ 8.2f, "hidepanel class_red" },
 	{ 8.3f, "god; steve_mob_debug 1" },
-	{ 8.5f, "bot -team blue -class heavyweapons -name Target" },
+	{ 8.5f, "bot -team blue -class Heavy -name Target" },
 	{ 9.0f, "steve_equip 60020" },
 	{ 9.6f, "steve_cl_items; steve_items" },
 	// Out of the spawn room (eggs don't work there), into an open area, looking at the floor.
@@ -246,6 +246,58 @@ static const AutoStep_t s_MobSteps[] = {
 	{ 27.5f, "quit" },
 };
 
+// Mode 5: the Ravager spawn egg against a puppet Heavy on blu: the chase and bites, a stun and its roar,
+// then death.
+static const AutoStep_t s_RavagerSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: ravager mode start" },
+	{ 0.5f, "mp_teams_unbalance_limit 0" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; steve_mob_debug 1" },
+	{ 8.5f, "bot -team blue -class Heavy -name Target" },
+	{ 9.0f, "steve_equip 60025" },
+	{ 9.6f, "steve_cl_items; steve_items" },
+	{ 9.8f, "steve_mob_test_arena" },
+	{ 10.2f, "steve_slot 3" },
+	{ 10.5f, "+steve_secondary" },
+	{ 10.6f, "-steve_secondary" },
+	{ 11.0f, "steve_mobs; steve_cl_mobs" },
+	{ 11.2f, "steve_mob_test_view 5" },
+	{ 11.5f, "jpeg" },
+	// A target 10 blocks off: it charges and bites.
+	{ 12.0f, "steve_mob_test_bring Target 10 mob" },
+	{ 12.5f, "steve_mobs" },
+	{ 13.0f, "steve_mobs" },
+	{ 13.5f, "steve_mobs" },
+	{ 13.7f, "steve_mob_test_view 5" },
+	{ 13.8f, "jpeg" },
+	{ 14.5f, "steve_mobs" },
+	{ 15.0f, "steve_mob_test_view 5" },
+	{ 15.1f, "jpeg" },
+	{ 16.0f, "steve_mobs" },
+	// A stun (as if an Übercharge had blocked it): head down for 2 s, then the roar.
+	{ 16.5f, "steve_mob_test_stun" },
+	{ 17.0f, "steve_mob_test_view 5" },
+	{ 17.2f, "jpeg; steve_mobs" },
+	{ 18.0f, "steve_mob_test_bring Target 3 mob" },
+	{ 18.6f, "steve_mobs" },
+	{ 19.2f, "steve_mob_test_view 5" },
+	{ 19.3f, "jpeg" },
+	{ 19.6f, "steve_mobs" },
+	{ 20.5f, "steve_mobs" },
+	// Kill it: the topple.
+	{ 21.0f, "steve_mob_test_view 5" },
+	{ 21.1f, "steve_mob_test_hurt 2000" },
+	{ 21.6f, "jpeg" },
+	{ 22.5f, "steve_mobs" },
+	{ 23.0f, "echo STEVE_AUTOTEST: done" },
+	{ 23.5f, "quit" },
+};
+
 class CSteveAutoTest : public CAutoGameSystemPerFrame
 {
 public:
@@ -265,8 +317,8 @@ public:
 			m_flStart = gpGlobals->realtime;
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );

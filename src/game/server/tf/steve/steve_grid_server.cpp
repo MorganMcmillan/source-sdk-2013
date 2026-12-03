@@ -320,7 +320,8 @@ public:
 		}
 		// Everything else a bullet would hit: Engineer buildings, doors and setup gates, the
 		// payload cart, props. The hit's playerId is then that entity's index, above maxClients.
-		CSteveArrowTraceFilter filter( ignorePlayerId > 0 ? UTIL_PlayerByIndex( ignorePlayerId ) : NULL );
+		// The shooter: a player, or a mob (a skeleton's arrow starts inside its own box).
+		CSteveArrowTraceFilter filter( ignorePlayerId > 0 ? UTIL_EntityByIndex( ignorePlayerId ) : NULL );
 		trace_t tr;
 		UTIL_TraceLine( start, start + delta, MASK_SHOT, &filter, &tr );
 		if ( tr.m_pEnt && !tr.DidHitWorld() && tr.fraction < best )
@@ -337,6 +338,8 @@ public:
 		CBaseEntity *pAttacker = e.owner.playerId > 0 ? UTIL_PlayerByIndex( e.owner.playerId ) : NULL;
 		if ( !pAttacker )
 			pAttacker = m_pGrid;
+		// TNT's scale, unless the blast brings its own (a creeper's hits like a mob).
+		const float flDamageScale = e.damageScale > 0.0f ? e.damageScale : steve_tnt_damage_scale.GetFloat();
 		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
 		{
 			CTFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
@@ -352,7 +355,7 @@ public:
 			if ( !impact.affected )
 				continue;
 			const Vector push = SteveVecToSource( impact.knockback ) * ( STEVE_BLOCK_HU / STEVE_TICK_INTERVAL ) * steve_tnt_knockback_scale.GetFloat();
-			CTakeDamageInfo info( m_pGrid, pAttacker, impact.damage * steve_tnt_damage_scale.GetFloat(), DMG_BLAST );
+			CTakeDamageInfo info( m_pGrid, pAttacker, impact.damage * flDamageScale, DMG_BLAST );
 			info.SetDamagePosition( center );
 			info.SetReportedPosition( center );
 			info.SetDamageForce( push * 10.0f );
@@ -373,7 +376,7 @@ public:
 			const steve::ExplosionImpact impact = world.explosionImpactOn( e, SourceBoxToSteve( vMins, vMaxs ), eye );
 			if ( !impact.affected )
 				continue;
-			CTakeDamageInfo info( m_pGrid, pAttacker, impact.damage * steve_tnt_damage_scale.GetFloat(), DMG_BLAST );
+			CTakeDamageInfo info( m_pGrid, pAttacker, impact.damage * flDamageScale, DMG_BLAST );
 			info.SetDamagePosition( center );
 			info.SetReportedPosition( center );
 			pMob->TakeDamage( info );
