@@ -14,6 +14,8 @@
 
 #include "steve_shared.h"
 
+namespace steve { struct ArrowTickResult; }
+
 #ifdef CLIENT_DLL
 #define CSteveTntEntity C_SteveTntEntity
 #define CSteveCartEntity C_SteveCartEntity
@@ -142,6 +144,16 @@ public:
 // FireballEntity (a ghast's fireball): the server steps it with steve::SteveWorld::tickFireball and
 // explodes it on contact. Only a Pyro's airblast reflects it (Deflected), which hands it, its team
 // and its explosion to the Pyro. Clients draw the fire charge sprite in its team's colour.
+// What a CSteveFireballEntity is: Steve's fire charge (TF2 rocket damage), a ghast's fireball or a wither
+// skull (Minecraft's: a direct hit, then a small explosion). A "dangerous" skull flies slower (inertia 0.73).
+enum SteveFireballKind_t
+{
+	STEVE_FIREBALL_STEVE = 0,
+	STEVE_FIREBALL_GHAST,
+	STEVE_FIREBALL_SKULL,
+	STEVE_FIREBALL_SKULL_DANGEROUS,
+};
+
 class CSteveFireballEntity : public CBaseEntity
 {
 public:
@@ -150,6 +162,10 @@ public:
 
 	CSteveFireballEntity();
 	virtual void Spawn() OVERRIDE;
+
+	CNetworkVar( int, m_iKind );			// SteveFireballKind_t
+	CNetworkVar( float, m_flSkullYaw );		// a skull's heading (Minecraft degrees), to turn its model
+	CNetworkVar( float, m_flSkullPitch );
 
 #ifdef CLIENT_DLL
 	virtual bool ShouldDraw() OVERRIDE { return true; }
@@ -164,6 +180,11 @@ public:
 	virtual bool IsDeflectable() OVERRIDE { return true; }
 	virtual void Deflected( CBaseEntity *pDeflectedBy, Vector &vecDir ) OVERRIDE;
 	static CSteveFireballEntity *Launch( CBasePlayer *pOwner );
+	// A mob's (GhastEntity, WitherEntity): from vecFrom toward vecToward (Source units), never hitting
+	// pShooter, credited to pCredit (its Steve), flDamageScale TF2 damage per half-heart.
+	static CSteveFireballEntity *LaunchMob( CBaseEntity *pShooter, CBasePlayer *pCredit, int iKind, const Vector &vecFrom,
+											const Vector &vecToward, float flDamageScale );
+	void MobImpact( const steve::ArrowTickResult &result );
 	void FireballThink();
 	void FireballFrame();
 	struct SteveFireballSim_t *m_pSim;

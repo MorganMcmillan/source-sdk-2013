@@ -132,6 +132,13 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	case steve::Texture::ItemVindicatorSpawnEgg: return "steve/items/vindicator_spawn_egg";
 	case steve::Texture::ItemStoneSword: return "steve/items/stone_sword";
 	case steve::Texture::ItemIronAxe: return "steve/items/iron_axe";
+	case steve::Texture::Ghast: return color == steve::DyeColor::Blue ? "steve/mobs/ghast_blu" : "steve/mobs/ghast_red";
+	case steve::Texture::GhastShooting: return color == steve::DyeColor::Blue ? "steve/mobs/ghast_shooting_blu" : "steve/mobs/ghast_shooting_red";
+	case steve::Texture::Wither: return color == steve::DyeColor::Blue ? "steve/mobs/wither_blu" : "steve/mobs/wither_red";
+	case steve::Texture::WitherInvulnerable: return color == steve::DyeColor::Blue ? "steve/mobs/wither_invulnerable_blu" : "steve/mobs/wither_invulnerable_red";
+	case steve::Texture::WitherArmor: return color == steve::DyeColor::Blue ? "steve/mobs/wither_armor_blu" : "steve/mobs/wither_armor_red";
+	case steve::Texture::ItemGhastSpawnEgg: return "steve/items/ghast_spawn_egg";
+	case steve::Texture::ItemWitherSummon: return "steve/items/wither_summon";
 	}
 	return "debug/debugempty";
 }

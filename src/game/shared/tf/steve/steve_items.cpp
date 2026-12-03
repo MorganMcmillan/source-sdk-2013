@@ -38,6 +38,8 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_EGG_CREEPER,	STEVE_ITEM_SPAWN_EGG,	3 },	false },	// steve::MobType::Creeper
 	{ { STEVE_ITEMDEF_EGG_VINDICATOR, STEVE_ITEM_SPAWN_EGG,	4 },	false },	// steve::MobType::Vindicator
 	{ { STEVE_ITEMDEF_EGG_RAVAGER,	STEVE_ITEM_SPAWN_EGG,	5 },	false },	// steve::MobType::Ravager
+	{ { STEVE_ITEMDEF_EGG_GHAST,	STEVE_ITEM_SPAWN_EGG,	6 },	false },	// steve::MobType::Ghast
+	{ { STEVE_ITEMDEF_SUMMON_WITHER, STEVE_ITEM_SPAWN_EGG,	7 },	false },	// steve::MobType::Wither (used like an egg)
 	{ { STEVE_ITEMDEF_SWORD,		STEVE_ITEM_SWORD,		-1 },	true },
 	{ { STEVE_ITEMDEF_BUILDER,		STEVE_ITEM_BUILDER,		-1 },	true },
 };

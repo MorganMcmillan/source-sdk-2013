@@ -623,7 +623,17 @@ int C_SteveFireballEntity::DrawModel( int flags )
 	// FireballEntity draws its item at scale 2 (one block across) at full brightness, in its team's colour:
 	// it changes when a Pyro reflects it.
 	std::vector< steve::Quad > quads;
-	SteveAppendSprite( GetRenderOrigin(), 1.0f, steve::fireChargeTexture( SteveTeamColor( GetTeamNumber() ) ), quads );
+	if ( m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS )
+	{
+		// WitherSkullRenderer: the floating head, lit where it is.
+		steve::appendWitherSkullQuads( SourceToSteve( GetRenderOrigin() ), m_flSkullYaw, m_flSkullPitch,
+									   m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS, SteveTeamColor( GetTeamNumber() ), quads );
+		SteveDrawQuads( quads, GetRenderOrigin() );
+		return 1;
+	}
+	// A ghast's is drawn at Minecraft's size for it (SpriteRenderer scale 3: 1.5 blocks).
+	SteveAppendSprite( GetRenderOrigin(), m_iKind == STEVE_FIREBALL_GHAST ? 1.5f : 1.0f,
+					   steve::fireChargeTexture( SteveTeamColor( GetTeamNumber() ) ), quads );
 	if ( quads.empty() )
 		return 0;
 	SteveDrawQuad_t dq;
@@ -987,7 +997,12 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	static bool s_bTaunting[ MAX_PLAYERS + 1 ];
 	const int iIndex = clamp( pPlayer->entindex(), 0, MAX_PLAYERS );
 	const bool bTaunting = pPlayer->m_Shared.InCond( TF_COND_TAUNTING );
-	if ( bTaunting && !s_bTaunting[iIndex] )
+	// The model is not drawn in first person, so the end of a taunt can go unseen and s_bTaunting would
+	// stay true into the next one. A gap in drawing therefore also counts as a new taunt.
+	static float s_flLastDraw[ MAX_PLAYERS + 1 ];
+	const bool bDrawGap = ( flNow - s_flLastDraw[iIndex] ) > 0.25f;
+	s_flLastDraw[iIndex] = flNow;
+	if ( bTaunting && ( !s_bTaunting[iIndex] || bDrawGap ) )
 		s_flTauntStart[iIndex] = flNow;
 	s_bTaunting[iIndex] = bTaunting;
 	if ( bTaunting )
@@ -1012,6 +1027,11 @@ int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector 
 	std::vector< steve::Quad > quads;
 	steve::appendMobQuads( type, pose, quads );
 	SteveDrawQuads( quads, vecLightPos, 1.0f, NULL, bHurt );
+	// WitherAuraLayer: the shield drawn over it, additively (its material).
+	std::vector< steve::Quad > overlay;
+	steve::appendMobOverlayQuads( type, pose, overlay );
+	if ( !overlay.empty() )
+		SteveDrawQuads( overlay, vecLightPos );
 	// LivingRenderer's white overlay (the creeper's flash): the same quads again in white.
 	const float flWhite = steve::mobWhiteOverlay( type, pose );
 	if ( flWhite > 0.0f )

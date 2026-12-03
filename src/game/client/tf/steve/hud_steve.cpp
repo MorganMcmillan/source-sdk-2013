@@ -87,6 +87,8 @@ steve::HeldItem SteveHotbarItem( int iSlot )
 			case (int)steve::MobType::WitherSkeleton: return steve::HeldItem::SpawnEggWitherSkeleton;
 			case (int)steve::MobType::Creeper:	return steve::HeldItem::SpawnEggCreeper;
 			case (int)steve::MobType::Vindicator: return steve::HeldItem::SpawnEggVindicator;
+			case (int)steve::MobType::Ghast:	return steve::HeldItem::SpawnEggGhast;
+			case (int)steve::MobType::Wither:	return steve::HeldItem::WitherSummon;
 			case (int)steve::MobType::Zombie:
 			default:						return steve::HeldItem::SpawnEggZombie;
 			}
@@ -366,11 +368,9 @@ public:
 		state.tickCount = (int)( gpGlobals->curtime / STEVE_TICK_INTERVAL );
 		UpdateBlink( state );
 		const std::vector< steve::hud::HeartIcon > hearts = steve::hud::layoutHealth( w, h, state );
-		// Minecraft overlaps hearts by a pixel (8 px steps for 9 px sprites); space them 9 px apart
-		// so each keeps its own outline.
-		const int heartsLeft = w / 2 - 91;
+		// Minecraft overlaps hearts by a pixel (8 px steps for 9 px sprites), so the neighbours share an outline.
 		for ( size_t i = 0; i < hearts.size(); ++i )
-			DrawSprite( m_iIcons, scale, heartsLeft + ( hearts[i].x - heartsLeft ) * 9 / 8, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
+			DrawSprite( m_iIcons, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
 	}
 
 private:
@@ -456,7 +456,8 @@ private:
 											"vgui/steve/items/ender_pearl", pszFireCharge,
 											"vgui/steve/items/zombie_spawn_egg", "vgui/steve/items/ravager_spawn_egg",
 											"vgui/steve/items/skeleton_spawn_egg", "vgui/steve/items/wither_skeleton_spawn_egg",
-											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg" };
+											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg",
+											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::FireCharge;	// team-coloured
@@ -541,3 +542,30 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 	}
 	return false;
 }
+
+//-----------------------------------------------------------------------------
+// SteveHandlesKeyInput ignores the mouse while Steve is dead, so a button released then would
+// never send its "-steve_*" and the held state (and the bow draw) would carry into the next life.
+// When Steve stops being alive, let go of both buttons here.
+//-----------------------------------------------------------------------------
+class CSteveInputReset : public CAutoGameSystemPerFrame
+{
+public:
+	CSteveInputReset() : CAutoGameSystemPerFrame( "CSteveInputReset" ), m_bWasLive( false ) {}
+	virtual void Update( float frametime ) OVERRIDE
+	{
+		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+		const bool bLive = pPlayer && pPlayer->IsAlive() && pPlayer->IsPlayerClass( TF_CLASS_STEVE );
+		if ( m_bWasLive && !bLive )
+		{
+			s_bSteveLeftHeld = false;
+			s_flSteveDrawStart = -1.0f;
+			engine->ClientCmd( "-steve_primary\n" );
+			engine->ClientCmd( "-steve_secondary\n" );
+		}
+		m_bWasLive = bLive;
+	}
+private:
+	bool m_bWasLive;
+};
+static CSteveInputReset s_SteveInputReset;

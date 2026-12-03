@@ -116,11 +116,22 @@ void CSteveEnderPearlEntity::Spawn()
 
 IMPLEMENT_NETWORKCLASS_ALIASED( SteveFireballEntity, DT_SteveFireballEntity )
 BEGIN_NETWORK_TABLE( CSteveFireballEntity, DT_SteveFireballEntity )
+#ifdef CLIENT_DLL
+	RecvPropInt( RECVINFO( m_iKind ) ),
+	RecvPropFloat( RECVINFO( m_flSkullYaw ) ),
+	RecvPropFloat( RECVINFO( m_flSkullPitch ) ),
+#else
+	SendPropInt( SENDINFO( m_iKind ), 3, SPROP_UNSIGNED ),
+	SendPropFloat( SENDINFO( m_flSkullYaw ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSkullPitch ), 0, SPROP_NOSCALE ),
+#endif
 END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( steve_fireball, CSteveFireballEntity );
 
 CSteveFireballEntity::CSteveFireballEntity()
 {
+	m_iKind = STEVE_FIREBALL_STEVE;
+	m_flSkullYaw = m_flSkullPitch = 0.0f;
 #ifdef GAME_DLL
 	m_pSim = NULL;
 	m_bCrit = false;

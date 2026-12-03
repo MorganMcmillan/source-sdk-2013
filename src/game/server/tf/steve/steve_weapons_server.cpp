@@ -12,7 +12,7 @@
 //
 // Controls follow Minecraft:
 //   left click   hold to break the block you're looking at (as if holding shears or an iron
-//                pickaxe); with the sword it swings instead (cooldown scales damage, jump swings are mini-crits)
+//                pickaxe); with the sword it swings instead (cooldown scales damage, swings in the air are full crits)
 //   right click  TNT, wool and rails are placed (held, it repeats); flint and steel lights the TNT or block face you aim at; bow: hold to draw, release to shoot
 //                (a full draw is a crit arrow); crossbow: hold 25 ticks then release for three arrows;
 //                rod: casts a hook that yanks an enemy toward you, with a cooldown;
@@ -76,9 +76,11 @@ ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "15", FCVAR_NOT
 ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "20", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
 ConVar steve_egg_cooldown_ravager( "steve_egg_cooldown_ravager", "35", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg." );
 ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "20", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
+// Spawning a Wither should have the same significance as an Ubercharge
+ConVar steve_egg_cooldown_wither( "steve_egg_cooldown_wither", "180", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls." );
 static ConVar *const s_pEggCooldowns[] = {	// steve::MobType order
 	&steve_egg_cooldown_zombie, &steve_egg_cooldown_skeleton, &steve_egg_cooldown_wither_skeleton, &steve_egg_cooldown_creeper,
-	&steve_egg_cooldown_vindicator, &steve_egg_cooldown_ravager, &steve_egg_cooldown_ghast,
+	&steve_egg_cooldown_vindicator, &steve_egg_cooldown_ravager, &steve_egg_cooldown_ghast, &steve_egg_cooldown_wither,
 };
 COMPILE_TIME_ASSERT( ARRAYSIZE( s_pEggCooldowns ) == (int)steve::MobType::Count );
 extern bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type );
@@ -490,6 +492,10 @@ struct SteveFireballSim_t
 	float flBornTime;
 	steve::Vec3d prevPos;
 	float flAcc;
+	// A mob's: the mob (the inflictor, so the kill feed names it), its Steve (credited) and the damage scale.
+	EHANDLE hShooter;
+	CHandle< CBasePlayer > hCredit;
+	float flDamageScale = 0.0f;
 };
 
 CSteveFireballEntity::~CSteveFireballEntity()
@@ -522,6 +528,76 @@ CSteveFireballEntity *CSteveFireballEntity::Launch( CBasePlayer *pOwner )
 // Airblast, as CTFProjectile_Rocket::Deflected: the fireball turns toward where the Pyro aims at its current
 // speed and becomes the Pyro's (team, owner, explosion credit). Only a Pyro's airblast does this; any other
 // deflection (e.g. a bat with a deflect attribute) is ignored.
+CSteveFireballEntity *CSteveFireballEntity::LaunchMob( CBaseEntity *pShooter, CBasePlayer *pCredit, int iKind, const Vector &vecFrom,
+														const Vector &vecToward, float flDamageScale )
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	CSteveFireballEntity *pBall = pGrid ? (CSteveFireballEntity *)CreateEntityByName( "steve_fireball" ) : NULL;
+	if ( !pBall )
+		return NULL;
+	pBall->m_pSim = new SteveFireballSim_t;
+	steve::FireballState &st = pBall->m_pSim->state;
+	const int iTeam = pShooter->GetTeamNumber();
+	st = steve::mobFireballLaunch( SourceToSteve( vecFrom ), SourceDirToSteve( vecToward ), pShooter->entindex(),
+								   steve::BlockOwner{ pCredit ? pCredit->entindex() : -1, iTeam }, pGrid->World().random() );
+	if ( iKind == STEVE_FIREBALL_SKULL_DANGEROUS )
+		st.inertia = 0.73f;	// WitherSkullEntity.getInertia
+	pBall->m_iKind = iKind;
+	pBall->m_pSim->flBornTime = gpGlobals->curtime;
+	pBall->m_pSim->prevPos = st.pos;
+	pBall->m_pSim->flAcc = 0.0f;
+	pBall->m_pSim->hShooter = pShooter;
+	pBall->m_pSim->hCredit = pCredit;
+	pBall->m_pSim->flDamageScale = flDamageScale;
+	pBall->SetOwnerEntity( pShooter );
+	pBall->ChangeTeam( iTeam );
+	pBall->SetAbsOrigin( SteveToSource( st.pos ) );
+	DispatchSpawn( pBall );
+	pBall->SetThink( &CSteveFireballEntity::FireballFrame );
+	pBall->SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	return pBall;
+}
+
+// A mob's projectile lands (FireballEntity.onHit / WitherSkullEntity.onHit): whatever it struck takes the direct
+// hit (6, or a skull's 8 and Wither), then it explodes with radius 1, breaking blocks. Both are credited to the
+// mob's Steve and name the mob in the kill feed.
+void CSteveFireballEntity::MobImpact( const steve::ProjectileTickResult &result )
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	CBaseEntity *pShooter = m_pSim->hShooter.Get();
+	CBasePlayer *pCredit = m_pSim->hCredit.Get();
+	CBaseEntity *pInflictor = pShooter ? pShooter : (CBaseEntity *)this;
+	CBaseEntity *pAttacker = pCredit ? (CBaseEntity *)pCredit : pInflictor;
+	const bool bSkull = m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS;
+	const float flScale = m_pSim->flDamageScale;
+	if ( result.kind == steve::ProjectileTickResult::Kind::HitPlayer )
+	{
+		CBaseEntity *pVictim = UTIL_EntityByIndex( result.playerId );
+		if ( pVictim && pVictim->IsAlive() && pVictim->GetTeamNumber() != GetTeamNumber() )
+		{
+			const float flHit = ( bSkull ? steve::WitherBrain::kSkullDamage : (float)steve::SteveWorld::kFireballImpactDamage ) * flScale;
+			CTakeDamageInfo info( pInflictor, pAttacker, flHit, DMG_BLAST );
+			info.SetDamagePosition( SteveToSource( result.location ) );
+			pVictim->TakeDamage( info );
+			CTFPlayer *pVictimPlayer = ToTFPlayer( pVictim );
+			if ( bSkull && pVictimPlayer && pVictimPlayer->IsAlive() && ToTFPlayer( pCredit ) )
+			{
+				// Wither II: a half-heart a second. As TF2's bleed (a tick every 0.5 s), for 5 seconds like the
+				// wither skeleton's.
+				pVictimPlayer->m_Shared.MakeBleed( ToTFPlayer( pCredit ), NULL, 5.0f, MAX( 1, (int)( flScale / 2.0f + 0.5f ) ) );
+			}
+			// A skull that kills heals its wither.
+			if ( bSkull && pShooter && pShooter->IsAlive() && !pVictim->IsAlive() )
+				pShooter->TakeHealth( steve::WitherBrain::kSkullKillHeal * flScale, DMG_GENERIC );
+		}
+	}
+	if ( pGrid )
+	{
+		pGrid->World().explode( result.location, bSkull ? steve::WitherBrain::kSkullExplosionRadius : steve::SteveWorld::kFireballExplosionRadius,
+								m_pSim->state.owner, flScale, pShooter ? pShooter->entindex() : 0 );
+	}
+}
+
 void CSteveFireballEntity::Deflected( CBaseEntity *pDeflectedBy, Vector &vecDir )
 {
 	CTFPlayer *pPyro = ToTFPlayer( pDeflectedBy );
@@ -531,6 +607,9 @@ void CSteveFireballEntity::Deflected( CBaseEntity *pDeflectedBy, Vector &vecDir 
 							 steve::BlockOwner{ pPyro->entindex(), pPyro->GetTeamNumber() } );
 	ChangeTeam( pPyro->GetTeamNumber() );
 	SetOwnerEntity( pPyro );
+	// A mob's, sent back: now the Pyro's (a reflected fireball kills a ghast outright).
+	m_pSim->hCredit = pPyro;
+	m_pSim->hShooter = NULL;
 	if ( pPyro->m_Shared.IsCritBoosted() )
 		m_bCrit = true;	// a crit rocket, as CTFProjectile_Rocket::Deflected's SetCritical
 	m_pSim->flBornTime = gpGlobals->curtime;	// a fresh lifetime for the return trip
@@ -546,8 +625,24 @@ void CSteveFireballEntity::FireballThink()
 	}
 	steve::FireballState &state = m_pSim->state;
 	const steve::ProjectileTickResult result = pGrid->World().tickFireball( state );
+	if ( m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS )
+	{
+		// ProjectileHelper.rotateTowardsMovement, for the skull's model.
+		const double h = sqrt( state.delta.x * state.delta.x + state.delta.z * state.delta.z );
+		if ( h > 1.0e-6 || fabs( state.delta.y ) > 1.0e-6 )
+		{
+			m_flSkullYaw = (float)( atan2( state.delta.z, state.delta.x ) * 180.0 / M_PI ) + 90.0f;
+			m_flSkullPitch = (float)( atan2( h, state.delta.y ) * 180.0 / M_PI ) - 90.0f;
+		}
+	}
 	if ( result.kind == steve::ProjectileTickResult::Kind::Flying )
 		return;
+	if ( m_iKind != STEVE_FIREBALL_STEVE )
+	{
+		MobImpact( result );
+		UTIL_Remove( this );
+		return;
+	}
 
 	// The fireball explodes like a Soldier's rocket (CTFBaseRocket::Explode): TF radius damage with the
 	// rocket's damage, radius, falloff, distance ramp-up and rocket-jump self radius. There is no separate
@@ -609,6 +704,7 @@ struct SteveWeaponState_t
 	float flNextPearl;
 	float flNextFireball;
 	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own cooldown; it isn't reset by dying
+	bool bEggCooling[ (int)steve::MobType::Count ];	// the egg was on cooldown last tick, so its recharge still needs announcing
 	float flNextPlace;			// right-click repeat
 	bool bAmmoGiven;			// this life's arrows and bolts have been handed out
 	// Mining
@@ -755,7 +851,10 @@ static void SteveEggUse( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	if ( iMob < 0 || iMob >= (int)steve::MobType::Count || gpGlobals->curtime < w.flNextEgg[iMob] )
 		return;
 	if ( SteveServer_UseSpawnEgg( pPlayer, (steve::MobType)iMob ) )
+	{
 		w.flNextEgg[iMob] = gpGlobals->curtime + s_pEggCooldowns[iMob]->GetFloat();
+		w.bEggCooling[iMob] = true;
+	}
 }
 
 // The cooldown on the item in hotbar slot iSlot (0-2) for the HUD's overlay: when it's ready and how long it is.
@@ -804,7 +903,6 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	ms.attackStrength = strength;
 	const bool bAir = pPlayer->GetGroundEntity() == NULL;
 	ms.onGround = !bAir;
-	ms.fallDistance = bAir && pPlayer->GetAbsVelocity().z < 0 ? 1.0f : 0.0f;
 	const bool bJumpCrit = steve::isMeleeJumpCrit( ms );
 	float flDamage = steve_sword_damage.GetFloat() * steve::meleeStrengthMultiplier( strength );
 
@@ -812,7 +910,12 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	CalculateMeleeDamageForce( &info, fwd, tr.endpos, 1.0f );
 	info.SetDamagePosition( tr.endpos );
 	if ( bJumpCrit )
-		info.SetCritType( CTakeDamageInfo::CRIT_MINI );	// design doc: Minecraft's jump crit is a TF2 mini-crit
+	{
+		// design doc: hitting while in the air is a full TF2 crit. The 3x multiplier keys off DMG_CRITICAL
+		// (CRIT_FULL alone does nothing; only CRIT_MINI is applied from the crit type).
+		info.AddDamageType( DMG_CRITICAL );
+		info.SetCritType( CTakeDamageInfo::CRIT_FULL );
+	}
 	if ( tr.m_pEnt->IsPlayer() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber() )
 		return;
 	tr.m_pEnt->DispatchTraceAttack( info, fwd, &tr );
@@ -987,7 +1090,7 @@ static ConCommand s_SteveSecondaryOff( "-steve_secondary", SteveSecondaryOff, "S
 //-----------------------------------------------------------------------------
 // Precache and reset state
 //-----------------------------------------------------------------------------
-class CSteveWeaponSystem : public CAutoGameSystemPerFrame
+class CSteveWeaponSystem : public CAutoGameSystemPerFrame, public CGameEventListener
 {
 public:
 	CSteveWeaponSystem() : CAutoGameSystemPerFrame( "CSteveWeaponSystem" ), m_flNextTick( 0.0f ) { memset( m_bPrevAttack2, 0, sizeof( m_bPrevAttack2 ) ); }
@@ -995,6 +1098,27 @@ public:
 	{
 		memset( s_Weapon, 0, sizeof( s_Weapon ) );
 		m_flNextTick = 0.0f;
+		CBaseEntity::PrecacheScriptSound( "TFPlayer.ReCharged" );
+		ListenForGameEvent( "teamplay_round_start" );
+	}
+	virtual void LevelShutdownPostEntity() OVERRIDE
+	{
+		StopListeningForAllEvents();
+	}
+	// A round starting (its setup countdown, and every restart) hands everyone fresh egg cooldowns: a Wither's 90 s
+	// from the last round shouldn't keep Steve from raising one in this one. The hotbar overlay follows on the next tick.
+	virtual void FireGameEvent( IGameEvent *event ) OVERRIDE
+	{
+		if ( !FStrEq( event->GetName(), "teamplay_round_start" ) )
+			return;
+		for ( int i = 0; i <= MAX_PLAYERS; ++i )
+		{
+			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
+			{
+				s_Weapon[i].flNextEgg[iMob] = 0.0f;
+				s_Weapon[i].bEggCooling[iMob] = false;	// no "recharged" chime for a reset
+			}
+		}
 	}
 	virtual void FrameUpdatePostEntityThink() OVERRIDE
 	{
@@ -1016,6 +1140,11 @@ public:
 			if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
 			{
 				s_Weapon[i].bAmmoGiven = false;
+				// The client can't send "-steve_*" for a button released while Steve is dead, so don't
+				// carry a held right or left click (or a half-drawn bow) into the next life.
+				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;
+				s_Weapon[i].bMining = false;
+				s_Weapon[i].flDrawStart = 0.0f;
 				continue;
 			}
 			SteveWeaponState_t &w = s_Weapon[i];
@@ -1030,6 +1159,16 @@ public:
 			if ( w.iSlot < 1 )
 				w.iSlot = 1;
 			SteveSyncActiveWeapon( pPlayer, w );	// spawns and resupplies hand out fresh weapons
+			// An egg coming off cooldown plays the jetpack's "gained a charge" sound (CTFRocketPack::OnResourceMeterFilled), to its owner only.
+			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
+			{
+				if ( w.bEggCooling[iMob] && gpGlobals->curtime >= w.flNextEgg[iMob] )
+				{
+					w.bEggCooling[iMob] = false;
+					CSingleUserRecipientFilter filter( pPlayer );
+					CBaseEntity::EmitSound( filter, pPlayer->entindex(), "TFPlayer.ReCharged" );
+				}
+			}
 			for ( int iSlot = 0; iSlot < 3; ++iSlot )
 			{
 				float flEnd, flLength;

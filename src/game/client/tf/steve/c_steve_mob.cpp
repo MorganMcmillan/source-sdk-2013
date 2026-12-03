@@ -69,6 +69,9 @@ private:
 	float m_flDrawStart;
 	float m_flSwelling;
 	int m_iMobMaxHealth;
+	bool m_bCharging;
+	float m_flSpawnEnd;
+	float m_flSideHeads[4];
 	EHANDLE m_hTarget;
 
 	// LivingEntity.updateLimbSwing, integrated on the client from the drawn position.
@@ -92,6 +95,9 @@ IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropFloat( RECVINFO( m_flSwelling ) ),
 	RecvPropInt( RECVINFO( m_iHealth ) ),
 	RecvPropInt( RECVINFO( m_iMobMaxHealth ) ),
+	RecvPropBool( RECVINFO( m_bCharging ) ),
+	RecvPropFloat( RECVINFO( m_flSpawnEnd ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_flSideHeads ), RecvPropFloat( RECVINFO( m_flSideHeads[0] ) ) ),
 	RecvPropEHandle( RECVINFO( m_hTarget ) ),
 END_RECV_TABLE()
 
@@ -101,6 +107,10 @@ C_SteveMob::C_SteveMob()
 	m_bAggressive = false;
 	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;
 	m_iMobMaxHealth = 0;
+	m_bCharging = false;
+	m_flSpawnEnd = 0.0f;
+	for ( int i = 0; i < 4; ++i )
+		m_flSideHeads[i] = 0.0f;
 	m_vecLastPos = vec3_origin;
 	m_flLastTime = -1.0f;
 	m_flLimbSwing = m_flLimbAmount = 0.0f;
@@ -174,20 +184,22 @@ public:
 	{
 		for ( int i = 0; i < (int)steve::MobType::Count; ++i )
 		{
-			if ( (steve::MobType)i == steve::MobType::Ghast )
-				continue;	// no egg yet
 			const char *pszName = steve::mobStats( (steve::MobType)i ).name;
 			const char *pszPrefixes[] = { "d_", "dneg_" };
 			for ( int p = 0; p < ARRAYSIZE( pszPrefixes ); ++p )
 			{
 				CHudTexture tex;
 				V_sprintf_safe( tex.szShortName, "%ssteve_%s", pszPrefixes[p], pszName );
-				V_sprintf_safe( tex.szTextureFile, "vgui/steve/items/%s_spawn_egg", pszName );
+				// The wither's icon is what summons it.
+				if ( (steve::MobType)i == steve::MobType::Wither )
+					V_strcpy_safe( tex.szTextureFile, "vgui/steve/items/wither_summon" );
+				else
+					V_sprintf_safe( tex.szTextureFile, "vgui/steve/items/%s_spawn_egg", pszName );
 				tex.bRenderUsingFont = false;
 				tex.rc.left = 0;
 				tex.rc.top = 0;
-				tex.rc.right = 16;
-				tex.rc.bottom = 16;
+				tex.rc.right = (steve::MobType)i == steve::MobType::Wither ? 64 : 16;
+				tex.rc.bottom = (steve::MobType)i == steve::MobType::Wither ? 64 : 16;
 				gHUD.AddSearchableHudIconToList( tex );
 			}
 		}
@@ -198,6 +210,9 @@ static CSteveMobKillIcons s_SteveMobKillIcons;
 void C_SteveMob::GetRenderBounds( Vector &mins, Vector &maxs )
 {
 	SteveMobBounds( GetMobType(), mins, maxs );
+	// The ghast's tentacles hang about its height below its box.
+	if ( GetMobType() == steve::MobType::Ghast )
+		mins.z = -maxs.z;
 	// Arms held out in front, and the body lying down after death.
 	const float flReach = MAX( maxs.z, STEVE_BLOCK_HU );
 	mins.x = MIN( mins.x, -flReach );
@@ -289,6 +304,16 @@ int C_SteveMob::DrawModel( int flags )
 	if ( m_flDrawStart > 0.0f && !bDead )
 		pose.drawTicks = MAX( 0.0f, ( flNow - m_flDrawStart ) / STEVE_TICK_INTERVAL );
 	pose.swelling = m_flSwelling;
+	// The ghast's charging face; the wither growing as it spawns, its shield at half health, its side heads.
+	pose.charging = m_bCharging;
+	if ( m_flSpawnEnd > 0.0f )
+		pose.invulnerableTicks = MAX( 0.0f, ( m_flSpawnEnd - flNow ) / STEVE_TICK_INTERVAL );
+	pose.powered = GetMobType() == steve::MobType::Wither && !bDead && GetHealth() <= GetMaxHealth() / 2;
+	for ( int i = 0; i < 2; ++i )
+	{
+		pose.sideHeadYaw[i] = m_flSideHeads[i * 2];
+		pose.sideHeadPitch[i] = m_flSideHeads[i * 2 + 1];
+	}
 
 	const bool bHurt = bDead || ( m_flHurtTime > 0.0f && flNow - m_flHurtTime < steve::kMobHurtTicks * STEVE_TICK_INTERVAL );
 	return SteveDrawMob( GetMobType(), pose, vecOrigin + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), bHurt );

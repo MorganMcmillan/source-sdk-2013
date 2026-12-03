@@ -413,6 +413,14 @@ public:
 		const Vector c = SteveCellCenter( cell );
 		if ( steve_ignore_nobuild.GetBool() )
 			return false;	// cheat convar, for testing in spawn rooms
+		// The attacking team (BLUE in attack/defend and payload, the same
+		// convention the TF bots use) can't build anywhere during setup,
+		// otherwise a rail laid just outside the spawn lets everyone out
+		// before the gates open. (TF2 has no such rule for its own
+		// buildings; maps rely on func_nobuild.)
+		if ( TFGameRules() && TFGameRules()->InSetup() && TFGameRules()->IsAttackDefenseMode() &&
+			 m_pPlacer && m_pPlacer->GetTeamNumber() == TF_TEAM_BLUE )
+			return true;
 		// Any active no-build zone, and any respawn room of either team
 		// (a NULL target makes PointInRespawnRoom ignore the team).
 		return PointInNoBuildForSteve( c, m_pPlacer ? m_pPlacer->GetTeamNumber() : TEAM_UNASSIGNED ) ||

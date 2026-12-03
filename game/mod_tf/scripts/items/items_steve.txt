@@ -571,6 +571,100 @@
 			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
 			"drop_sound"	"ui/item_metal_weapon_drop.wav"
 		}
+		"60026"
+		{
+			"name"	"Steve Ghast Spawn Egg"
+			"item_class"	"tf_weapon_steve_spawn_egg"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_SpawnEgg"
+			"item_name"	"#Steve_Item_EggGhast"
+			"item_description"	"#Steve_Item_EggGhast_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/ghast_spawn_egg"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60027"
+		{
+			"name"	"Steve Wither Summon"
+			"item_class"	"tf_weapon_steve_spawn_egg"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Summon"
+			"item_name"	"#Steve_Item_SummonWither"
+			"item_description"	"#Steve_Item_SummonWither_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/wither_summon"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
 		"60030"
 		{
 			"name"	"Steve Iron Sword"
