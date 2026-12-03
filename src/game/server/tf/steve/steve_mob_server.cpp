@@ -31,6 +31,7 @@
 #include "func_no_build.h"
 #include "world.h"
 #include "collisionutils.h"
+#include "trains.h"
 #include "NextBot.h"
 #include "NextBotBehavior.h"
 #include "NextBotGroundLocomotion.h"
@@ -263,6 +264,7 @@ private:
 	void CreeperExplode( void );
 	void EmitMobSound( const char *pszEvent );
 	void AnnounceDeath( const CTakeDamageInfo &info );
+	void ShoveFromCart( CBaseEntity *pCart );
 	void TickSounds( void );
 	const char *SoundName( const char *pszEvent ) const;
 
@@ -1014,6 +1016,20 @@ int CSteveMob::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		return 0;
 	if ( IsDying() )
 		return 0;
+	// The payload cart: func_tracktrain crushes whatever blocks it (Blocked), sparing only players. Mobs are
+	// spared too, and shoved out of its way as it would push a player, so they can't hold it up either.
+	// (Hurt triggers riding on the cart, which some maps have, are ignored.)
+	CBaseEntity *pInflictor = info.GetInflictor();
+	if ( pInflictor )
+	{
+		if ( dynamic_cast< CFuncTrackTrain * >( pInflictor ) )
+		{
+			ShoveFromCart( pInflictor );
+			return 0;
+		}
+		if ( FClassnameIs( pInflictor, "trigger_hurt" ) && dynamic_cast< CFuncTrackTrain * >( pInflictor->GetMoveParent() ) )
+			return 0;
+	}
 	// EntityType.WITHER_SKELETON is fireImmune.
 	if ( GetMobType() == steve::MobType::WitherSkeleton && ( info.GetDamageType() & DMG_BURN ) )
 		return 0;
@@ -1044,6 +1060,37 @@ void CSteveMob::Event_Killed( const CTakeDamageInfo &info )
 	// LivingEntity.tickDeath: removed when deathTime reaches 20. NextBot stops updating the dead,
 	// so this can't wait for the behavior.
 	SetContextThink( &CBaseEntity::SUB_Remove, gpGlobals->curtime + steve::kMobDeathTicks * STEVE_TICK_INTERVAL, "SteveMobRemove" );
+}
+
+// Out of the payload cart's way (it calls this every tick it's blocked by the mob): a step to the side
+// of the track the mob is already on, else ahead of the cart, else to the other side, wherever its box fits.
+void CSteveMob::ShoveFromCart( CBaseEntity *pCart )
+{
+	Vector vecAway = WorldSpaceCenter() - pCart->WorldSpaceCenter();
+	vecAway.z = 0.0f;
+	vecAway.NormalizeInPlace();
+	Vector vecAhead = pCart->GetAbsVelocity();
+	vecAhead.z = 0.0f;
+	if ( vecAhead.NormalizeInPlace() < 1.0f )
+		vecAhead = vecAway;
+	Vector vecSide( -vecAhead.y, vecAhead.x, 0.0f );
+	if ( vecSide.Dot( vecAway ) < 0.0f )
+		vecSide = -vecSide;
+	const Vector vecDirs[] = { vecSide, vecAhead, -vecSide };
+	const float flStep = 16.0f;
+	CTraceFilterSkipTwoEntities filter( this, pCart, COLLISION_GROUP_NONE );
+	for ( int i = 0; i < ARRAYSIZE( vecDirs ); ++i )
+	{
+		const Vector vecFrom = GetAbsOrigin() + Vector( 0, 0, 1.0f );
+		const Vector vecTo = vecFrom + vecDirs[i] * flStep;
+		trace_t tr;
+		UTIL_TraceHull( vecFrom, vecTo, WorldAlignMins(), WorldAlignMaxs(), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
+		if ( !tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f )
+		{
+			SetAbsOrigin( vecTo );
+			return;
+		}
+	}
 }
 
 // The kill feed, as when an Engineer's building is destroyed (CBaseObject::Killed): "<killer> [weapon]
