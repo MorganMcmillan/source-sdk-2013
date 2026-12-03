@@ -55,6 +55,9 @@ private:
 	float m_flLastTime;
 	float m_flLimbSwing;
 	float m_flLimbAmount;
+
+public:
+	int m_nDebugDraws;	// testing (steve_cl_mobs)
 };
 
 IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
@@ -74,6 +77,7 @@ C_SteveMob::C_SteveMob()
 	m_vecLastPos = vec3_origin;
 	m_flLastTime = -1.0f;
 	m_flLimbSwing = m_flLimbAmount = 0.0f;
+	m_nDebugDraws = 0;
 }
 
 void C_SteveMob::GetRenderBounds( Vector &mins, Vector &maxs )
@@ -92,6 +96,7 @@ int C_SteveMob::DrawModel( int flags )
 	if ( !( flags & STUDIO_RENDER ) && !( flags & STUDIO_TRANSPARENCY ) )
 		return 0;
 
+	++m_nDebugDraws;
 	const float flNow = gpGlobals->curtime;
 	const Vector vecOrigin = GetRenderOrigin();
 	const bool bDead = m_flDeathTime > 0.0f;
@@ -146,4 +151,18 @@ int C_SteveMob::DrawModel( int flags )
 
 	const bool bHurt = bDead || ( m_flHurtTime > 0.0f && flNow - m_flHurtTime < steve::kMobHurtTicks * STEVE_TICK_INTERVAL );
 	return SteveDrawMob( GetMobType(), pose, vecOrigin + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), bHurt );
+}
+
+// Testing: the mobs this client knows about, and whether they're being drawn.
+CON_COMMAND( steve_cl_mobs, "List Steve's mobs on the client." )
+{
+	for ( C_BaseEntity *pEnt = ClientEntityList().FirstBaseEntity(); pEnt; pEnt = ClientEntityList().NextBaseEntity( pEnt ) )
+	{
+		C_SteveMob *pMob = dynamic_cast< C_SteveMob * >( pEnt );
+		if ( !pMob )
+			continue;
+		const Vector &v = pMob->GetRenderOrigin();
+		Msg( "steve_cl_mobs: #%d team %d at (%.0f %.0f %.0f) dormant %d shoulddraw %d draws %d renderhandle %d\n", pMob->entindex(), pMob->GetTeamNumber(),
+			v.x, v.y, v.z, pMob->IsDormant() ? 1 : 0, pMob->ShouldDraw() ? 1 : 0, pMob->m_nDebugDraws, (int)pMob->RenderHandle() );
+	}
 }

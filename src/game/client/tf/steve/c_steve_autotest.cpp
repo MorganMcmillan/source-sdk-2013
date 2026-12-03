@@ -15,7 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items." );
+ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = zombie spawn egg." );
 
 struct AutoStep_t
 {
@@ -186,6 +186,66 @@ static const AutoStep_t s_WeaponSteps[] = {
 	{ 24.0f, "quit" },
 };
 
+// Mode 4: the Zombie spawn egg against a puppet Heavy on blu.
+static const AutoStep_t s_MobSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: mob mode start" },
+	{ 0.5f, "mp_teams_unbalance_limit 0" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; steve_mob_debug 1" },
+	{ 8.5f, "bot -team blue -class heavyweapons -name Target" },
+	{ 9.0f, "steve_equip 60020" },
+	{ 9.6f, "steve_cl_items; steve_items" },
+	// Out of the spawn room (eggs don't work there), into an open area, looking at the floor.
+	{ 9.8f, "steve_mob_test_arena" },
+	{ 10.2f, "steve_slot 3" },
+	// Use the egg, then again while it cools down (refused).
+	{ 10.5f, "+steve_secondary" },
+	{ 10.6f, "-steve_secondary" },
+	{ 11.0f, "steve_mobs; steve_cl_mobs; steve_mob_test_pitch 15" },
+	{ 11.4f, "jpeg" },
+	{ 11.6f, "steve_mob_test_pitch 60; +steve_secondary" },
+	{ 11.7f, "-steve_secondary" },
+	{ 12.0f, "steve_mobs; steve_mob_test_pitch 15" },
+	// A target: the zombie should walk to it and hit it.
+	{ 12.2f, "steve_mob_test_bring Target 6" },
+	{ 13.0f, "steve_mobs; steve_cl_mobs" },
+	{ 14.0f, "steve_mobs; steve_cl_mobs; jpeg" },
+	{ 15.0f, "steve_mobs" },
+	{ 15.8f, "steve_mob_test_view 3" },
+	{ 16.0f, "steve_mobs; steve_cl_mobs; jpeg" },
+	{ 17.0f, "steve_mobs" },
+	{ 17.8f, "steve_mob_test_view 3" },
+	{ 18.0f, "steve_mobs; steve_cl_mobs; jpeg" },
+	// Hurt it (red flash), then kill it (topple).
+	{ 18.9f, "steve_mob_test_view 3" },
+	{ 19.0f, "steve_mob_test_hurt 40" },
+	{ 19.1f, "jpeg" },
+	{ 20.4f, "steve_mob_test_view 3" },
+	{ 20.5f, "steve_mob_test_hurt 400" },
+	{ 20.8f, "jpeg" },
+	{ 21.0f, "steve_mobs" },
+	{ 22.0f, "steve_mobs" },
+	// Another one: your own TNT spares it, the world's hurts it.
+	{ 22.5f, "steve_mob_test_pitch 60; steve_spawn_mob zombie" },
+	{ 23.0f, "steve_mobs" },
+	{ 23.2f, "steve_mob_test_tnt own" },
+	{ 23.5f, "steve_mobs" },
+	{ 23.6f, "steve_mob_test_tnt" },
+	{ 23.9f, "steve_mobs" },
+	// A third, then change team: it should go.
+	{ 24.6f, "steve_mob_test_pitch 60; steve_spawn_mob zombie" },
+	{ 25.0f, "steve_mobs" },
+	{ 25.5f, "jointeam blue" },
+	{ 26.5f, "steve_mobs" },
+	{ 27.0f, "echo STEVE_AUTOTEST: done" },
+	{ 27.5f, "quit" },
+};
+
 class CSteveAutoTest : public CAutoGameSystemPerFrame
 {
 public:
@@ -205,8 +265,8 @@ public:
 			m_flStart = gpGlobals->realtime;
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );

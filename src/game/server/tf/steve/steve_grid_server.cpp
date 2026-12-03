@@ -14,6 +14,7 @@
 #include <map>
 #include "steve/steve_grid.h"
 #include "steve/steve_entities.h"
+#include "steve/steve_mob.h"
 #include "tf_player.h"
 #include "tf_gamerules.h"
 #include "tf_weapon_flamethrower.h"
@@ -357,6 +358,25 @@ public:
 			info.SetDamageForce( push * 10.0f );
 			pPlayer->TakeDamage( info );
 			pPlayer->ApplyAbsVelocityImpulse( push );
+		}
+		// Steve's mobs: the same exposure and damage, against their own box and eye height. Mobs on the
+		// attacker's team are spared like his teammates. (No knockback: NextBots steer their own velocity.)
+		CUtlVector< CBaseCombatCharacter * > mobs;
+		SteveServer_CollectMobs( &mobs );
+		FOR_EACH_VEC( mobs, i )
+		{
+			CBaseCombatCharacter *pMob = mobs[i];
+			if ( pAttacker != m_pGrid && pMob->GetTeamNumber() == pAttacker->GetTeamNumber() )
+				continue;
+			const Vector vMins = pMob->GetAbsOrigin() + pMob->WorldAlignMins(), vMaxs = pMob->GetAbsOrigin() + pMob->WorldAlignMaxs();
+			const double eye = ( pMob->EyePosition().z - pMob->GetAbsOrigin().z ) / STEVE_BLOCK_HU;
+			const steve::ExplosionImpact impact = world.explosionImpactOn( e, SourceBoxToSteve( vMins, vMaxs ), eye );
+			if ( !impact.affected )
+				continue;
+			CTakeDamageInfo info( m_pGrid, pAttacker, impact.damage * steve_tnt_damage_scale.GetFloat(), DMG_BLAST );
+			info.SetDamagePosition( center );
+			info.SetReportedPosition( center );
+			pMob->TakeDamage( info );
 		}
 		DispatchParticleEffect( "ExplosionCore_MidAir", center, vec3_angle );
 	}
@@ -1263,4 +1283,26 @@ CON_COMMAND_F( steve_spawncart, "Cheat: steve_spawncart <dx> <dy> <dz>  put a mi
 		return;
 	}
 	CSteveGrid::Get()->World().spawnMinecart( steve::Vec3d{ cell.x + 0.5, (double)cell.y, cell.z + 0.5 } );
+}
+
+// Testing: a TNT about to go off at the first of Steve's mobs. "own" makes it yours (your team's mobs
+// are spared); otherwise it's the world's and hurts every mob.
+CON_COMMAND_F( steve_mob_test_tnt, "steve_mob_test_tnt [own]: prime a 1-tick TNT at the first mob.", FCVAR_CHEAT )
+{
+	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	CUtlVector< CBaseCombatCharacter * > mobs;
+	SteveServer_CollectMobs( &mobs );
+	if ( !pPlayer || !pGrid || mobs.Count() == 0 )
+		return;
+	steve::BlockOwner owner;
+	if ( args.ArgC() > 1 && FStrEq( args.Arg( 1 ), "own" ) )
+	{
+		owner.playerId = pPlayer->entindex();
+		owner.team = pPlayer->GetTeamNumber();
+	}
+	const steve::Vec3d feet = SourceToSteve( mobs[0]->GetAbsOrigin() );
+	steve::PrimedTnt &tnt = pGrid->World().primeTnt( steve::BlockPos::containing( feet ), owner, 1 );
+	tnt.pos = feet + steve::Vec3d{ 1.0, 0.0, 0.0 };	// a block to its side
+	Msg( "steve_mob_test_tnt: primed beside #%d (%d hp)\n", mobs[0]->entindex(), mobs[0]->GetHealth() );
 }

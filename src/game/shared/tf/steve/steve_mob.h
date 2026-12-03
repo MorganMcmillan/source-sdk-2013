@@ -50,4 +50,10 @@ inline void SteveMobBounds( steve::MobType type, Vector &mins, Vector &maxs )
 	maxs.Init( flHalf, flHalf, stats.height * STEVE_BLOCK_HU );
 }
 
+#ifdef GAME_DLL
+// The live mobs that can still be hurt (steve_mob_server.cpp), for damage that isn't a trace:
+// TNT and fire charge explosions.
+void SteveServer_CollectMobs( CUtlVector< CBaseCombatCharacter * > *pMobs );
+#endif
+
 #endif // STEVE_MOB_H
