@@ -524,42 +524,25 @@ static void SteveDrawMiningCracks( C_SteveGrid *pGrid )
 			s_BlockDamage.erase( it++ );
 			continue;
 		}
+		const steve::BlockState state = pGrid->Grid().getBlockState( cell );
 		const int stage = clamp( (int)( it->second * 10.0f ), 0, 9 );
 		++it;
 
-		// The block's six faces, pushed out a hair.
-		const float x0 = cell.x - e, x1 = cell.x + 1 + e, y0 = cell.y - e, y1 = cell.y + 1 + e, z0 = cell.z - e, z1 = cell.z + 1 + e;
-		struct Face_t { float v[4][3]; float n[3]; };
-		const Face_t faces[6] = {
-			{ { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y0, z1 }, { x0, y0, z1 } }, { 0, -1, 0 } },
-			{ { { x0, y1, z0 }, { x1, y1, z0 }, { x1, y1, z1 }, { x0, y1, z1 } }, { 0, 1, 0 } },
-			{ { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y1, z0 }, { x0, y1, z0 } }, { 0, 0, -1 } },
-			{ { { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 } }, { 0, 0, 1 } },
-			{ { { x0, y0, z0 }, { x0, y0, z1 }, { x0, y1, z1 }, { x0, y1, z0 } }, { -1, 0, 0 } },
-			{ { { x1, y0, z0 }, { x1, y0, z1 }, { x1, y1, z1 }, { x1, y1, z0 } }, { 1, 0, 0 } },
-		};
-		static const float s_UV[4][2] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
-		for ( int f = 0; f < 6; ++f )
+		// The block's own model quads (a rail is a flat or tilted plane, not a cube), pushed out a hair.
+		std::vector< steve::Quad > blockQuads;
+		steve::appendBlockQuads( &pGrid->Grid(), cell, state, blockQuads );
+		for ( size_t i = 0; i < blockQuads.size(); ++i )
 		{
-			steve::Quad q;
-			for ( int i = 0; i < 4; ++i )
-				q.v[i] = steve::MeshVertex{ faces[f].v[i][0], faces[f].v[i][1], faces[f].v[i][2], s_UV[i][0], s_UV[i][1] };
-			// Counter-clockwise from outside, as the drawing expects.
-			const float ax = q.v[1].x - q.v[0].x, ay = q.v[1].y - q.v[0].y, az = q.v[1].z - q.v[0].z;
-			const float bx = q.v[2].x - q.v[0].x, by = q.v[2].y - q.v[0].y, bz = q.v[2].z - q.v[0].z;
-			const float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-			if ( nx * faces[f].n[0] + ny * faces[f].n[1] + nz * faces[f].n[2] < 0.0f )
+			steve::Quad q = blockQuads[i];
+			const float dx = steve::stepX( q.face ) * e, dy = steve::stepY( q.face ) * e, dz = steve::stepZ( q.face ) * e;
+			for ( int k = 0; k < 4; ++k )
 			{
-				steve::MeshVertex t = q.v[1];
-				q.v[1] = q.v[3];
-				q.v[3] = t;
+				q.v[k].x += dx;
+				q.v[k].y += dy;
+				q.v[k].z += dz;
 			}
-			q.texture = steve::Texture::Wool;
-			q.color = steve::DyeColor::White;
-			q.face = steve::Direction::Up;
-			q.shade = 1.0f;
 			q.cutout = true;
-			q.doubleSided = false;
+			q.shade = 1.0f;
 			q.block = cell;
 			stageQuads[stage].push_back( q );
 		}

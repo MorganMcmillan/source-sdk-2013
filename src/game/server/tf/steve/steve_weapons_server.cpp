@@ -69,11 +69,11 @@ ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Gha
 ConVar steve_rod_pull_scale( "steve_rod_pull_scale", "0.6", FCVAR_NOTIFY, "Scale on FishingBobberEntity's pull toward the owner." );
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
-ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "5", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
-ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "8", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
-ConVar steve_egg_cooldown_wither_skeleton( "steve_egg_cooldown_wither_skeleton", "12", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg." );
-ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "15", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
-ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "20", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
+ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "3", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
+ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "6", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
+ConVar steve_egg_cooldown_wither_skeleton( "steve_egg_cooldown_wither_skeleton", "10", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg." );
+ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "12", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
+ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "15", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
 ConVar steve_egg_cooldown_ravager( "steve_egg_cooldown_ravager", "35", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg." );
 ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "20", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
 // Spawning a Wither should have the same significance as an Ubercharge
@@ -779,7 +779,7 @@ static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, 
 	const steve::Vec3d eye = SourceToSteve( pPlayer->EyePosition() ) - steve::Vec3d{ 0, 0.1, 0 };
 	for ( int i = 0; i < nArrows; ++i )
 	{
-		const steve::Vec3d delta = steve::arrowLaunchVelocity( flPitch, flYaw, flVelocity, i == 0 && nArrows == 1 ? 1.0f : 1.0f,
+		const steve::Vec3d delta = steve::arrowLaunchVelocity( flPitch, flYaw, flVelocity, 1.0f,
 															  pSpread ? pSpread[i] : 0.0f, shooterVel, bGround, pGrid->World().random() );
 		CSteveArrowEntity::Launch( pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage );
 	}

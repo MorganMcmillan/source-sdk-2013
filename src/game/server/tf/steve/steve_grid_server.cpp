@@ -44,7 +44,7 @@ extern ISoundEmitterSystemBase *soundemitterbase;	// gameinterface.cpp
 // change them without a rebuild.
 //-----------------------------------------------------------------------------
 ConVar steve_enabled( "steve_enabled", "1", FCVAR_NOTIFY, "Allow Steve's block building." );
-ConVar steve_allowed_class( "steve_allowed_class", "0", FCVAR_NOTIFY, "TF class index allowed to build blocks (0 = any class, until the Steve class exists)." );
+ConVar steve_allowed_class( "steve_allowed_class", "0", FCVAR_NOTIFY, "TF class index allowed to use Steve's console commands (0 = any class for steve_cart and steve_ride, only Steve for steve_place)." );
 // Costs are replicated so the HUD can show counts (steve_grid.cpp).
 extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt;
 ConVar steve_tnt_damage_scale( "steve_tnt_damage_scale", "3", FCVAR_NOTIFY, "TF damage per Minecraft explosion half-heart." );
@@ -60,6 +60,9 @@ ConVar steve_enemy_ignites_tnt( "steve_enemy_ignites_tnt", "0", FCVAR_NOTIFY, "1
 static float s_flNextFlameIgnite[ MAX_PLAYERS + 1 ];
 static float s_flLastAirblastTime[ MAX_PLAYERS + 1 ];
 static float s_flNextSyncRequest[ MAX_PLAYERS + 1 ];
+// Sections still to send to each joining player, and when the next one may go out.
+static std::vector< steve::BlockPos > s_SyncQueue[ MAX_PLAYERS + 1 ];
+static float s_flNextSyncSend;
 // Positions one tick apart for each cart and primed TNT, so the mirror entities and riders can be moved smoothly
 // between Minecraft's 20 ticks a second.
 struct SteveTickPos_t { steve::Vec3d prev, cur; };
@@ -479,6 +482,8 @@ void CSteveGrid::UpdateOnRemove()
 			pPlayer->SetMoveType( MOVETYPE_WALK );
 		s_iRideCart[i] = 0;
 	}
+	for ( int i = 0; i <= MAX_PLAYERS; ++i )
+		s_SyncQueue[i].clear();
 	delete m_pWorld;
 	m_pWorld = NULL;
 	delete m_pHooks;
@@ -523,11 +528,39 @@ static void SteveSendDamage( IRecipientFilter &filter, const std::vector< std::p
 	}
 }
 
+// One section per joining player every 50 ms: a whole grid at once would overflow the reliable stream.
+static void SteveSyncPump( const steve::BlockGrid &grid )
+{
+	if ( gpGlobals->curtime < s_flNextSyncSend )
+		return;
+	s_flNextSyncSend = gpGlobals->curtime + 0.05f;
+	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		std::vector< steve::BlockPos > &queue = s_SyncQueue[i];
+		if ( queue.empty() )
+			continue;
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !pPlayer || !pPlayer->IsConnected() )
+		{
+			queue.clear();
+			continue;
+		}
+		const std::vector< uint8_t > bytes = steve::net::encodeSection( grid, queue.back() );
+		queue.pop_back();
+		if ( bytes.empty() )	// emptied since it was queued
+			continue;
+		CSingleUserRecipientFilter filter( pPlayer );
+		filter.MakeReliable();
+		SteveSend( filter, bytes );
+	}
+}
+
 void CSteveGrid::SendFullSync( CBasePlayer *pPlayer )
 {
 	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
-	SteveSend( filter, steve::net::encodeFullSync( Grid() ) );
+	SteveSend( filter, steve::net::encodeClear() );
+	s_SyncQueue[ pPlayer->entindex() ] = Grid().nonEmptySections();	// SteveSyncPump drips them out
 	SteveSendDamage( filter, m_pWorld->damagedBlocks() );
 	std::vector< steve::FireChange > fires;
 	const std::vector< steve::BlockPos > cells = m_pWorld->fireCells();
@@ -588,6 +621,7 @@ void CSteveGrid::GridThink()
 
 	UpdateRiders();
 	Flush();
+	SteveSyncPump( Grid() );
 	SyncMirrorEntities();
 	SetNextThink( now + gpGlobals->interval_per_tick );
 }
@@ -995,6 +1029,8 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 CON_COMMAND( steve_place, "Place a block where you're looking: steve_place <wool|tnt|rail|rail_up|rail_down>" )
 {
 	CTFPlayer *pPlayer = SteveCommandPlayer();
+	if ( pPlayer && steve_allowed_class.GetInt() == 0 && !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		return;	// other classes don't get Steve's blocks
 	if ( pPlayer && args.ArgC() >= 2 )
 		SteveServer_Place( pPlayer, args.Arg( 1 ) );
 }
@@ -1157,6 +1193,7 @@ public:
 		memset( s_flNextFlameIgnite, 0, sizeof( s_flNextFlameIgnite ) );
 		memset( s_flLastAirblastTime, 0, sizeof( s_flLastAirblastTime ) );
 		memset( s_flNextSyncRequest, 0, sizeof( s_flNextSyncRequest ) );
+		s_flNextSyncSend = 0.0f;
 		for ( int i = 0; i < ARRAYSIZE( s_SteveSounds ); ++i )
 			if ( soundemitterbase->GetSoundIndex( s_SteveSounds[i] ) != -1 )
 				CBaseEntity::PrecacheScriptSound( s_SteveSounds[i] );
