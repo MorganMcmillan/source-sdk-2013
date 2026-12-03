@@ -289,6 +289,7 @@ private:
 	void EmitMobSound( const char *pszEvent );
 	void AnnounceDeath( const CTakeDamageInfo &info );
 	void ShoveFromCart( CBaseEntity *pCart );
+	friend bool SteveShoveMobFromTrain( CBaseEntity *pOther, CBaseEntity *pTrain );
 	void FlyMove( bool &bOnGround );
 	void SetMinecraftYaw( float flYaw );
 	float GetMinecraftYaw( void ) const { return -90.0f - GetAbsAngles().y; }
@@ -1178,21 +1179,37 @@ void CSteveMob::ShoveFromCart( CBaseEntity *pCart )
 	Vector vecSide( -vecAhead.y, vecAhead.x, 0.0f );
 	if ( vecSide.Dot( vecAway ) < 0.0f )
 		vecSide = -vecSide;
-	const Vector vecDirs[] = { vecSide, vecAhead, -vecSide };
-	const float flStep = 16.0f;
+	const Vector vecDirs[] = { vecSide, vecAhead, -vecSide, Vector( 0, 0, 1 ) };
 	CTraceFilterSkipTwoEntities filter( this, pCart, COLLISION_GROUP_NONE );
-	for ( int i = 0; i < ARRAYSIZE( vecDirs ); ++i )
+	// A big mob (the wither) needs a longer step than a zombie to be clear of the cart, so widen it until
+	// the box fits somewhere rather than leaving the cart stuck behind it.
+	const float flSteps[] = { 16.0f, 32.0f, 64.0f, 128.0f, 256.0f };
+	for ( int s = 0; s < ARRAYSIZE( flSteps ); ++s )
 	{
-		const Vector vecFrom = GetAbsOrigin() + Vector( 0, 0, 1.0f );
-		const Vector vecTo = vecFrom + vecDirs[i] * flStep;
-		trace_t tr;
-		UTIL_TraceHull( vecFrom, vecTo, WorldAlignMins(), WorldAlignMaxs(), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
-		if ( !tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f )
+		for ( int i = 0; i < ARRAYSIZE( vecDirs ); ++i )
 		{
-			SetAbsOrigin( vecTo );
-			return;
+			const Vector vecFrom = GetAbsOrigin() + Vector( 0, 0, 1.0f );
+			const Vector vecTo = vecFrom + vecDirs[i] * flSteps[s];
+			trace_t tr;
+			UTIL_TraceHull( vecFrom, vecTo, WorldAlignMins(), WorldAlignMaxs(), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
+			if ( !tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f )
+			{
+				SetAbsOrigin( vecTo );
+				return;
+			}
 		}
 	}
+}
+
+// Called from CFuncTrackTrain::Blocked: a mob in the cart's way is shoved aside instead of stopping it.
+// Returns true if pOther is a mob (handled; the train must not damage or push it further).
+bool SteveShoveMobFromTrain( CBaseEntity *pOther, CBaseEntity *pTrain )
+{
+	CSteveMob *pMob = dynamic_cast< CSteveMob * >( pOther );
+	if ( !pMob )
+		return false;
+	pMob->ShoveFromCart( pTrain );
+	return true;
 }
 
 // The kill feed, as when an Engineer's building is destroyed (CBaseObject::Killed): "<killer> [weapon]

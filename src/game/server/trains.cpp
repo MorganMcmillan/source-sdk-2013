@@ -1674,8 +1674,14 @@ static CBaseEntity *FindPhysicsBlockerForHierarchy( CBaseEntity *pParentEntity )
 // Purpose: Called when we are blocked by another entity.
 // Input  : pOther - 
 //-----------------------------------------------------------------------------
+bool SteveShoveMobFromTrain( CBaseEntity *pOther, CBaseEntity *pTrain );	// steve_mob_server.cpp
+
 void CFuncTrackTrain::Blocked( CBaseEntity *pOther )
 {
+	// Steve's mobs never hold the cart up: they are shoved out of its way.
+	if ( SteveShoveMobFromTrain( pOther, this ) )
+		return;
+
 	// Blocker is on-ground on the train
 	if ( ( pOther->GetFlags() & FL_ONGROUND ) && pOther->GetGroundEntity() == this )
 	{
