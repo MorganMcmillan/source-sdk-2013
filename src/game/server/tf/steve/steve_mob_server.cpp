@@ -515,6 +515,14 @@ public:
 			return Done();
 		}
 
+		// Like CBaseObject::UpdateDisabledState: once a round is won, the losing team's mobs go inert
+		// (no targeting, moving or attacking). A stalemate has no winner, so nobody is disabled.
+		if ( TFGameRules() && TFGameRules()->RoundHasBeenWon() && TFGameRules()->GetWinningTeam() != me->GetTeamNumber() )
+		{
+			m_flNextAITick = gpGlobals->curtime;	// no backlog of ticks to run when the next round starts
+			return Continue();
+		}
+
 		++me->m_nDebugUpdates;
 		SelectTarget( me );
 		CBaseCombatCharacter *pTarget = me->GetTarget();

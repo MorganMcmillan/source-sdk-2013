@@ -81,6 +81,11 @@ public:
 #endif
 	void				EquipLocal(uint64 ulItemID, equipped_class_t unClass, equipped_slot_t unSlot);
 	void				UnequipLocal(uint64 ulItemID);
+#ifdef GAME_DLL
+	// Steve: once steve_loadout_changed has set his loadout, it's newer than the client snapshot a later web API reply applies (SDK_ApplyLocalLoadout).
+	bool				m_bSteveLoadoutFromClient = false;
+	itemid_t			GetLoadoutItemID( int iClass, int iSlot ) const { return m_LoadoutItems[iClass][iSlot]; }
+#endif
 
 	void				OnHasNewQuest();
 

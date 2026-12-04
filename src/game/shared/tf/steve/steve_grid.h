@@ -78,7 +78,8 @@ private:
 	CUtlVector< uint8 > m_Pending;		// message fragments being reassembled
 	struct RenderSection_t;
 	CUtlVector< RenderSection_t * > m_RenderSections;
-	CUtlVector< steve::BlockPos > m_Fires;
+	CUtlVector< steve::FireChange > m_Fires;	// lit fires: pos, team (< 0 ordinary) and attached surface
+	int FindFire( const steve::BlockPos &p ) const;
 	CUtlVector< steve::Quad > m_FireQuads;
 	bool m_bFireDirty;
 public:

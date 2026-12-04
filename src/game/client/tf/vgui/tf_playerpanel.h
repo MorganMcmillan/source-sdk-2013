@@ -15,13 +15,12 @@
 //-----------------------------------------------------------------------------
 // Purpose: The portrait for a class on the team/player status panels. g_pszItemClassImages* only cover
 // the nine original classes (the second nine are the dead, greyed versions), so Steve, class 10, would
-// read the wrong entry (a grey Scout) or run off the end. He has no portrait set, so he uses his HUD
-// head, which the panels already tint when dead.
+// read the wrong entry (a grey Scout) or run off the end. He has his own head-and-shoulders portraits.
 //-----------------------------------------------------------------------------
 inline const char *TFPlayerPanelClassImage( int iClass, int iTeam, bool bDead )
 {
 	if ( iClass == TF_CLASS_STEVE )
-		return ( iTeam == TF_TEAM_RED ) ? "class_hud_steve_red" : "class_hud_steve_blu";
+		return VarArgs( "class_portraits/steve_%s%s", ( iTeam == TF_TEAM_RED ) ? "red" : "blu", bDead ? "_d" : "" );
 
 	if ( iClass < TF_FIRST_NORMAL_CLASS || iClass > TF_CLASS_ENGINEER )
 		return "class_portraits/silhouette_alpha";

@@ -45,6 +45,8 @@ public:
 	virtual RenderGroup_t GetRenderGroup( void ) OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
 	virtual ShadowType_t ShadowCastType( void ) OVERRIDE { return SHADOWS_NONE; }
 	virtual void UpdateClientSideAnimation( void ) OVERRIDE {}
+	// No model, so the base would keep it out of client traces (the target ID's ray went through it); its box is networked.
+	virtual CollideType_t GetCollideType( void ) OVERRIDE { return IsSolid() ? ENTITY_SHOULD_COLLIDE : ENTITY_SHOULD_NOT_COLLIDE; }
 
 	// Target ID, as for an Engineer's building: his team (and spies, and spectators) see whose it is and
 	// its health.
@@ -140,6 +142,11 @@ void C_SteveMob::GetTargetIDString( wchar_t *pszID, int nIDBytes ) const
 	const wchar_t *pszFormat = g_pVGuiLocalize->Find( "#Steve_Mob_TargetID" );
 	if ( pszFormat )
 		g_pVGuiLocalize->ConstructString( pszID, nIDBytes, pszFormat, 2, pszMob, wszOwner );
+}
+
+bool IsSteveMob( C_BaseEntity *pEnt )
+{
+	return dynamic_cast< C_SteveMob * >( pEnt ) != NULL;
 }
 
 // For tf_hud_target_id.cpp: the ID line and health when the target is one of Steve's mobs.

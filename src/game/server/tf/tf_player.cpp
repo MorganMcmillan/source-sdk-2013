@@ -20033,6 +20033,16 @@ bool CTFPlayer::SpeakConceptIfAllowed( int iConcept, const char *modifiers, char
 
 		// play normally
 		bReturn = SpeakIfAllowed( g_pszMPConcepts[iConcept], modifiers, pszOutResponseChosen, bufsize, filter );
+
+		// The talker scripts have no rules for Steve, so his voice commands never match a response.
+		// Count them as spoken anyway so the subtitle, the gesture and the medic bubble still happen.
+		extern bool g_bInVoiceCommand;
+		if ( !bReturn && g_bInVoiceCommand && IsPlayerClass( TF_CLASS_STEVE ) )
+		{
+			bReturn = true;
+			if ( pszOutResponseChosen && bufsize )
+				pszOutResponseChosen[0] = '\0';
+		}
 	}
 
 	//Add bubble on top of a player calling for medic.

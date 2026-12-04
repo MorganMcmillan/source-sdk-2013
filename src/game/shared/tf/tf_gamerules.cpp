@@ -10222,6 +10222,10 @@ const char *CTFGameRules::GetChatFormat( bool bTeamOnly, CBasePlayer *pPlayer )
 	return pszFormat;
 }
 
+#ifdef GAME_DLL
+bool g_bInVoiceCommand = false;
+#endif
+
 VoiceCommandMenuItem_t *CTFGameRules::VoiceCommand( CBaseMultiplayerPlayer *pPlayer, int iMenu, int iItem )
 {
 	CTFPlayer *pTFPlayer = ToTFPlayer( pPlayer );
@@ -10242,7 +10246,13 @@ VoiceCommandMenuItem_t *CTFGameRules::VoiceCommand( CBaseMultiplayerPlayer *pPla
 		}
 	}
 
+#ifdef GAME_DLL
+	g_bInVoiceCommand = true;	// lets CTFPlayer::SpeakConceptIfAllowed accept Steve's voice commands
+#endif
 	VoiceCommandMenuItem_t *pItem = BaseClass::VoiceCommand( pPlayer, iMenu, iItem );
+#ifdef GAME_DLL
+	g_bInVoiceCommand = false;
+#endif
 
 	if ( pItem )
 	{

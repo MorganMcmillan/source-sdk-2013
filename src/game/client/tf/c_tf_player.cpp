@@ -7143,6 +7143,22 @@ void C_TFPlayer::SetForcedIDTarget( int iTarget )
 //-----------------------------------------------------------------------------
 // Purpose: Update this client's targetid entity
 //-----------------------------------------------------------------------------
+// The ID ray ignores what the player owns (his projectiles), which would include his own mobs: let through
+// owned things that want a target ID.
+class CTraceFilterIDTarget : public CTraceFilterSimple
+{
+public:
+	CTraceFilterIDTarget( const IHandleEntity *pPass ) : CTraceFilterSimple( pPass, COLLISION_GROUP_NONE ) {}
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask ) OVERRIDE
+	{
+		C_BaseEntity *pEnt = EntityFromEntityHandle( pHandleEntity );
+		if ( pEnt && pEnt != GetPassEntity() && pEnt->GetOwnerEntity() == GetPassEntity() && pEnt->IsVisibleToTargetID() )
+			return StandardFilterRules( pHandleEntity, contentsMask ) && pEnt->ShouldCollide( COLLISION_GROUP_NONE, contentsMask ) &&
+				   g_pGameRules->ShouldCollide( COLLISION_GROUP_NONE, pEnt->GetCollisionGroup() );
+		return CTraceFilterSimple::ShouldHitEntity( pHandleEntity, contentsMask );
+	}
+};
+
 void C_TFPlayer::UpdateIDTarget()
 {
 	C_TFPlayer *pLocalPlayer = C_TFPlayer::GetLocalTFPlayer();
@@ -7193,7 +7209,8 @@ void C_TFPlayer::UpdateIDTarget()
 		}
 
 		int nMask = MASK_SOLID | CONTENTS_DEBRIS;
-		UTIL_TraceLine( vecStart, vecEnd, nMask, this, COLLISION_GROUP_NONE, &tr );
+		CTraceFilterIDTarget filter( this );
+		UTIL_TraceLine( vecStart, vecEnd, nMask, &filter, &tr );
 	}
 
 	bool bIsEnemyPlayer = false;

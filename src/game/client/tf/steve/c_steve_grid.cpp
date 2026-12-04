@@ -180,18 +180,26 @@ void C_SteveGrid::ReceiveFragment( bf_read &msg )
 	}
 	for ( size_t i = 0; i < fires.size(); ++i )
 	{
-		const int idx = m_Fires.Find( fires[i].pos );
-		if ( fires[i].lit && idx == m_Fires.InvalidIndex() )
-			m_Fires.AddToTail( fires[i].pos );
-		else if ( !fires[i].lit && idx != m_Fires.InvalidIndex() )
+		const int idx = FindFire( fires[i].pos );
+		if ( fires[i].lit && idx == -1 )
+			m_Fires.AddToTail( fires[i] );
+		else if ( !fires[i].lit && idx != -1 )
 			m_Fires.FastRemove( idx );
 		m_bFireDirty = true;
 	}
 }
 
+int C_SteveGrid::FindFire( const steve::BlockPos &p ) const
+{
+	for ( int i = 0; i < m_Fires.Count(); ++i )
+		if ( m_Fires[i].pos == p )
+			return i;
+	return -1;
+}
+
 bool C_SteveGrid::HasFire( const steve::BlockPos &p ) const
 {
-	return m_Fires.Find( p ) != m_Fires.InvalidIndex();
+	return FindFire( p ) != -1;
 }
 
 void C_SteveGrid::ClientThink()
@@ -262,7 +270,7 @@ void C_SteveGrid::RebuildFireQuads()
 	for ( int i = 0; i < m_Fires.Count(); ++i )
 	{
 		// Standing on something solid? (a full block, or the map)
-		const steve::BlockPos &p = m_Fires[i];
+		const steve::BlockPos &p = m_Fires[i].pos;
 		bool bFloor = m_ClientGrid.getBlockState( p.below() ).isFullBlock();
 		if ( !bFloor )
 		{
@@ -271,7 +279,11 @@ void C_SteveGrid::RebuildFireQuads()
 			UTIL_TraceLine( bottom + Vector( 0, 0, 2 ), bottom - Vector( 0, 0, 4 ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 			bFloor = tr.DidHit() && !tr.startsolid;
 		}
-		steve::appendFireQuads( m_ClientGrid, p, bFloor, quads );
+		const size_t nFirst = quads.size();
+		steve::appendFireQuads( m_ClientGrid, p, bFloor, quads, m_Fires[i].attach );
+		const steve::DyeColor color = m_Fires[i].team == TF_TEAM_BLUE ? steve::DyeColor::Blue : m_Fires[i].team >= 0 ? steve::DyeColor::Red : steve::DyeColor::White;
+		for ( size_t q = nFirst; q < quads.size(); ++q )
+			quads[q].color = color;
 	}
 	for ( size_t i = 0; i < quads.size(); ++i )
 		m_FireQuads.AddToTail( quads[i] );
@@ -300,15 +312,17 @@ int C_SteveGrid::DrawModel( int flags )
 			dq.color.r = dq.color.g = dq.color.b = dq.color.a = 255;
 			fire.AddToTail( dq );
 		}
-		for ( int t = 0; t < 2; ++t )
-		{
-			const steve::Texture tex = t ? steve::Texture::Fire1 : steve::Texture::Fire0;
-			CUtlVector< SteveDrawQuad_t > batch;
-			for ( int i = 0; i < fire.Count(); ++i )
-				if ( fire[i].quad.texture == tex )
-					batch.AddToTail( fire[i] );
-			SteveDrawBatch( pRenderContext, SteveMaterial( tex, steve::DyeColor::White ), batch.Base(), batch.Count() );
-		}
+		static const steve::DyeColor s_Colors[3] = { steve::DyeColor::White, steve::DyeColor::Red, steve::DyeColor::Blue };
+		for ( int c = 0; c < 3; ++c )
+			for ( int t = 0; t < 2; ++t )
+			{
+				const steve::Texture tex = t ? steve::Texture::Fire1 : steve::Texture::Fire0;
+				CUtlVector< SteveDrawQuad_t > batch;
+				for ( int i = 0; i < fire.Count(); ++i )
+					if ( fire[i].quad.texture == tex && fire[i].quad.color == s_Colors[c] )
+						batch.AddToTail( fire[i] );
+				SteveDrawBatch( pRenderContext, SteveMaterial( tex, s_Colors[c] ), batch.Base(), batch.Count() );
+			}
 	}
 	SteveDrawRideGhost( this );
 	SteveDrawMiningCracks( this );
@@ -330,7 +344,7 @@ void C_SteveGrid::GetRenderBounds( Vector &mins, Vector &maxs )
 	}
 	for ( int i = 0; i < m_Fires.Count(); ++i )
 	{
-		const steve::BlockPos &p = m_Fires[i];
+		const steve::BlockPos &p = m_Fires[i].pos;
 		Vector a, b;
 		SteveBoxToSource( steve::AABB{ (double)p.x - 1, (double)p.y, (double)p.z - 1, p.x + 2.0, p.y + 2.0, p.z + 2.0 }, a, b );
 		mins = mins.Min( a );
@@ -431,6 +445,7 @@ void C_SteveCartEntity::GetRenderBounds( Vector &mins, Vector &maxs )
 // the Engineer's blueprints; right click puts the player in a cart there.
 //-----------------------------------------------------------------------------
 extern steve::HeldItem SteveHeldItem();
+extern steve::HeldItem SteveHeldItemOf( C_TFPlayer *pPlayer );
 
 static void SteveDrawRideGhost( C_SteveGrid *pGrid )
 {
@@ -643,6 +658,7 @@ extern float SteveSwingProgress();
 extern int SteveDrawTicks();
 ConVar steve_hand_scale( "steve_hand_scale", "32", FCVAR_ARCHIVE, "Source units per Minecraft block for Steve's first-person hand." );
 ConVar steve_show_arm( "steve_show_arm", "1", FCVAR_ARCHIVE, "Draw Steve's first-person arm." );
+ConVar steve_hand_bob( "steve_hand_bob", "1", FCVAR_ARCHIVE, "Apply Minecraft's walk bob and view sway to Steve's first-person hand." );
 ConVar steve_show_item( "steve_show_item", "1", FCVAR_ARCHIVE, "Draw the held item in Steve's first-person hand." );
 
 class C_SteveHandEntity : public C_BaseEntity
@@ -721,6 +737,14 @@ static void SteveApplyHandBob( std::vector< steve::Quad > &quads, C_TFPlayer *pP
 	const float tx = sinf( f1 * M_PI ) * f2 * 0.5f, ty = -fabsf( cosf( f1 * M_PI ) * f2 );
 	const float rz = sinf( f1 * M_PI ) * f2 * 3.0f, rx = fabsf( cosf( f1 * M_PI - 0.2f ) * f2 ) * 5.0f;
 	const float swayX = ( flPitch - s_flPitchBob ) * 0.1f, swayY = AngleDiff( flYaw, s_flYawBob ) * 0.1f;
+	if ( !steve_hand_bob.GetBool() )
+		return;
+	static float s_flLog = 0.0f;
+	if ( steve_hand_bob.GetInt() == 2 && gpGlobals->realtime > s_flLog )
+	{
+		s_flLog = gpGlobals->realtime + 1.0f;
+		Msg( "steve_hand_bob: swayX %.2f swayY %.2f tx %.3f ty %.3f rx %.2f rz %.2f pitch %.1f/%.1f yaw %.1f/%.1f\n", swayX, swayY, tx, ty, rx, rz, flPitch, s_flPitchBob, flYaw, s_flYawBob );
+	}
 	for ( size_t i = 0; i < quads.size(); ++i )
 	{
 		for ( int v = 0; v < 4; ++v )
@@ -736,6 +760,14 @@ static void SteveApplyHandBob( std::vector< steve::Quad > &quads, C_TFPlayer *pP
 	}
 }
 
+// True while the hand entity is drawn (Steve, alive, first person); view.cpp then gives the view model
+// Minecraft's field of view.
+bool SteveDrawsFirstPersonHand()
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	return pPlayer && pPlayer->IsAlive() && pPlayer->IsPlayerClass( TF_CLASS_STEVE ) && !C_BasePlayer::ShouldDrawLocalPlayer();
+}
+
 int C_SteveHandEntity::DrawModel( int flags )
 {
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
@@ -746,7 +778,8 @@ int C_SteveHandEntity::DrawModel( int flags )
 	const float flSwing = SteveSwingProgress();
 
 	std::vector< steve::Quad > quads;
-	if ( steve_show_arm.GetBool() )
+	// FirstPersonRenderer.renderArmWithItem draws the bare arm only when the hand is empty.
+	if ( steve_show_arm.GetBool() && !steve_show_item.GetBool() )
 		steve::appendFirstPersonArmQuads( flSwing, 0.0f, quads );
 	if ( steve_show_item.GetBool() )
 	{
@@ -997,6 +1030,11 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	{
 		pose.sneaking = ( pPlayer->GetFlags() & FL_DUCKING ) != 0;
 	}
+
+	// The item in his hand: HeldItemLayer, drawn with the arm's ITEM pose.
+	pose.holdsItem = pPlayer->IsAlive();
+	pose.heldItem = SteveHeldItemOf( pPlayer );
+	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );

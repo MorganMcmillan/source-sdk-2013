@@ -33,6 +33,7 @@
 #include "inputsystem/iinputsystem.h"
 
 // Steve's mobs (steve/c_steve_mob.cpp): their ID line and health, like a building's.
+extern bool IsSteveMob( C_BaseEntity *pEnt );
 extern bool SteveMobTargetID( C_BaseEntity *pEnt, wchar_t *pszID, int nIDBytes, float &flHealth, float &flMaxHealth );
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -208,7 +209,7 @@ void CTargetID::FireGameEvent( IGameEvent * event )
 bool CTargetID::DrawHealthIcon() 
 {
 	C_BaseEntity *pEnt = cl_entitylist->GetEnt( GetTargetIndex() );
-	if ( pEnt && pEnt->IsBaseObject() )
+	if ( pEnt && ( pEnt->IsBaseObject() || IsSteveMob( pEnt ) ) )
 		return true;
 
 	if ( tf_hud_target_id_disable_floating_health.GetBool() )
@@ -931,6 +932,7 @@ void CTargetID::UpdateID( void )
 			else if ( SteveMobTargetID( pEnt, sIDString, sizeof( sIDString ), flHealth, flMaxHealth ) )
 			{
 				bShowHealth = true;
+				m_pTargetHealth->SetBuilding( true );
 				iMaxBuffedHealth = (int)flMaxHealth;
 				if ( m_pTargetKillStreakIcon )
 				{

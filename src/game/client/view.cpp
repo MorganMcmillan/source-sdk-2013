@@ -101,6 +101,9 @@ static Vector g_vecVForward(0,0,0), g_vecVRight(0,0,0), g_vecVUp(0,0,0);
 static VMatrix g_matCamInverse;
 
 extern ConVar cl_forwardspeed;
+#ifdef TF_CLIENT_DLL
+bool SteveDrawsFirstPersonHand();
+#endif
 
 static ConVar v_centermove( "v_centermove", "0.15");
 static ConVar v_centerspeed( "v_centerspeed","500" );
@@ -720,6 +723,15 @@ void CViewRender::SetUpViews()
 			s_DemoAngle = viewEye.angles;
 		}
 	}
+
+#ifdef TF_CLIENT_DLL
+	// Steve sees the world as Minecraft does: 70 degrees vertical (Minecraft's default FOV), which is 86.07
+	// degrees horizontal at 4:3, the aspect Source's fov is given in (ScaleFOVByWidthRatio widens it below).
+	// His hand is drawn in the world pass (steve/c_steve_grid.cpp), so it takes this FOV too, and Minecraft
+	// draws it at 70 degrees whatever the FOV setting (GameRenderer.renderItemInHand).
+	if ( SteveDrawsFirstPersonHand() )
+		viewEye.fov = 86.07f;
+#endif
 
 	//Find the offset our current FOV is from the default value
 	float fDefaultFov = default_fov.GetFloat();
