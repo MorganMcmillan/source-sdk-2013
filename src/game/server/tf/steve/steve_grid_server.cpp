@@ -54,10 +54,10 @@ ConVar steve_fire_burn_time( "steve_fire_burn_time", "3", FCVAR_NOTIFY, "Afterbu
 ConVar steve_flame_range( "steve_flame_range", "5.5", FCVAR_NOTIFY, "Blocks a flamethrower reaches to light wool and TNT." );
 ConVar steve_cart_speed( "steve_cart_speed", "0.8333", FCVAR_NOTIFY, "Speed rails push a minecart to, blocks/tick (0.8333 = 800 u/s; a rider goes 3/4 of that). Max 0.9." );
 ConVar steve_ignore_nobuild( "steve_ignore_nobuild", "0", FCVAR_CHEAT, "Testing: allow building in no-build zones and respawn rooms." );
-ConVar steve_plate_any_team( "steve_plate_any_team", "0", FCVAR_CHEAT, "Testing: pressure plates trigger for any living player, even teammates." );
 ConVar steve_enemy_ignites_tnt( "steve_enemy_ignites_tnt", "0", FCVAR_NOTIFY, "1: enemy damage lights TNT. 0: enemies break it quietly, like stickies." );
 
 static float s_flNextFlameIgnite[ MAX_PLAYERS + 1 ];
+static float s_flNextTeamFireBurn[ MAX_PLAYERS + 1 ];
 static float s_flLastAirblastTime[ MAX_PLAYERS + 1 ];
 static float s_flNextSyncRequest[ MAX_PLAYERS + 1 ];
 // Sections still to send to each joining player, and when the next one may go out.
@@ -120,7 +120,6 @@ static const char *BreakSound( steve::BlockState s )
 	switch ( s.type() )
 	{
 	case steve::BlockType::Rail: return "Steve.block.metal.break";
-	case steve::BlockType::PressurePlate: return "Steve.block.wood.break";
 	default: return "Steve.block.wool.break";
 	}
 }
@@ -130,7 +129,6 @@ static const char *PlaceSound( steve::BlockState s )
 	switch ( s.type() )
 	{
 	case steve::BlockType::Rail: return "Steve.block.metal.place";
-	case steve::BlockType::PressurePlate: return "Steve.block.wood.place";
 	default: return "Steve.block.wool.place";
 	}
 }
@@ -285,23 +283,6 @@ public:
 		return steve::WorldTraceHit{ SourceToSteve( tr.endpos ), SourceNormalToSteve( tr.plane.normal ) };
 	}
 
-	virtual bool enemyInBox( const steve::AABB &box, int team ) const OVERRIDE
-	{
-		Vector mins, maxs;
-		SteveBoxToSource( box, mins, maxs );
-		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
-		{
-			CTFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
-			if ( !pPlayer || !pPlayer->IsAlive() || pPlayer->GetTeamNumber() < FIRST_GAME_TEAM )
-				continue;
-			Vector pMins, pMaxs;
-			PlayerBox( pPlayer, pMins, pMaxs );
-			if ( IsBoxIntersectingBox( mins, maxs, pMins, pMaxs ) )
-				return true;
-		}
-		return false;
-	}
-
 	virtual steve::Optional< steve::PlayerTraceHit > playerClip( const steve::Vec3d &from, const steve::Vec3d &to, int ignorePlayerId ) const OVERRIDE
 	{
 		const Vector start = SteveToSource( from ), delta = SteveToSource( to ) - start;
@@ -396,8 +377,6 @@ public:
 		const Vector pos = SteveToSource( e.position );
 		switch ( e.type )
 		{
-		case steve::WorldEventType::PlateOn: PlaySteveSound( "Steve.block.wooden_pressure_plate.click_on", pos, 60 ); break;
-		case steve::WorldEventType::PlateOff: PlaySteveSound( "Steve.block.wooden_pressure_plate.click_off", pos, 50 ); break;
 		case steve::WorldEventType::TntPrimed: PlaySteveSound( "Steve.entity.tnt.primed", pos ); break;
 		case steve::WorldEventType::Explosion: PlaySteveSound( "Steve.entity.generic.explode", pos ); break;
 		case steve::WorldEventType::BlockDestroyed: PlaySteveSound( BreakSound( e.state ), pos ); break;
@@ -562,10 +541,7 @@ void CSteveGrid::SendFullSync( CBasePlayer *pPlayer )
 	SteveSend( filter, steve::net::encodeClear() );
 	s_SyncQueue[ pPlayer->entindex() ] = Grid().nonEmptySections();	// SteveSyncPump drips them out
 	SteveSendDamage( filter, m_pWorld->damagedBlocks() );
-	std::vector< steve::FireChange > fires;
-	const std::vector< steve::BlockPos > cells = m_pWorld->fireCells();
-	for ( size_t i = 0; i < cells.size(); ++i )
-		fires.push_back( steve::FireChange{ cells[i], true } );
+	const std::vector< steve::FireChange > fires = m_pWorld->allFires();
 	if ( !fires.empty() )
 		SteveSend( filter, steve::net::encodeFireChanges( fires ) );
 }
@@ -727,13 +703,36 @@ void CSteveGrid::UpdatePlayers()
 		Vector mins, maxs;
 		PlayerBox( pPlayer, mins, maxs );
 		const steve::AABB box = SourceBoxToSteve( mins, maxs );
-		bool bInFire = false;
-		for ( int x = (int)floor( box.minX ); x <= (int)floor( box.maxX ) && !bInFire; ++x )
-			for ( int y = (int)floor( box.minY ); y <= (int)floor( box.maxY ) && !bInFire; ++y )
-				for ( int z = (int)floor( box.minZ ); z <= (int)floor( box.maxZ ) && !bInFire; ++z )
-					bInFire = m_pWorld->hasFire( steve::BlockPos{ x, y, z } );
+		bool bInFire = false, bInEnemyTeamFire = false;
+		int iFirePlayer = -1;
+		for ( int x = (int)floor( box.minX ); x <= (int)floor( box.maxX ); ++x )
+			for ( int y = (int)floor( box.minY ); y <= (int)floor( box.maxY ); ++y )
+				for ( int z = (int)floor( box.minZ ); z <= (int)floor( box.maxZ ); ++z )
+				{
+					const steve::BlockPos cell{ x, y, z };
+					if ( !m_pWorld->hasFire( cell ) )
+						continue;
+					const steve::BlockOwner fireOwner = m_pWorld->fireOwner( cell );
+					if ( fireOwner.team < 0 )
+						bInFire = true;
+					else if ( fireOwner.team != pPlayer->GetTeamNumber() && !bInEnemyTeamFire )
+					{
+						bInEnemyTeamFire = true;
+						iFirePlayer = fireOwner.playerId;
+					}
+				}
 		if ( bInFire && !pPlayer->m_Shared.InCond( TF_COND_BURNING ) )
 			pPlayer->m_Shared.Burn( NULL, NULL, steve_fire_burn_time.GetFloat() );
+		// Flint and steel's team fire: the Pyro's afterburn (CTFFlameThrower: 3 s to start, 0.4 s per hit
+		// after; Burn caps the total), credited to whoever lit it. Teammates walk through it.
+		if ( bInEnemyTeamFire && gpGlobals->curtime >= s_flNextTeamFireBurn[i] )
+		{
+			s_flNextTeamFireBurn[i] = gpGlobals->curtime + 0.1f;
+			CTFPlayer *pIgniter = ToTFPlayer( UTIL_PlayerByIndex( iFirePlayer ) );
+			if ( pIgniter && pIgniter->GetTeamNumber() == pPlayer->GetTeamNumber() )
+				pIgniter = NULL;	// switched sides since
+			pPlayer->m_Shared.Burn( pIgniter, NULL, pPlayer->m_Shared.InCond( TF_COND_BURNING ) ? 0.4f : 3.0f );
+		}
 
 		CTFWeaponBase *pWeapon = pPlayer->GetActiveTFWeapon();
 		if ( !pWeapon || pWeapon->GetWeaponID() != TF_WEAPON_FLAMETHROWER )
@@ -997,7 +996,7 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 	return true;
 }
 
-// Flint and steel (Steve's right click on hotbar slot 5): light the TNT you aim at, or fire on the aimed face.
+// Flint and steel (Steve's right click on hotbar slot 4): light the TNT you aim at, or fire on the aimed face.
 // Free to use; the only limit is the click repeat in steve_weapons_server.cpp.
 bool SteveServer_Ignite( CTFPlayer *pPlayer )
 {
@@ -1012,13 +1011,13 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 	Vector vecSound;
 	if ( hit.layer == steve::PlacementHit::Layer::Grid )
 	{
-		bLit = world.igniteTnt( hit.gridPos, owner ) || world.igniteFace( hit.gridPos, hit.face );
+		bLit = world.igniteTnt( hit.gridPos, owner ) || world.igniteTeam( hit.gridPos.relative( hit.face ), steve::opposite( hit.face ), owner );
 		vecSound = SteveCellCenter( hit.gridPos );
 	}
 	else
 	{
-		const steve::BlockPos cell = steve::BlockPos::containing( hit.location );
-		bLit = world.ignite( cell );
+		const steve::BlockPos cell = steve::targetCell( world.grid(), hit );
+		bLit = world.igniteTeam( cell, steve::opposite( hit.face ), owner );
 		vecSound = SteveCellCenter( cell );
 	}
 	if ( bLit )
@@ -1169,7 +1168,6 @@ CON_COMMAND( steve_request_sync, "Client asks for the full block grid (sent auto
 // and loads Steve's soundscript if the assets have been extracted.
 //-----------------------------------------------------------------------------
 static const char *s_SteveSounds[] = {
-	"Steve.block.wooden_pressure_plate.click_on", "Steve.block.wooden_pressure_plate.click_off",
 	"Steve.entity.tnt.primed", "Steve.entity.generic.explode", "Steve.block.fire.extinguish",
 	"Steve.block.wool.break", "Steve.block.wool.place", "Steve.block.wood.break", "Steve.block.wood.place",
 	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
@@ -1191,6 +1189,7 @@ public:
 	{
 		// gpGlobals->curtime restarts each map; reset the per-player timers.
 		memset( s_flNextFlameIgnite, 0, sizeof( s_flNextFlameIgnite ) );
+		memset( s_flNextTeamFireBurn, 0, sizeof( s_flNextTeamFireBurn ) );
 		memset( s_flLastAirblastTime, 0, sizeof( s_flLastAirblastTime ) );
 		memset( s_flNextSyncRequest, 0, sizeof( s_flNextSyncRequest ) );
 		s_flNextSyncSend = 0.0f;
@@ -1256,7 +1255,6 @@ static bool SteveParseBlock( const char *pszType, steve::BlockType &type )
 {
 	if ( !Q_stricmp( pszType, "wool" ) ) type = steve::BlockType::Wool;
 	else if ( !Q_stricmp( pszType, "tnt" ) ) type = steve::BlockType::Tnt;
-	else if ( !Q_stricmp( pszType, "plate" ) ) type = steve::BlockType::PressurePlate;
 	else if ( !Q_stricmp( pszType, "rail" ) ) type = steve::BlockType::Rail;
 	else if ( !Q_stricmp( pszType, "air" ) ) type = steve::BlockType::Air;
 	else return false;
@@ -1269,7 +1267,7 @@ static steve::BlockPos SteveFeetCell( CBasePlayer *pPlayer )
 	return steve::BlockPos::containing( SourceToSteve( pPlayer->GetAbsOrigin() + Vector( 0, 0, 1 ) ) );
 }
 
-CON_COMMAND_F( steve_setblock, "Cheat: steve_setblock <wool|tnt|plate|rail|air> <dx> <dy> <dz> [count east]  (offsets in blocks from your feet cell; dy is up)", FCVAR_CHEAT )
+CON_COMMAND_F( steve_setblock, "Cheat: steve_setblock <wool|tnt|rail|air> <dx> <dy> <dz> [count east]  (offsets in blocks from your feet cell; dy is up)", FCVAR_CHEAT )
 {
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
 	steve::BlockType type;

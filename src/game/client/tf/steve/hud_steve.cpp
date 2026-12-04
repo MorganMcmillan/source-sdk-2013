@@ -6,7 +6,7 @@
 // drawn at Minecraft's automatic GUI scale.
 //
 // The hotbar parallels the Engineer's slots (steve/steve_loadout.h):
-//   1 primary   2 melee   3 secondary   4 wool   5 flint and steel   6-8 rails
+//   1 primary   2 melee   3 secondary   4 flint and steel   5 wool   6-8 rails
 // Slots 1-3 show the TF2 items the loadout gave Steve (steve/tf_weapon_steve.h).
 //
 // Client commands: steve_slot <1-8> picks a slot, steve_use places the
@@ -28,6 +28,8 @@
 #include "tf_item_inventory.h"
 #include "econ_item_system.h"
 #include "fmtstr.h"
+#include "filesystem.h"
+#include "menu.h"
 
 #include "tier0/valve_minmax_off.h"
 #include "steve/hud.h"
@@ -38,6 +40,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotbar and hearts." );
+ConVar steve_hud_score( "steve_hud_score", "-1", FCVAR_CHEAT, "Show this number instead of the round score on the experience bar (-1 = the real score)." );
 ConVar steve_selected_slot( "steve_selected_slot", "0", FCVAR_ARCHIVE, "Selected hotbar slot (0-5)." );
 extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt;
 
@@ -79,23 +82,22 @@ static steve::HeldItem SteveEggItem( int iMob )
 	}
 }
 
-// The item in a hotbar slot, from the weapons the local player was given.
-steve::HeldItem SteveHotbarItem( int iSlot )
+// The item in a hotbar slot, from the weapons a player was given.
+steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 {
 	switch ( iSlot )
 	{
 	case STEVE_HOTBAR_RANGED:
 	case STEVE_HOTBAR_MELEE:
 	case STEVE_HOTBAR_SECONDARY:
-		switch ( SteveHotbarKind( C_TFPlayer::GetLocalTFPlayer(), iSlot ) )
+		switch ( SteveHotbarKind( pPlayer, iSlot ) )
 		{
 		case STEVE_ITEM_CROSSBOW:		return steve::HeldItem::Crossbow;
 		case STEVE_ITEM_ENDER_PEARL:	return steve::HeldItem::EnderPearl;
 		case STEVE_ITEM_TNT:			return steve::HeldItem::Tnt;
-		case STEVE_ITEM_ROD:			return steve::HeldItem::Rod;
 		case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
 		case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
-		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( C_TFPlayer::GetLocalTFPlayer(), iSlot ) );
+		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( pPlayer, iSlot ) );
 		case STEVE_ITEM_BOW:
 		default:						return steve::HeldItem::Bow;
 		}
@@ -103,9 +105,29 @@ steve::HeldItem SteveHotbarItem( int iSlot )
 	case STEVE_HOTBAR_FLINT:		return steve::HeldItem::FlintAndSteel;
 	case STEVE_HOTBAR_RAIL_UP:		return steve::HeldItem::RailUp;
 	case STEVE_HOTBAR_RAIL_DOWN:	return steve::HeldItem::RailDown;
+	case STEVE_HOTBAR_LEAD:			return steve::HeldItem::Lead;
 	case STEVE_HOTBAR_RAIL:
 	default:						return steve::HeldItem::Rail;
 	}
+}
+
+steve::HeldItem SteveHotbarItem( int iSlot )
+{
+	return SteveHotbarItem( C_TFPlayer::GetLocalTFPlayer(), iSlot );
+}
+
+// The item in another player's hand (or ours, in the third-person view): the hotbar slot whose weapon
+// is their active one.
+steve::HeldItem SteveHeldItemOf( C_TFPlayer *pPlayer )
+{
+	if ( pPlayer == C_TFPlayer::GetLocalTFPlayer() )
+		return SteveHotbarItem( pPlayer, SteveHeldSlot() );
+	for ( int iSlot = 0; iSlot < STEVE_HOTBAR_COUNT; ++iSlot )
+	{
+		if ( pPlayer->GetActiveWeapon() && SteveHotbarWeapon( pPlayer, iSlot ) == pPlayer->GetActiveWeapon() )
+			return SteveHotbarItem( pPlayer, iSlot );
+	}
+	return steve::HeldItem::Bow;
 }
 
 // The item in Steve's hand.
@@ -184,7 +206,7 @@ void SteveSendLoadoutToServer()
 
 // Equips one of Steve's items as the loadout screen would, then tells the server. A stock item
 // clears its slot back to the base item. Used by the autotest.
-CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60011 fishing rod, 60012 fire charge)." )
+CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60012 fire charge)." )
 {
 	if ( args.ArgC() < 2 )
 		return;
@@ -253,6 +275,47 @@ int SteveHudObjectiveOffset()
 	return 50 * scale;
 }
 
+// Minecraft's name for the item in hand (IngameGui.renderSelectedItemName). The weapons' names come from the
+// mod's language file; "Rails (Up)" and "Rails (Down)" are the two sloped variants.
+static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nOut )
+{
+	const char *pszToken = NULL, *pszFixed = NULL;
+	switch ( item )
+	{
+	case steve::HeldItem::Wool:         pszFixed = iTeam == TF_TEAM_BLUE ? "Blue Wool" : "Red Wool"; break;
+	case steve::HeldItem::Rail:         pszFixed = "Rails"; break;
+	case steve::HeldItem::RailUp:       pszFixed = "Rails (Up)"; break;
+	case steve::HeldItem::RailDown:     pszFixed = "Rails (Down)"; break;
+	case steve::HeldItem::FlintAndSteel: pszFixed = "Flint and Steel"; break;
+	case steve::HeldItem::Minecart:     pszFixed = "Minecart"; break;
+	case steve::HeldItem::Lead:         pszFixed = "Lead"; break;
+	case steve::HeldItem::Tnt:          pszToken = "#Steve_Item_TNT"; break;
+	case steve::HeldItem::Sword:        pszToken = "#Steve_Item_Sword"; break;
+	case steve::HeldItem::Bow:          pszToken = "#Steve_Item_Bow"; break;
+	case steve::HeldItem::Crossbow:     pszToken = "#Steve_Item_Crossbow"; break;
+	case steve::HeldItem::EnderPearl:   pszToken = "#Steve_Item_EnderPearl"; break;
+	case steve::HeldItem::FireCharge:   pszToken = "#Steve_Item_Fireball"; break;
+	case steve::HeldItem::SpawnEggZombie:           pszToken = "#Steve_Item_EggZombie"; break;
+	case steve::HeldItem::SpawnEggRavager:          pszToken = "#Steve_Item_EggRavager"; break;
+	case steve::HeldItem::SpawnEggSkeleton:         pszToken = "#Steve_Item_EggSkeleton"; break;
+	case steve::HeldItem::SpawnEggWitherSkeleton:   pszToken = "#Steve_Item_EggWitherSkeleton"; break;
+	case steve::HeldItem::SpawnEggCreeper:          pszToken = "#Steve_Item_EggCreeper"; break;
+	case steve::HeldItem::SpawnEggVindicator:       pszToken = "#Steve_Item_EggVindicator"; break;
+	case steve::HeldItem::SpawnEggGhast:            pszToken = "#Steve_Item_EggGhast"; break;
+	case steve::HeldItem::WitherSummon:             pszToken = "#Steve_Item_SummonWither"; break;
+	default: break;
+	}
+	pszOut[0] = '\0';
+	if ( pszFixed )
+		V_strncpy( pszOut, pszFixed, nOut );
+	else if ( pszToken )
+	{
+		const wchar_t *pwsz = g_pVGuiLocalize->Find( pszToken );
+		if ( pwsz )
+			g_pVGuiLocalize->ConvertUnicodeToANSI( pwsz, pszOut, nOut );
+	}
+}
+
 class CHudSteve : public CHudElement, public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CHudSteve, vgui::Panel );
@@ -266,7 +329,13 @@ public:
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
 			m_iItems[i] = -1;
 		m_iWoolTeam = -1;
-		m_hFont = vgui::INVALID_FONT;
+		m_iFont = -1;
+		for ( int i = 0; i < 256; ++i )
+			m_Advances[i] = 6;
+		m_bWidthsLoaded = false;
+		m_NameItem = steve::HeldItem::Wool;
+		m_iNameTeam = -1;
+		m_flNameStart = -10.0f;
 		m_iLastHealth = m_iDisplayHealth = 0;
 		m_flLastHealthTime = 0;
 		m_iHealthBlinkTime = 0;
@@ -276,7 +345,6 @@ public:
 	{
 		BaseClass::ApplySchemeSettings( pScheme );
 		SetPaintBackgroundEnabled( false );
-		m_hFont = pScheme->GetFont( "HudFontSmall", true );
 	}
 
 	virtual bool ShouldDraw() OVERRIDE
@@ -306,6 +374,7 @@ public:
 
 		// Minecraft's crosshair.
 		DrawSprite( m_iIcons, scale, w / 2 - 7, h / 2 - 7, 0, 0, 15, 15 );
+		DrawAttackIndicator( pPlayer, scale, w, h );
 
 		// Hotbar
 		const steve::hud::HotbarLayout bar = steve::hud::layoutHotbar( w, h, SteveHeldSlot() );
@@ -327,7 +396,7 @@ public:
 					vgui::surface()->DrawTexturedRect( slot.x * scale, slot.y * scale, ( slot.x + 16 ) * scale, ( slot.y + 16 ) * scale );
 			}
 			// ItemRenderer.renderGuiItemDecorations: the item cooldown (pearls, the rod, fire charges, spawn eggs).
-			if ( s < 3 )
+			if ( s < 3 && item != steve::HeldItem::Sword )	// the sword's recharge is the crosshair's indicator
 				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( s ) );
 			// ItemRenderer.renderGuiItemDecorations: count at the bottom right, with a shadow.
 			// The bow, crossbow, ender pearls and fireballs carry their own ammo; the sword and rod have no count;
@@ -345,18 +414,12 @@ public:
 				count = steve::hud::itemCountForMetal( metal, SteveItemCost( item ) );
 			else
 				continue;
-			wchar_t text[16];
-			V_snwprintf( text, ARRAYSIZE( text ), L"%d", count );
-			int tw, th;
-			vgui::surface()->GetTextSize( m_hFont, text, tw, th );
-			const int tx = ( slot.x + 19 - 2 ) * scale - tw, ty = ( slot.y + 6 + 3 ) * scale + ( 9 * scale - th );
-			vgui::surface()->DrawSetTextFont( m_hFont );
-			vgui::surface()->DrawSetTextColor( 63, 63, 63, 255 );
-			vgui::surface()->DrawSetTextPos( tx + scale, ty + scale );
-			vgui::surface()->DrawPrintText( text, wcslen( text ) );
-			vgui::surface()->DrawSetTextColor( count > 0 ? 255 : 255, count > 0 ? 255 : 85, count > 0 ? 255 : 85, 255 );
-			vgui::surface()->DrawSetTextPos( tx, ty );
-			vgui::surface()->DrawPrintText( text, wcslen( text ) );
+			// Minecraft hides a count of 1; an empty stack here (no metal or ammo) is shown in red.
+			if ( count == 1 )
+				continue;
+			char text[16];
+			V_snprintf( text, ARRAYSIZE( text ), "%d", count );
+			DrawMcText( text, slot.x + 19 - 2 - TextWidth( text ), slot.y + 6 + 3, count > 0 ? 0xFFFFFF : 0xFF5555, 255, scale, true );
 		}
 
 		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
@@ -381,6 +444,38 @@ public:
 			DrawCooldown( x, y, scale, pPlayer->GetSteveCooldownFraction( 3 + i ) );
 		}
 
+		// Experience bar (IngameGui.renderExpBar): the round score stands in for the level, over an empty bar.
+		const int iScore = steve_hud_score.GetInt() >= 0 ? steve_hud_score.GetInt() : pPlayer->m_Shared.GetRoundScoringData()->m_iPoints;
+		char szScore[16];
+		V_snprintf( szScore, ARRAYSIZE( szScore ), "%d", iScore );
+		const steve::hud::ExpBarLayout xp = steve::hud::layoutExpBar( w, h, TextWidth( szScore ) );
+		DrawSprite( m_iIcons, scale, xp.barX, xp.barY, 0, 64, 182, 5 );
+		if ( iScore > 0 )
+		{
+			DrawMcText( szScore, xp.levelX + 1, xp.levelY, 0, 255, scale, false );
+			DrawMcText( szScore, xp.levelX - 1, xp.levelY, 0, 255, scale, false );
+			DrawMcText( szScore, xp.levelX, xp.levelY + 1, 0, 255, scale, false );
+			DrawMcText( szScore, xp.levelX, xp.levelY - 1, 0, 255, scale, false );
+			DrawMcText( szScore, xp.levelX, xp.levelY, 0x80FF20, 255, scale, false );
+		}
+
+		// The selected item's name (renderSelectedItemName): shown for 40 ticks, fading over the last 10.
+		const steve::HeldItem held = SteveHeldItem();
+		if ( held != m_NameItem || pPlayer->GetTeamNumber() != m_iNameTeam )
+		{
+			m_NameItem = held;
+			m_iNameTeam = pPlayer->GetTeamNumber();
+			m_flNameStart = gpGlobals->curtime;
+		}
+		const int iAlpha = steve::hud::itemNameAlpha( (int)( ( gpGlobals->curtime - m_flNameStart ) / STEVE_TICK_INTERVAL ) );
+		if ( iAlpha > 0 )
+		{
+			char szName[64];
+			SteveItemName( held, m_iNameTeam, szName, sizeof( szName ) );
+			const steve::hud::ItemNameLayout nm = steve::hud::layoutItemName( w, h, TextWidth( szName ) );
+			DrawMcText( szName, nm.x, nm.y, 0xFFFFFF, iAlpha, scale, true );
+		}
+
 		// Hearts, with overheal as golden absorption hearts.
 		steve::hud::HealthState state;
 		state.current = steve::hud::fromTf2Health( pPlayer->GetHealth(), pPlayer->GetMaxHealth() );
@@ -401,6 +496,81 @@ private:
 			return;
 		vgui::surface()->DrawSetColor( 255, 255, 255, 127 );
 		vgui::surface()->DrawFilledRect( cd.x * scale, cd.y * scale, ( cd.x + cd.w ) * scale, ( cd.y + cd.h ) * scale );
+	}
+
+	// IngameGui.renderCrosshair's attack indicator for the sword: a recharge bar under the crosshair, then the
+	// sword once it is charged and a living enemy is in reach. Steve's crit is a charged swing made in the air,
+	// so the sword turns gold then.
+	void DrawAttackIndicator( C_TFPlayer *pPlayer, int scale, int w, int h )
+	{
+		const int iSlot = SteveHeldSlot();
+		if ( SteveHotbarItem( iSlot ) != steve::HeldItem::Sword || iSlot >= 3 )
+			return;
+		Vector vecForward;
+		AngleVectors( pPlayer->EyeAngles(), &vecForward );
+		const Vector vecStart = pPlayer->EyePosition();
+		trace_t tr;
+		CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
+		const Vector vecExtent( 10, 10, 10 );	// the server's sword trace (SteveSwordSwing); reach is steve_sword_reach, 3 blocks
+		UTIL_TraceHull( vecStart, vecStart + vecForward * 3.0f * STEVE_BLOCK_HU, -vecExtent, vecExtent, MASK_SOLID, &filter, &tr );
+		C_BaseCombatCharacter *pTarget = tr.m_pEnt ? tr.m_pEnt->MyCombatCharacterPointer() : NULL;
+		const bool bTarget = pTarget && pTarget->IsAlive() && pTarget->GetTeamNumber() != pPlayer->GetTeamNumber();
+		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, pPlayer->GetSteveCooldownFraction( iSlot ), bTarget, pPlayer->GetGroundEntity() == NULL );
+		if ( ind.kind == steve::hud::AttackIndicator::Kind::Charging )
+		{
+			DrawSprite( m_iIcons, scale, ind.x, ind.y, 36, 94, 16, 4 );
+			if ( ind.fill > 0 )
+				DrawSprite( m_iIcons, scale, ind.x, ind.y, 52, 94, ind.fill, 4 );
+		}
+		else if ( ind.kind == steve::hud::AttackIndicator::Kind::Ready )
+		{
+			if ( ind.crit )
+				DrawSprite( m_iIcons, scale, ind.x, ind.y, 68, 94, 16, 16, 255, 200, 40 );
+			else
+				DrawSprite( m_iIcons, scale, ind.x, ind.y, 68, 94, 16, 16 );
+		}
+	}
+
+	// Minecraft's font (font/ascii.png): 8x8 cells at each glyph's advance, with a shadow one GUI pixel
+	// down and right in a quarter of the colour.
+	void DrawMcText( const char *psz, int x, int y, int rgb, int alpha, int scale, bool bShadow )
+	{
+		if ( m_iFont == -1 )
+			return;
+		if ( bShadow )
+			DrawMcText( psz, x + 1, y + 1, ( rgb & 0xFCFCFC ) >> 2, alpha, scale, false );
+		vgui::surface()->DrawSetColor( ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha );
+		vgui::surface()->DrawSetTexture( m_iFont );
+		for ( ; *psz; ++psz )
+		{
+			const unsigned char c = (unsigned char)*psz;
+			if ( c != ' ' )
+			{
+				// font_ascii: 8x8 glyphs 16 apart on a 256x256 sheet (tools/extract_minecraft_assets.py).
+				const float u = ( c % 16 ) * 16 / 256.0f, v = ( c / 16 ) * 16 / 256.0f;
+				vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + 8 ) * scale, ( y + 8 ) * scale,
+													  u, v, u + 8 / 256.0f, v + 8 / 256.0f );
+			}
+			x += m_Advances[c];
+		}
+	}
+
+	int TextWidth( const char *psz ) const { return steve::hud::textWidth( psz, m_Advances ); }
+
+	// scripts/steve_font_widths.txt: 256 glyph advances written by the asset extractor.
+	void LoadFontWidths()
+	{
+		m_bWidthsLoaded = true;
+		CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+		if ( !filesystem->ReadFile( "scripts/steve_font_widths.txt", "GAME", buf ) )
+		{
+			Warning( "steve: scripts/steve_font_widths.txt not found; HUD text spacing is approximate (run tools/extract_minecraft_assets.py)\n" );
+			return;
+		}
+		buf.PutChar( '\0' );
+		const char *p = (const char *)buf.Base();
+		for ( int i = 0; i < 256 && p && *p; ++i )
+			m_Advances[i] = (unsigned char)strtol( p, (char **)&p, 10 );
 	}
 
 	// ForgeIngameGui.renderHealth's blink when health changes.
@@ -428,11 +598,11 @@ private:
 		state.highlight = m_iHealthBlinkTime > state.tickCount && ( m_iHealthBlinkTime - state.tickCount ) / 3 % 2 == 1;
 	}
 
-	void DrawSprite( int texture, int scale, int x, int y, int u, int v, int sw, int sh )
+	void DrawSprite( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r = 255, int g = 255, int b = 255 )
 	{
 		if ( texture == -1 )
 			return;
-		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+		vgui::surface()->DrawSetColor( r, g, b, 255 );
 		vgui::surface()->DrawSetTexture( texture );
 		vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + sw ) * scale, ( y + sh ) * scale,
 											  ( u + 0.1f ) / 256.0f, ( v + 0.1f ) / 256.0f, ( u + sw - 0.45f ) / 256.0f, ( v + sh - 0.45f ) / 256.0f );
@@ -474,6 +644,10 @@ private:
 			m_iIcons = LoadTexture( "vgui/steve/icons" );
 		if ( m_iWidgets == -1 )
 			m_iWidgets = LoadTexture( "vgui/steve/widgets" );
+		if ( m_iFont == -1 )
+			m_iFont = LoadTexture( "vgui/steve/font_ascii" );
+		if ( !m_bWidthsLoaded )
+			LoadFontWidths();
 		// Icons by steve::HeldItem. Wool and the fire charge show the player's team colour.
 		const int iTeam = pPlayer->GetTeamNumber();
 		const char *pszWool = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/blue_wool" : "vgui/steve/items/red_wool";
@@ -481,12 +655,13 @@ private:
 		const char *pszItems[kNumItems] = { pszWool, "vgui/steve/items/rail", "vgui/steve/items/tnt_side",
 											"vgui/steve/items/flint_and_steel", "vgui/steve/items/minecart",
 											"vgui/steve/items/sword", "vgui/steve/items/bow", "vgui/steve/items/crossbow",
-											"vgui/steve/items/fishing_rod", "vgui/steve/items/rail", "vgui/steve/items/rail",
+											"vgui/steve/items/rail", "vgui/steve/items/rail",
 											"vgui/steve/items/ender_pearl", pszFireCharge,
 											"vgui/steve/items/zombie_spawn_egg", "vgui/steve/items/ravager_spawn_egg",
 											"vgui/steve/items/skeleton_spawn_egg", "vgui/steve/items/wither_skeleton_spawn_egg",
 											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg",
-											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon" };
+											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon",
+											"vgui/steve/items/lead" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::FireCharge;	// team-coloured
@@ -500,7 +675,12 @@ private:
 	int m_iIcons, m_iWidgets;
 	int m_iItems[kNumItems];
 	int m_iWoolTeam;
-	vgui::HFont m_hFont;
+	int m_iFont;
+	unsigned char m_Advances[256];
+	bool m_bWidthsLoaded;
+	steve::HeldItem m_NameItem;
+	int m_iNameTeam;
+	float m_flNameStart;
 	int m_iLastHealth, m_iDisplayHealth, m_iHealthBlinkTime;
 	float m_flLastHealthTime;
 };
@@ -537,7 +717,11 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 
 	if ( keynum >= KEY_1 && keynum <= KEY_9 )
 	{
-		// 1-8 are the hotbar; 9 is empty.
+		// An open HUD menu (the z/x/c voice menu) owns the number keys: let them reach its slotN binds.
+		CHudMenu *pMenu = GET_HUDELEMENT( CHudMenu );
+		if ( pMenu && pMenu->IsMenuOpen() )
+			return false;
+		// 1-9 are the hotbar.
 		const int iSlot = (int)( keynum - KEY_1 ) + 1;
 		if ( down && iSlot <= STEVE_HOTBAR_COUNT )
 			engine->ClientCmd( VarArgs( "steve_slot %d\n", iSlot ) );

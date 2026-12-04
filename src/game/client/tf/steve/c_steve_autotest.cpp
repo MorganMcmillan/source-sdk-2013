@@ -15,7 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = zombie spawn egg, 5 = ravager spawn egg." );
+ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 9 = target ID on mobs, 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = zombie spawn egg, 5 = ravager spawn egg." );
 
 struct AutoStep_t
 {
@@ -159,8 +159,8 @@ static const AutoStep_t s_WeaponSteps[] = {
 	{ 11.0f, "+steve_secondary" },
 	{ 12.0f, "-steve_secondary" },
 	{ 12.6f, "jpeg" },
-	// Alternates (crossbow, fishing rod), equipped as TF2 items; applied straight away while still in the spawn room.
-	{ 12.7f, "steve_equip 60001; steve_equip 60011" },
+	// Alternates (crossbow), equipped as TF2 items; applied straight away while still in the spawn room.
+	{ 12.7f, "steve_equip 60001" },
 	{ 12.95f, "steve_cl_items; steve_items" },
 	{ 13.0f, "steve_slot 1" },
 	{ 13.3f, "+steve_secondary" },
@@ -172,7 +172,7 @@ static const AutoStep_t s_WeaponSteps[] = {
 	{ 16.9f, "-steve_primary" },
 	{ 17.5f, "steve_status" },
 	{ 17.6f, "jpeg" },
-	{ 17.8f, "steve_slot 4" },
+	{ 17.8f, "steve_slot 5" },
 	{ 17.9f, "+steve_primary" },
 	{ 18.4f, "-steve_primary" },
 	{ 18.5f, "steve_slot 3" },
@@ -201,7 +201,7 @@ static const AutoStep_t s_MobSteps[] = {
 	{ 9.0f, "steve_equip 60020" },
 	{ 9.6f, "steve_cl_items; steve_items" },
 	// Out of the spawn room (eggs don't work there), into an open area, looking at the floor.
-	{ 9.8f, "steve_mob_test_arena" },
+	{ 12.0f, "steve_mob_test_arena" },
 	{ 10.2f, "steve_slot 3" },
 	// Use the egg, then again while it cools down (refused).
 	{ 10.5f, "+steve_secondary" },
@@ -244,6 +244,30 @@ static const AutoStep_t s_MobSteps[] = {
 	{ 26.5f, "steve_mobs" },
 	{ 27.0f, "echo STEVE_AUTOTEST: done" },
 	{ 27.5f, "quit" },
+};
+
+// Mode 9: target ID on your own mobs (a zombie, then a wither).
+static const AutoStep_t s_IDSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: target id mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; notarget" },
+	{ 9.0f, "steve_mob_test_arena" },
+	{ 9.5f, "steve_mob_test_pitch 60; steve_spawn_mob zombie" },
+	{ 10.5f, "steve_mob_test_view 3" },
+	{ 11.0f, "steve_cl_mobs" },
+	{ 11.2f, "jpeg" },
+	{ 11.5f, "steve_mob_test_hurt 2000" },
+	{ 13.0f, "steve_mob_test_pitch 60; steve_spawn_mob wither" },
+	{ 14.0f, "steve_mob_test_view 6" },
+	{ 14.5f, "steve_cl_mobs" },
+	{ 14.7f, "jpeg" },
+	{ 15.0f, "echo STEVE_AUTOTEST: done" },
+	{ 15.5f, "quit" },
 };
 
 // Mode 5: the Ravager spawn egg against a puppet Heavy on blu: the chase and bites, a stun and its roar,
@@ -298,6 +322,100 @@ static const AutoStep_t s_RavagerSteps[] = {
 	{ 23.5f, "quit" },
 };
 
+// Mode 6: the HUD and held bow, for comparing against a Minecraft screenshot (looking up at the sky).
+static const AutoStep_t s_HudSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: hud mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; setang -55 0 0; steve_equip 60000; steve_hud_score 4" },
+	{ 9.5f, "steve_slot 2; steve_slot 1; steve_hand_bob 0" },
+	{ 9.9f, "screenshot" },
+	{ 10.0f, "steve_slot 2" }, { 10.4f, "screenshot" },
+	{ 10.5f, "steve_slot 3" }, { 10.9f, "screenshot" },
+	{ 11.0f, "steve_slot 4" }, { 11.4f, "screenshot" },
+	{ 11.5f, "steve_slot 5" }, { 11.9f, "screenshot" },
+	{ 12.0f, "steve_slot 6" }, { 12.4f, "screenshot" },
+	{ 12.5f, "steve_slot 7" }, { 12.9f, "screenshot" },
+	{ 13.0f, "steve_slot 8" }, { 13.4f, "screenshot" },
+	{ 13.5f, "steve_show_item 0; steve_show_arm 0" },
+	{ 13.9f, "screenshot" },
+	{ 14.0f, "steve_show_item 1; steve_show_arm 1; steve_hand_bob 1" },
+	{ 14.5f, "echo STEVE_AUTOTEST: done" },
+	{ 15.0f, "quit" },
+};
+
+// Mode 7: Steve kills a bot with the sword, to watch the round score (the experience bar's number) rise.
+static const AutoStep_t s_ScoreSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: score mode start" },
+	{ 0.5f, "mp_teams_unbalance_limit 0" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; setang 0 0 0" },
+	{ 8.4f, "mp_waitingforplayers_cancel 1; mp_restartgame 1" },
+	{ 9.0f, "bot -team blue -class Scout -name Target" },
+	{ 10.5f, "bot -team blue -class Scout -name Other" },
+	{ 9.1f, "steve_sword_damage 1000" },
+	{ 9.8f, "steve_mob_test_arena" },
+	{ 12.2f, "steve_slot 2" },
+	{ 12.5f, "steve_mob_test_bring Target 2" },
+	{ 13.0f, "screenshot" },
+	{ 13.2f, "+steve_primary" },
+	{ 13.25f, "-steve_primary" },
+	{ 13.4f, "screenshot" },
+	{ 13.9f, "steve_mob_test_bring Other 2" },
+	{ 14.2f, "+jump" },
+	{ 14.3f, "-jump" },
+	{ 14.55f, "screenshot" },
+	{ 15.0f, "echo STEVE_AUTOTEST: done" },
+	{ 15.5f, "quit" },
+};
+
+// Mode 8: the weapons mobs hold (skeleton's bow, wither skeleton's sword, vindicator's axe) and the item in
+// Steve's own hand in the third-person view.
+static const AutoStep_t s_HeldSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: held item mode start" },
+	{ 0.5f, "mp_teams_unbalance_limit 0" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god" },
+	{ 8.5f, "bot -team blue -class Heavy -name Target" },
+	{ 9.8f, "steve_mob_test_arena" },
+	{ 10.4f, "steve_mob_test_pitch 60; steve_spawn_mob skeleton" },
+	{ 10.9f, "steve_mob_test_view 3" },
+	{ 11.3f, "screenshot" },
+	{ 11.5f, "steve_mob_test_hurt 400" },
+	{ 12.6f, "steve_mob_test_pitch 60; steve_spawn_mob wither_skeleton" },
+	{ 12.8f, "steve_mob_test_bring Target 6 mob" },
+	{ 13.1f, "steve_mob_test_view 3" },
+	{ 13.5f, "screenshot" },
+	{ 13.7f, "steve_mob_test_hurt 400" },
+	{ 14.8f, "steve_mob_test_pitch 60; steve_spawn_mob vindicator" },
+	{ 15.0f, "steve_mob_test_bring Target 6 mob" },
+	{ 15.3f, "steve_mob_test_view 3" },
+	{ 15.7f, "screenshot" },
+	{ 15.9f, "steve_mob_test_hurt 400" },
+	{ 17.0f, "steve_mob_test_pitch 0; steve_slot 2; thirdperson; cam_idealdist 70; cam_idealyaw 70; cam_idealpitch 0" },
+	{ 17.8f, "screenshot" },
+	{ 18.0f, "steve_slot 1" },
+	{ 18.6f, "screenshot" },
+	{ 18.8f, "steve_slot 5" },
+	{ 19.4f, "screenshot" },
+	{ 19.6f, "echo STEVE_AUTOTEST: done" },
+	{ 20.0f, "quit" },
+};
+
 class CSteveAutoTest : public CAutoGameSystemPerFrame
 {
 public:
@@ -317,8 +435,8 @@ public:
 			m_flStart = gpGlobals->realtime;
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );

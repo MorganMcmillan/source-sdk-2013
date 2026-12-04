@@ -95,9 +95,9 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	case steve::Texture::TntBottom: return "steve/blocks/tnt_bottom";
 	case steve::Texture::Rail: return "steve/blocks/rail";
 	case steve::Texture::RailCorner: return "steve/blocks/rail_corner";
-	case steve::Texture::OakPlanks: return "steve/blocks/oak_planks";
-	case steve::Texture::Fire0: return "steve/blocks/fire_0";
-	case steve::Texture::Fire1: return "steve/blocks/fire_1";
+	// Flint and steel fire is drawn in its team's colour (tools/extract_minecraft_assets.py).
+	case steve::Texture::Fire0: return color == steve::DyeColor::Blue ? "steve/blocks/fire_0_blu" : color == steve::DyeColor::Red ? "steve/blocks/fire_0_red" : "steve/blocks/fire_0";
+	case steve::Texture::Fire1: return color == steve::DyeColor::Blue ? "steve/blocks/fire_1_blu" : color == steve::DyeColor::Red ? "steve/blocks/fire_1_red" : "steve/blocks/fire_1";
 	case steve::Texture::Minecart: return "steve/blocks/minecart";
 	case steve::Texture::Steve: return "steve/blocks/steve";
 	case steve::Texture::Arrow: return "steve/blocks/arrow";
@@ -111,7 +111,6 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	case steve::Texture::ItemCrossbowPulling1: return "steve/items/crossbow_pulling_1";
 	case steve::Texture::ItemCrossbowPulling2: return "steve/items/crossbow_pulling_2";
 	case steve::Texture::ItemCrossbowArrow: return "steve/items/crossbow_arrow";
-	case steve::Texture::ItemRod: return "steve/items/fishing_rod";
 	case steve::Texture::ItemMinecart: return "steve/items/minecart";
 	case steve::Texture::ItemFlintAndSteel: return "steve/items/flint_and_steel";
 	case steve::Texture::ItemEnderPearl: return "steve/items/ender_pearl";
@@ -139,6 +138,7 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	case steve::Texture::WitherArmor: return color == steve::DyeColor::Blue ? "steve/mobs/wither_armor_blu" : "steve/mobs/wither_armor_red";
 	case steve::Texture::ItemGhastSpawnEgg: return "steve/items/ghast_spawn_egg";
 	case steve::Texture::ItemWitherSummon: return "steve/items/wither_summon";
+	case steve::Texture::ItemLead: return "steve/items/lead";
 	}
 	return "debug/debugempty";
 }

@@ -1,9 +1,9 @@
 //========= Steve (TF2 Realms) ================================================
 //
 // Steve's weapons and hotbar (steve/steve_loadout.h): 1 ranged (bow, crossbow or ender pearls), 2 sword,
-// 3 secondary (TNT, fishing rod or ghast fireballs), 4 wool, 5 flint and steel, 6 rails.
+// 3 secondary (TNT or ghast fireballs), 4 flint and steel, 5 wool, 6-8 rails, 9 lead.
 // The maths is steve_core's weapons.h (BowItem, CrossbowItem, AbstractArrowEntity,
-// PlayerEntity.attack, FishingBobberEntity); this file turns it into Source
+// PlayerEntity.attack); this file turns it into Source
 // entities, traces and TF damage.
 //
 //   steve_select <1-6>              the client tells the server which hotbar slot is held
@@ -15,7 +15,6 @@
 //                pickaxe); with the sword it swings instead (cooldown scales damage, swings in the air are full crits)
 //   right click  TNT, wool and rails are placed (held, it repeats); flint and steel lights the TNT or block face you aim at; bow: hold to draw, release to shoot
 //                (a full draw is a crit arrow); crossbow: hold 25 ticks then release for three arrows;
-//                rod: casts a hook that yanks an enemy toward you, with a cooldown;
 //                ender pearl: throw it and teleport where it lands (1 s cooldown, 5 half-hearts of fall damage);
 //                ghast fireball: an accelerating fireball that explodes on contact (1 s cooldown). Only a
 //                Pyro's airblast reflects it.
@@ -44,6 +43,7 @@
 #include "tier0/valve_minmax_off.h"
 #include "steve/world.h"
 #include "steve/weapons.h"
+#include "steve/hud.h"
 #include "tier0/valve_minmax_on.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -58,15 +58,12 @@ extern bool SteveHullFits( CBasePlayer *pPlayer, const Vector &pos );
 ConVar steve_arrow_damage_scale( "steve_arrow_damage_scale", "7", FCVAR_NOTIFY, "TF damage per Minecraft half-heart of arrow damage." );
 ConVar steve_sword_damage( "steve_sword_damage", "45", FCVAR_NOTIFY, "Sword damage at full swing strength." );
 ConVar steve_sword_reach( "steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks." );
-ConVar steve_rod_range( "steve_rod_range", "12", FCVAR_NOTIFY, "Fishing rod cast range in blocks." );
-ConVar steve_rod_cooldown( "steve_rod_cooldown", "4", FCVAR_NOTIFY, "Seconds between fishing rod casts." );
 ConVar steve_pearl_damage( "steve_pearl_damage", "35", FCVAR_NOTIFY, "Fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts)." );
 ConVar steve_pearl_cooldown( "steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks)." );
 ConVar steve_fireball_cooldown( "steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs." );
 // A Soldier rocket's: the stock rocket launcher's 90 damage and TF_ROCKET_RADIUS.
 ConVar steve_fireball_damage( "steve_fireball_damage", "90", FCVAR_NOTIFY, "Ghast fireball blast damage (a Soldier rocket's)." );
 ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's)." );
-ConVar steve_rod_pull_scale( "steve_rod_pull_scale", "0.6", FCVAR_NOTIFY, "Scale on FishingBobberEntity's pull toward the owner." );
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
 ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "3", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
@@ -85,11 +82,13 @@ static ConVar *const s_pEggCooldowns[] = {	// steve::MobType order
 COMPILE_TIME_ASSERT( ARRAYSIZE( s_pEggCooldowns ) == (int)steve::MobType::Count );
 COMPILE_TIME_ASSERT( 3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT );	// tf_shareddefs.h
 extern bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type );
+extern bool SteveServer_LeashUse( CTFPlayer *pPlayer );
+extern void SteveServer_DropLeashes( CTFPlayer *pPlayer );
 
 // What the held hotbar slot does, given this life's loadout.
-enum SteveHeld_t { STEVE_HELD_NONE, STEVE_HELD_BOW, STEVE_HELD_CROSSBOW, STEVE_HELD_SWORD, STEVE_HELD_ROD,
+enum SteveHeld_t { STEVE_HELD_NONE, STEVE_HELD_BOW, STEVE_HELD_CROSSBOW, STEVE_HELD_SWORD,
 				   STEVE_HELD_WOOL, STEVE_HELD_TNT, STEVE_HELD_FLINT, STEVE_HELD_RAIL, STEVE_HELD_RAIL_UP, STEVE_HELD_RAIL_DOWN,
-				   STEVE_HELD_PEARL, STEVE_HELD_FIREBALL, STEVE_HELD_EGG };
+				   STEVE_HELD_PEARL, STEVE_HELD_FIREBALL, STEVE_HELD_EGG, STEVE_HELD_LEAD };
 
 // Ammo pools: the bow's arrows and the crossbow's bolts are primary and secondary ammo; ender pearls and
 // fireballs have pools of their own (steve.txt's grenade slots) so a loadout never shares one.
@@ -111,7 +110,6 @@ static SteveHeld_t SteveHeldItem( CTFPlayer *pPlayer, int iSlot )
 		case STEVE_ITEM_CROSSBOW:		return STEVE_HELD_CROSSBOW;
 		case STEVE_ITEM_ENDER_PEARL:	return STEVE_HELD_PEARL;
 		case STEVE_ITEM_TNT:			return STEVE_HELD_TNT;
-		case STEVE_ITEM_ROD:			return STEVE_HELD_ROD;
 		case STEVE_ITEM_FIRE_CHARGE:	return STEVE_HELD_FIREBALL;
 		case STEVE_ITEM_SWORD:			return STEVE_HELD_SWORD;
 		case STEVE_ITEM_SPAWN_EGG:		return STEVE_HELD_EGG;
@@ -122,6 +120,7 @@ static SteveHeld_t SteveHeldItem( CTFPlayer *pPlayer, int iSlot )
 	case STEVE_HOTBAR_RAIL:			return STEVE_HELD_RAIL;
 	case STEVE_HOTBAR_RAIL_UP:		return STEVE_HELD_RAIL_UP;
 	case STEVE_HOTBAR_RAIL_DOWN:	return STEVE_HELD_RAIL_DOWN;
+	case STEVE_HOTBAR_LEAD:			return STEVE_HELD_LEAD;
 	default:						return STEVE_HELD_NONE;
 	}
 }
@@ -151,6 +150,7 @@ CON_COMMAND( steve_loadout_changed, "steve_loadout_changed <primary> <secondary>
 		return;
 
 	CTFPlayerInventory *pInv = pPlayer->Inventory();
+	pInv->m_bSteveLoadoutFromClient = true;
 	const int iSlots[] = { LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE };
 	bool bChanged = false;
 	for ( int i = 0; i < ARRAYSIZE( iSlots ); ++i )
@@ -701,7 +701,6 @@ struct SteveWeaponState_t
 	bool bPrimary, bSecondary;
 	float flDrawStart;			// bow draw / crossbow load start, 0 when not drawing
 	float flLastSwing;
-	float flNextRod;
 	float flNextPearl;
 	float flNextFireball;
 	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own cooldown; it isn't reset by dying
@@ -865,7 +864,8 @@ static void SteveSlotCooldown( CTFPlayer *pPlayer, const SteveWeaponState_t &w, 
 	switch ( SteveHotbarKind( pPlayer, iSlot ) )
 	{
 	case STEVE_ITEM_ENDER_PEARL:	flEnd = w.flNextPearl; flLength = steve_pearl_cooldown.GetFloat(); break;
-	case STEVE_ITEM_ROD:			flEnd = w.flNextRod; flLength = steve_rod_cooldown.GetFloat(); break;
+	// The sword's recharge, for the crosshair's attack indicator (the hotbar doesn't draw it on the sword).
+	case STEVE_ITEM_SWORD:			flLength = steve::hud::kSwordRechargeTicks * STEVE_TICK_INTERVAL; flEnd = w.flLastSwing + flLength; break;
 	case STEVE_ITEM_FIRE_CHARGE:	flEnd = w.flNextFireball; flLength = steve_fireball_cooldown.GetFloat(); break;
 	case STEVE_ITEM_SPAWN_EGG:
 	{
@@ -921,31 +921,6 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 		return;
 	tr.m_pEnt->DispatchTraceAttack( info, fwd, &tr );
 	ApplyMultiDamage();
-}
-
-static void SteveRodCast( CTFPlayer *pPlayer, SteveWeaponState_t &w )
-{
-	if ( gpGlobals->curtime < w.flNextRod )
-		return;
-	Vector fwd;
-	AngleVectors( pPlayer->EyeAngles(), &fwd );
-	const Vector start = pPlayer->EyePosition();
-	const Vector end = start + fwd * steve_rod_range.GetFloat() * STEVE_BLOCK_HU;
-	const Vector ext( 8, 8, 8 );
-	trace_t tr;
-	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
-	UTIL_TraceHull( start, end, -ext, ext, MASK_SOLID, &filter, &tr );
-	w.flNextRod = gpGlobals->curtime + steve_rod_cooldown.GetFloat();
-	pPlayer->EmitSound( "Steve.entity.fishing_bobber.throw" );
-	CTFPlayer *pVictim = ToTFPlayer( tr.m_pEnt );
-	if ( !pVictim || !pVictim->IsAlive() || pVictim->GetTeamNumber() == pPlayer->GetTeamNumber() )
-		return;
-	// FishingBobberEntity.bringInHookedEntity: 10% of the vector to the owner is added to the target's motion.
-	const steve::Vec3d pull = steve::fishingPull( SourceToSteve( pVictim->GetAbsOrigin() ), SourceToSteve( pPlayer->GetAbsOrigin() ) );
-	Vector impulse = SteveDeltaToSource( pull ) * ( steve_rod_pull_scale.GetFloat() * 20.0f );	// blocks/tick -> per second
-	impulse.z += 160.0f;
-	pVictim->SetGroundEntity( NULL );
-	pVictim->ApplyAbsVelocityImpulse( impulse );
 }
 
 static void SteveBowDown( CTFPlayer *pPlayer, SteveWeaponState_t &w )
@@ -1007,14 +982,14 @@ static void SteveSecondaryDown( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 		return;
 	else if ( held == STEVE_HELD_BOW || held == STEVE_HELD_CROSSBOW )
 		SteveBowDown( pPlayer, w );
-	else if ( held == STEVE_HELD_ROD )
-		SteveRodCast( pPlayer, w );
 	else if ( held == STEVE_HELD_PEARL )
 		StevePearlThrow( pPlayer, w );
 	else if ( held == STEVE_HELD_FIREBALL )
 		SteveFireballShoot( pPlayer, w );
 	else if ( held == STEVE_HELD_EGG )
 		SteveEggUse( pPlayer, w );
+	else if ( held == STEVE_HELD_LEAD )
+		SteveServer_LeashUse( pPlayer );
 }
 
 static void SteveSecondaryUp( CTFPlayer *pPlayer, SteveWeaponState_t &w )
@@ -1085,8 +1060,8 @@ static void StevePrimaryOn( const CCommand &args ) { SteveButton( false, true );
 static void StevePrimaryOff( const CCommand &args ) { SteveButton( false, false ); }
 static ConCommand s_StevePrimaryOn( "+steve_primary", StevePrimaryOn, "Steve's left click: break blocks, or swing the sword." );
 static ConCommand s_StevePrimaryOff( "-steve_primary", StevePrimaryOff, "Steve's left click: break blocks, or swing the sword." );
-static ConCommand s_SteveSecondaryOn( "+steve_secondary", SteveSecondaryOn, "Steve's right click: place, draw the bow, cast the rod." );
-static ConCommand s_SteveSecondaryOff( "-steve_secondary", SteveSecondaryOff, "Steve's right click: place, draw the bow, cast the rod." );
+static ConCommand s_SteveSecondaryOn( "+steve_secondary", SteveSecondaryOn, "Steve's right click: place, draw the bow." );
+static ConCommand s_SteveSecondaryOff( "-steve_secondary", SteveSecondaryOff, "Steve's right click: place, draw the bow." );
 
 //-----------------------------------------------------------------------------
 // Precache and reset state
@@ -1180,6 +1155,8 @@ public:
 			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
 				pPlayer->SetSteveCooldown( 3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat() );
 			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
+			if ( held != STEVE_HELD_LEAD )
+				SteveServer_DropLeashes( pPlayer );	// putting the lead away lets every mob go
 			if ( w.bPrimary )
 			{
 				if ( held == STEVE_HELD_SWORD )
