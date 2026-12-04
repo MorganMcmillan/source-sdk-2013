@@ -4107,7 +4107,7 @@ C_TFPlayer::C_TFPlayer() :
 	m_pPasstimeAskForBallReticle = NULL;
 
 	m_iPlayerSkinOverride = 0;
-	for ( int i = 0; i < 3; ++i )
+	for ( int i = 0; i < STEVE_COOLDOWN_COUNT; ++i )
 	{
 		m_flSteveCooldownEnd[i] = 0.0f;
 		m_flSteveCooldownLength[i] = 0.0f;

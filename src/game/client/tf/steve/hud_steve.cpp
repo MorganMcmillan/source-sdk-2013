@@ -62,6 +62,23 @@ int SteveHeldSlot()
 	return clamp( steve_selected_slot.GetInt(), 0, (int)STEVE_HOTBAR_COUNT - 1 );
 }
 
+// One egg sprite per mob (steve::HeldItem::SpawnEgg*, by steve::MobType).
+static steve::HeldItem SteveEggItem( int iMob )
+{
+	switch ( iMob )
+	{
+	case (int)steve::MobType::Ravager:	return steve::HeldItem::SpawnEggRavager;
+	case (int)steve::MobType::Skeleton:	return steve::HeldItem::SpawnEggSkeleton;
+	case (int)steve::MobType::WitherSkeleton: return steve::HeldItem::SpawnEggWitherSkeleton;
+	case (int)steve::MobType::Creeper:	return steve::HeldItem::SpawnEggCreeper;
+	case (int)steve::MobType::Vindicator: return steve::HeldItem::SpawnEggVindicator;
+	case (int)steve::MobType::Ghast:	return steve::HeldItem::SpawnEggGhast;
+	case (int)steve::MobType::Wither:	return steve::HeldItem::WitherSummon;
+	case (int)steve::MobType::Zombie:
+	default:						return steve::HeldItem::SpawnEggZombie;
+	}
+}
+
 // The item in a hotbar slot, from the weapons the local player was given.
 steve::HeldItem SteveHotbarItem( int iSlot )
 {
@@ -78,20 +95,7 @@ steve::HeldItem SteveHotbarItem( int iSlot )
 		case STEVE_ITEM_ROD:			return steve::HeldItem::Rod;
 		case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
 		case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
-		case STEVE_ITEM_SPAWN_EGG:
-			// One egg sprite per mob (steve::HeldItem::SpawnEgg*, steve::MobType order).
-			switch ( SteveHotbarMob( C_TFPlayer::GetLocalTFPlayer(), iSlot ) )
-			{
-			case (int)steve::MobType::Ravager:	return steve::HeldItem::SpawnEggRavager;
-			case (int)steve::MobType::Skeleton:	return steve::HeldItem::SpawnEggSkeleton;
-			case (int)steve::MobType::WitherSkeleton: return steve::HeldItem::SpawnEggWitherSkeleton;
-			case (int)steve::MobType::Creeper:	return steve::HeldItem::SpawnEggCreeper;
-			case (int)steve::MobType::Vindicator: return steve::HeldItem::SpawnEggVindicator;
-			case (int)steve::MobType::Ghast:	return steve::HeldItem::SpawnEggGhast;
-			case (int)steve::MobType::Wither:	return steve::HeldItem::WitherSummon;
-			case (int)steve::MobType::Zombie:
-			default:						return steve::HeldItem::SpawnEggZombie;
-			}
+		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( C_TFPlayer::GetLocalTFPlayer(), iSlot ) );
 		case STEVE_ITEM_BOW:
 		default:						return steve::HeldItem::Bow;
 		}
@@ -324,14 +328,7 @@ public:
 			}
 			// ItemRenderer.renderGuiItemDecorations: the item cooldown (pearls, the rod, fire charges, spawn eggs).
 			if ( s < 3 )
-			{
-				const steve::hud::CooldownRect cd = steve::hud::cooldownOverlay( slot.x, slot.y, pPlayer->GetSteveCooldownFraction( s ) );
-				if ( cd.h > 0 )
-				{
-					vgui::surface()->DrawSetColor( 255, 255, 255, 127 );
-					vgui::surface()->DrawFilledRect( cd.x * scale, cd.y * scale, ( cd.x + cd.w ) * scale, ( cd.y + cd.h ) * scale );
-				}
-			}
+				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( s ) );
 			// ItemRenderer.renderGuiItemDecorations: count at the bottom right, with a shadow.
 			// The bow, crossbow, ender pearls and fireballs carry their own ammo; the sword and rod have no count;
 			// the rest is bought with metal.
@@ -362,6 +359,28 @@ public:
 			vgui::surface()->DrawPrintText( text, wcslen( text ) );
 		}
 
+		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
+		// (CHudBuildingStatusContainer::RepositionObjectPanels). Rows overlap by a pixel to share a border.
+		const int gx = (int)XRES( 9 ) / scale, gy = (int)YRES( 9 ) / scale;
+		const int nMobs = (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;
+		for ( int r = 0; r < nRows; ++r )
+		{
+			DrawSprite( m_iWidgets, scale, gx, gy + 21 * r, 0, 0, 81, 22 );		// the hotbar's first four cells
+			DrawSprite( m_iWidgets, scale, gx + 81, gy + 21 * r, 181, 0, 1, 22 );	// and its right edge
+		}
+		for ( int i = 0; i < nMobs; ++i )
+		{
+			const int x = gx + 3 + 20 * ( i % 4 ), y = gy + 3 + 21 * ( i / 4 );
+			const int iTexture = m_iItems[ (int)SteveEggItem( i ) ];
+			if ( iTexture != -1 )
+			{
+				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+				vgui::surface()->DrawSetTexture( iTexture );
+				vgui::surface()->DrawTexturedRect( x * scale, y * scale, ( x + 16 ) * scale, ( y + 16 ) * scale );
+			}
+			DrawCooldown( x, y, scale, pPlayer->GetSteveCooldownFraction( 3 + i ) );
+		}
+
 		// Hearts, with overheal as golden absorption hearts.
 		steve::hud::HealthState state;
 		state.current = steve::hud::fromTf2Health( pPlayer->GetHealth(), pPlayer->GetMaxHealth() );
@@ -374,6 +393,16 @@ public:
 	}
 
 private:
+	// ItemRenderer.renderGuiItemDecorations' cooldown over the 16x16 icon at (x, y).
+	static void DrawCooldown( int x, int y, int scale, float flFraction )
+	{
+		const steve::hud::CooldownRect cd = steve::hud::cooldownOverlay( x, y, flFraction );
+		if ( cd.h <= 0 )
+			return;
+		vgui::surface()->DrawSetColor( 255, 255, 255, 127 );
+		vgui::surface()->DrawFilledRect( cd.x * scale, cd.y * scale, ( cd.x + cd.w ) * scale, ( cd.y + cd.h ) * scale );
+	}
+
 	// ForgeIngameGui.renderHealth's blink when health changes.
 	void UpdateBlink( steve::hud::HealthState &state )
 	{

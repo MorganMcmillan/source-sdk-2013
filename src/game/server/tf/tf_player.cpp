@@ -1108,7 +1108,7 @@ CTFPlayer::CTFPlayer()
 	m_flNextScorePointForPD = -1;
 
 	m_iPlayerSkinOverride = 0;
-	for ( int i = 0; i < 3; ++i )
+	for ( int i = 0; i < STEVE_COOLDOWN_COUNT; ++i )
 	{
 		m_flSteveCooldownEnd.Set( i, 0.0f );
 		m_flSteveCooldownLength.Set( i, 0.0f );

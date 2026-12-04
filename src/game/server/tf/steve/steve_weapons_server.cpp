@@ -83,6 +83,7 @@ static ConVar *const s_pEggCooldowns[] = {	// steve::MobType order
 	&steve_egg_cooldown_vindicator, &steve_egg_cooldown_ravager, &steve_egg_cooldown_ghast, &steve_egg_cooldown_wither,
 };
 COMPILE_TIME_ASSERT( ARRAYSIZE( s_pEggCooldowns ) == (int)steve::MobType::Count );
+COMPILE_TIME_ASSERT( 3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT );	// tf_shareddefs.h
 extern bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type );
 
 // What the held hotbar slot does, given this life's loadout.
@@ -1175,6 +1176,9 @@ public:
 				SteveSlotCooldown( pPlayer, w, iSlot, flEnd, flLength );
 				pPlayer->SetSteveCooldown( iSlot, flEnd, flLength );
 			}
+			// Every egg's cooldown, for the HUD's egg grid.
+			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
+				pPlayer->SetSteveCooldown( 3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat() );
 			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
 			if ( w.bPrimary )
 			{

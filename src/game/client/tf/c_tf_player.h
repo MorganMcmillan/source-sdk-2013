@@ -974,17 +974,18 @@ private:
 	CNetworkVar( int, m_iPlayerSkinOverride );
 
 public:
-	// Steve: how much of the cooldown is left on the item in hotbar slot 1-3 (index 0-2): 1 just used .. 0 ready.
+	// Steve: how much of the cooldown is left on the item in hotbar slot 1-3 (index 0-2), or on the egg of
+	// steve::MobType i (index 3 + i): 1 just used .. 0 ready.
 	float GetSteveCooldownFraction( int iSlot ) const
 	{
-		if ( iSlot < 0 || iSlot >= 3 || m_flSteveCooldownLength[iSlot] <= 0.0f )
+		if ( iSlot < 0 || iSlot >= STEVE_COOLDOWN_COUNT || m_flSteveCooldownLength[iSlot] <= 0.0f )
 			return 0.0f;
 		const float flLeft = m_flSteveCooldownEnd[iSlot] - gpGlobals->curtime;
 		return flLeft <= 0.0f ? 0.0f : MIN( 1.0f, flLeft / m_flSteveCooldownLength[iSlot] );
 	}
 private:
-	float m_flSteveCooldownEnd[3];
-	float m_flSteveCooldownLength[3];
+	float m_flSteveCooldownEnd[STEVE_COOLDOWN_COUNT];
+	float m_flSteveCooldownLength[STEVE_COOLDOWN_COUNT];
 };
 
 inline C_TFPlayer* ToTFPlayer( C_BaseEntity *pEntity )
