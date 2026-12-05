@@ -280,7 +280,7 @@ public:
 	CTFPlayer *GetLeashHolder( void ) const { return m_hLeashHolder.Get(); }
 	void Leash( CTFPlayer *pHolder );
 	void DropLeash( void );
-	// CreatureEntity.tickLeash, at 20 Hz: snaps, pulls, or sets the spot a ground mob walks to.
+	// CreatureEntity.tickLeash, at 20 Hz: pulls, or sets the spot a ground mob walks to.
 	void TickLeash( void );
 	bool GetLeashWalkTo( Vector *pvecOut ) const { *pvecOut = m_vecLeashWalkTo; return m_bLeashWalk && !IsImmobile(); }
 
@@ -1261,23 +1261,25 @@ void CSteveMob::TickLeash( void )
 		return;
 	}
 	const steve::LeashTick t = steve::leashTick( SourceToSteve( GetAbsOrigin() ), SourceToSteve( pHolder->GetAbsOrigin() ) );
-	if ( t.snap )
-		DropLeash();
-	else if ( steve::mobFlies( GetMobType() ) )
+	if ( steve::mobFlies( GetMobType() ) )
 	{
 		// A flyer has no nav mesh to walk: within the pull distance it drifts toward the spot a walker would go to.
 		m_flyVelocity = m_flyVelocity + t.pull;
 		// The Wither sinks to the ground without a target and snags on uneven floor there, so a leashed one
-		// hovers: lifted while there's ground within 1.5 blocks below it (gravity brings it back down).
+		// hovers: it keeps up to 2 blocks above the ground, scaled from none beside its holder to full at 4 blocks.
 		if ( GetMobType() == steve::MobType::Wither )
 		{
-			const float flHalf = SteveMobMoveHalfWidth( GetMobType() );
-			trace_t tr;
-			CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
-			UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 1.5f * STEVE_BLOCK_HU ), Vector( -flHalf, -flHalf, 0 ),
-							Vector( flHalf, flHalf, 1 ), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
-			if ( tr.fraction < 1.0f || tr.startsolid )
-				m_flyVelocity.y += 0.12;
+			const float flHover = 2.0f * STEVE_BLOCK_HU * MIN( 1.0f, ( pHolder->GetAbsOrigin() - GetAbsOrigin() ).Length() / ( 4.0f * STEVE_BLOCK_HU ) );
+			if ( flHover > 0.0f )
+			{
+				const float flHalf = SteveMobMoveHalfWidth( GetMobType() );
+				trace_t tr;
+				CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
+				UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, flHover ), Vector( -flHalf, -flHalf, 0 ),
+								Vector( flHalf, flHalf, 1 ), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
+				if ( tr.fraction < 1.0f || tr.startsolid )
+					m_flyVelocity.y += 0.12;
+			}
 		}
 		const steve::Vec3d toSpot = t.walkTo - SourceToSteve( GetAbsOrigin() );
 		const double flLen = std::sqrt( toSpot.x * toSpot.x + toSpot.y * toSpot.y + toSpot.z * toSpot.z );

@@ -1043,9 +1043,8 @@ void CClassLoadoutPanel::RespawnPlayer()
 		GCClientSystem()->BSendMessage( msg );
 	}
 
-	// Steve: there's no GC to do the above, so send Steve's items to the server directly (hud_steve.cpp).
-	extern void SteveSendLoadoutToServer();
-	SteveSendLoadoutToServer();
+	// There's no GC to do the above, so send the loadout to the server directly.
+	SendLoadoutToServer( m_iCurrentClassIndex );
 }
 
 //-----------------------------------------------------------------------------

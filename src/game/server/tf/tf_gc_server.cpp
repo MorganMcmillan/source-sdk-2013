@@ -4212,6 +4212,7 @@ void CTFGCServerSystem::ProcessPlayerInventoryRequest( CSteamID steamID, KeyValu
 
 	// Clone off their existing request for processing
 	state.m_pKVNextRequest = pKVRequest->MakeCopy();
+	state.m_pKVNextRequest->SetFloat( "recv_time", Plat_FloatTime() );
 }
 
 void CTFGCServerSystem::WebapiEquipmentState_t::OnWebapiEquipmentReceived( HTTPRequestCompleted_t* pInfo, bool bIOFailure )
@@ -4354,11 +4355,9 @@ void CTFGCServerSystem::SDK_ApplyLocalLoadout(CGCClientSharedObjectCache* pCache
 	if (!pTFInventory)
 		return;
 	
-	// Steve: keep the loadout steve_loadout_changed set; this snapshot may be older (the web API reply can land at any time).
-	const int iSteveSlots[] = { LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE };
-	itemid_t ulSteveItems[ARRAYSIZE(iSteveSlots)];
-	for (int i = 0; i < ARRAYSIZE(iSteveSlots); ++i)
-		ulSteveItems[i] = pTFInventory->GetLoadoutItemID(TF_CLASS_STEVE, iSteveSlots[i]);
+	// The web API reply can land long after the client built this snapshot; loadout_changed (tf_player.cpp) is newer.
+	if (pKVRequest->GetFloat("recv_time") < pTFInventory->m_flLoadoutSetDirectly)
+		return;
 
 	// Mark everything as unequipped.
 	for (uint32 i = 0; i < pItemCache->GetCount(); ++i)

@@ -448,9 +448,8 @@ void CItemQuickSwitchPanel::CloseQS( void )
 			// Tell the GC to tell server that we should respawn if we're in a respawn room
 		}
 
-		// Steve: no GC, so send his items to the server directly (hud_steve.cpp), as CClassLoadoutPanel::RespawnPlayer does.
-		extern void SteveSendLoadoutToServer();
-		SteveSendLoadoutToServer();
+		// No GC, so send the loadout to the server directly, as CClassLoadoutPanel::RespawnPlayer does.
+		SendLoadoutToServer( m_iClass );
 
 		// Send the preset panel a msg so it can save the change
 		CEconItemView *pCurItemData = TFInventoryManager()->GetItemInLoadoutForClass( m_iClass, m_iSlot );

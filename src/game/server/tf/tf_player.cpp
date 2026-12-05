@@ -7181,6 +7181,45 @@ public:
 };
 GC_REG_JOB( GCSDK::CGCClient, CGC_RespawnPostLoadoutChange, "CGC_RespawnPostLoadoutChange", k_EMsgGCRespawnPostLoadoutChange, GCSDK::k_EServerTypeGCClient );
 
+//-----------------------------------------------------------------------------
+// The SDK has no GC to push a loadout change, and the web API only re-syncs every 20 s or so, so
+// the client sends each slot it changes (SendLoadoutToServer, tf_item_inventory.cpp). Item 0 = stock.
+//-----------------------------------------------------------------------------
+extern bool AreSlotsConsideredIdentical( EEquipType_t eEquipType, int iBaseSlot, int iTestSlot );
+CON_COMMAND( loadout_changed, "loadout_changed <class> <slot> <item id>: equip an item (0 = stock) for the sender, as their loadout screen did." )
+{
+	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
+	if ( !pPlayer || args.ArgC() < 4 )
+		return;
+
+	const int iClass = V_atoi( args.Arg( 1 ) );
+	const int iSlot = V_atoi( args.Arg( 2 ) );
+	itemid_t ulItemID = V_atoui64( args.Arg( 3 ) );
+	if ( iClass < TF_FIRST_NORMAL_CLASS || iClass >= TF_LAST_NORMAL_CLASS || iSlot < 0 || iSlot >= CLASS_LOADOUT_POSITION_COUNT )
+		return;
+	if ( ulItemID == INVALID_ITEM_ID )
+		ulItemID = 0;
+
+	// The client checks this too (CTFInventoryManager::EquipItemInLoadout), but it can't be trusted.
+	CTFPlayerInventory *pInv = pPlayer->Inventory();
+	if ( ulItemID )
+	{
+		CEconItemView *pItem = pInv->GetInventoryItemByItemID( ulItemID );
+		const CTFItemDefinition *pDef = pItem ? pItem->GetStaticData() : NULL;
+		if ( !pDef || !AreSlotsConsideredIdentical( pDef->GetEquipType(), pDef->GetLoadoutSlot( iClass ), iSlot ) || !pDef->CanBeUsedByClass( iClass ) )
+			return;
+	}
+
+	pInv->m_flLoadoutSetDirectly = Plat_FloatTime();
+	if ( pInv->GetLoadoutItemID( iClass, iSlot ) == ulItemID )
+		return;
+	pInv->EquipLocal( ulItemID, iClass, iSlot );
+
+	// As in TF2, a player in their respawn room gets the new loadout straight away.
+	if ( pPlayer->IsAlive() && pPlayer->IsPlayerClass( iClass ) && PointInRespawnRoom( pPlayer, pPlayer->WorldSpaceCenter(), true ) )
+		pPlayer->Regenerate();
+}
+
 #if defined (_DEBUG)
 //-----------------------------------------------------------------------------
 // Purpose: 

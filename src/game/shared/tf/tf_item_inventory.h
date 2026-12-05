@@ -82,8 +82,8 @@ public:
 	void				EquipLocal(uint64 ulItemID, equipped_class_t unClass, equipped_slot_t unSlot);
 	void				UnequipLocal(uint64 ulItemID);
 #ifdef GAME_DLL
-	// Steve: once steve_loadout_changed has set his loadout, it's newer than the client snapshot a later web API reply applies (SDK_ApplyLocalLoadout).
-	bool				m_bSteveLoadoutFromClient = false;
+	// When loadout_changed (tf_player.cpp) last set a slot; a client snapshot received before this is stale (SDK_ApplyLocalLoadout).
+	double				m_flLoadoutSetDirectly = 0;
 	itemid_t			GetLoadoutItemID( int iClass, int iSlot ) const { return m_LoadoutItems[iClass][iSlot]; }
 #endif
 
@@ -161,6 +161,10 @@ protected:
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+#ifdef CLIENT_DLL
+void SendLoadoutToServer( int iClass );	// loadout_changed, tf_player.cpp
+#endif
+
 class CTFInventoryManager : public CInventoryManager
 {
 	DECLARE_CLASS( CTFInventoryManager, CInventoryManager );

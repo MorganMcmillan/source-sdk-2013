@@ -183,27 +183,6 @@ CON_COMMAND( steve_slot, "Select Steve's hotbar slot: steve_slot <1-6>" )
 		::input->MakeWeaponSelection( pWeapon );
 }
 
-//-----------------------------------------------------------------------------
-// Loadout. Steve's items are TF2 items (steve/steve_items.h) chosen on TF2's loadout
-// screen. The SDK has no game coordinator to apply a change straight away, so when the
-// screen closes after a change (CClassLoadoutPanel::RespawnPlayer) Steve's primary,
-// secondary and melee item IDs go to the server, which equips them and resupplies a
-// Steve standing in his respawn room (steve_loadout_changed, steve_weapons_server.cpp).
-//-----------------------------------------------------------------------------
-void SteveSendLoadoutToServer()
-{
-	if ( !engine->IsInGame() )
-		return;
-	const int iSlots[] = { LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE };
-	itemid_t ulItemIDs[ ARRAYSIZE( iSlots ) ];
-	for ( int i = 0; i < ARRAYSIZE( iSlots ); ++i )
-	{
-		CEconItemView *pItem = TFInventoryManager()->GetItemInLoadoutForClass( TF_CLASS_STEVE, iSlots[i] );
-		ulItemIDs[i] = ( pItem && pItem->IsValid() ) ? pItem->GetItemID() : 0;
-	}
-	engine->ClientCmd( CFmtStr( "steve_loadout_changed %llu %llu %llu\n", ulItemIDs[0], ulItemIDs[1], ulItemIDs[2] ) );
-}
-
 // Equips one of Steve's items as the loadout screen would, then tells the server. A stock item
 // clears its slot back to the base item. Used by the autotest.
 CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60012 fire charge)." )
@@ -224,7 +203,7 @@ CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Ste
 	// (Clearing a slot that already holds the stock item reports failure; that's fine.)
 	if ( !TFInventoryManager()->EquipItemInLoadout( TF_CLASS_STEVE, iSlot, ulItemID ) && ulItemID != INVALID_ITEM_ID )
 		Msg( "steve_equip: couldn't equip %d\n", iDefIndex );
-	SteveSendLoadoutToServer();
+	SendLoadoutToServer( TF_CLASS_STEVE );
 }
 
 CON_COMMAND( steve_cl_items, "Print Steve's item definitions, the local inventory's copies and his loadout (client)." )

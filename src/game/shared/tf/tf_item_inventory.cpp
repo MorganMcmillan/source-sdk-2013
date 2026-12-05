@@ -255,6 +255,22 @@ void CTFInventoryManager::GenerateBaseItems( void )
 
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
+// Purpose: Tells the server one class's whole loadout (see loadout_changed, tf_player.cpp). One
+//			command per slot, as a single one would overflow the console command length.
+//-----------------------------------------------------------------------------
+void SendLoadoutToServer( int iClass )
+{
+	if ( !engine->IsInGame() )
+		return;
+	for ( int iSlot = 0; iSlot < CLASS_LOADOUT_POSITION_COUNT; ++iSlot )
+	{
+		CEconItemView *pItem = TFInventoryManager()->GetItemInLoadoutForClass( iClass, iSlot );
+		const itemid_t ulItemID = ( pItem && pItem->IsValid() ) ? pItem->GetItemID() : 0;
+		engine->ClientCmd( CFmtStr( "loadout_changed %d %d %llu\n", iClass, iSlot, ulItemID ) );
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 bool CTFInventoryManager::EquipItemInLoadout( int iClass, int iSlot, itemid_t iItemID )
@@ -2012,6 +2028,7 @@ CON_COMMAND( load_itempreset, "Equip all items for a given preset on the player.
 			GCSDK::CGCMsg< ::MsgGCEmpty_t > msg( k_EMsgGCRespawnPostLoadoutChange );
 			GCClientSystem()->BSendMessage( msg );
 		}
+		SendLoadoutToServer( unClass );
 	}
 }
 #endif	// TF_CLIENT_DLL
