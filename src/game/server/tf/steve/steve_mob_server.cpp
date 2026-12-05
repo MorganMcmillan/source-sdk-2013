@@ -341,6 +341,7 @@ private:
 	float m_flWalkDist, m_flNextStep;
 	Vector m_vecLastPos;
 	float m_flSpawnTime;
+	bool m_bTeamOverride = false;	// spawned by steve_spawn_mob: kept even if its owner isn't a Crafter or on its team
 
 	CNetworkVar( int, m_nMobType );
 	CNetworkVar( bool, m_bAggressive );
@@ -824,8 +825,23 @@ void CSteveMob::Precache( void )
 
 void CSteveMob::EmitMobSound( const char *pszEvent )
 {
-	if ( SteveMobHasSound( GetMobType(), pszEvent ) )
-		EmitSound( SoundName( pszEvent ) );
+	if ( !SteveMobHasSound( GetMobType(), pszEvent ) )
+		return;
+	if ( GetMobType() == steve::MobType::Wither && ( !V_strcmp( pszEvent, "spawn" ) || !V_strcmp( pszEvent, "death" ) ) )
+	{
+		// A warning for the other team only, heard map-wide (the script's soundlevel is SNDLVL_NONE).
+		CRecipientFilter filter;
+		filter.MakeReliable();
+		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+		{
+			CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+			if ( pPlayer && pPlayer->GetTeamNumber() == GetEnemyTeam( GetTeamNumber() ) )
+				filter.AddRecipient( pPlayer );
+		}
+		CBaseEntity::EmitSound( filter, entindex(), SoundName( pszEvent ) );
+		return;
+	}
+	EmitSound( SoundName( pszEvent ) );
 }
 
 void CSteveMob::Spawn( void )
@@ -856,6 +872,9 @@ void CSteveMob::Spawn( void )
 	m_iAmbientSoundTime = -80;	// Mob.getAmbientSoundInterval
 }
 
+// Set by steve_spawn_mob around one spawn: the team the mob joins instead of its owner's (0 = the owner's).
+static int s_iSpawnTeam = 0;
+
 CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner )
 {
 	// Over the server's limit: the oldest mob goes.
@@ -877,7 +896,8 @@ CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float f
 	if ( !pMob )
 		return NULL;
 	pMob->m_nMobType = (int)type;
-	pMob->ChangeTeam( pOwner ? pOwner->GetTeamNumber() : TEAM_UNASSIGNED );
+	pMob->ChangeTeam( s_iSpawnTeam ? s_iSpawnTeam : pOwner ? pOwner->GetTeamNumber() : TEAM_UNASSIGNED );
+	pMob->m_bTeamOverride = s_iSpawnTeam != 0;
 	pMob->SetOwnerEntity( pOwner );
 	pMob->SetAbsOrigin( vecPos );
 	pMob->SetAbsAngles( QAngle( 0, flYaw, 0 ) );
@@ -889,6 +909,8 @@ CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float f
 bool CSteveMob::ShouldRemove( void ) const
 {
 	// The owner left, changed team or stopped being Steve.
+	if ( m_bTeamOverride )
+		return false;
 	CTFPlayer *pOwner = GetOwnerPlayer();
 	return !pOwner || pOwner->GetTeamNumber() != GetTeamNumber() || !pOwner->IsPlayerClass( TF_CLASS_STEVE );
 }
@@ -1828,7 +1850,7 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 	}
 	vecPos.z += 1.0f;
 
-	if ( !steve_ignore_nobuild.GetBool() && ( PointInRespawnRoom( NULL, vecPos + Vector( 0, 0, 8 ), false ) || PointInNoBuildForSteve( vecPos + Vector( 0, 0, 8 ), pPlayer->GetTeamNumber() ) ) )
+	if ( !steve_ignore_nobuild.GetBool() && ( PointInRespawnRoom( NULL, vecPos + Vector( 0, 0, 8 ), false ) || PointInNoBuildForSteve( vecPos + Vector( 0, 0, 8 ), s_iSpawnTeam ? s_iSpawnTeam : pPlayer->GetTeamNumber() ) ) )
 	{
 		ClientPrint( pPlayer, HUD_PRINTCENTER, "Mobs can't be spawned here" );
 		return false;
@@ -1844,17 +1866,31 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 }
 
 // Testing: spawn a mob where the player is looking, ignoring cooldowns.
-CON_COMMAND_F( steve_spawn_mob, "steve_spawn_mob <zombie|skeleton|...>: spawn one of Steve's mobs where you're looking.", FCVAR_CHEAT )
+CON_COMMAND_F( steve_spawn_mob, "steve_spawn_mob <zombie|skeleton|...> [red|blue]: spawn one of Steve's mobs where you're looking, on your team or the one given.", FCVAR_CHEAT )
 {
 	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
 	if ( !pPlayer )
 		return;
 	const char *pszName = args.ArgC() > 1 ? args.Arg( 1 ) : "zombie";
+	const char *pszTeam = args.ArgC() > 2 ? args.Arg( 2 ) : "";
+	int iTeam = 0;
+	if ( FStrEq( pszTeam, "red" ) )
+		iTeam = TF_TEAM_RED;
+	else if ( FStrEq( pszTeam, "blue" ) || FStrEq( pszTeam, "blu" ) )
+		iTeam = TF_TEAM_BLUE;
+	else if ( pszTeam[0] )
+	{
+		Msg( "steve_spawn_mob: team must be red or blue, not %s\n", pszTeam );
+		return;
+	}
 	for ( int i = 0; i < (int)steve::MobType::Count; ++i )
 	{
 		if ( FStrEq( pszName, steve::mobStats( (steve::MobType)i ).name ) )
 		{
-			Msg( "steve_spawn_mob: %s\n", SteveServer_UseSpawnEgg( pPlayer, (steve::MobType)i ) ? "spawned" : "failed" );
+			s_iSpawnTeam = iTeam ? iTeam : pPlayer->GetTeamNumber();	// also frees the mob from needing a Crafter owner
+			const bool bSpawned = SteveServer_UseSpawnEgg( pPlayer, (steve::MobType)i );
+			s_iSpawnTeam = 0;
+			Msg( "steve_spawn_mob: %s\n", bSpawned ? "spawned" : "failed" );
 			return;
 		}
 	}

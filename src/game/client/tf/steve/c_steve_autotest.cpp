@@ -270,6 +270,25 @@ static const AutoStep_t s_IDSteps[] = {
 	{ 15.5f, "quit" },
 };
 
+// Mode 10: the Wither's map-wide warning sound. You are on RED; a BLU wither is spawned, so you should hear its
+// spawn sound at the blast (about 11 s later) and its death sound. It does not quit, so you can listen. snd_showstart logs each sound the client starts.
+static const AutoStep_t s_WitherSoundSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: wither sound mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; notarget; snd_showstart 1" },
+	{ 9.0f, "steve_mob_test_arena" },
+	{ 9.5f, "echo STEVE_AUTOTEST: control sound; play steve/mob/wither/spawn.wav" },
+	{ 14.0f, "steve_mob_test_pitch 60; echo STEVE_AUTOTEST: spawning a BLU wither; steve_spawn_mob wither blue" },
+	{ 15.0f, "steve_mobs" },
+	{ 29.0f, "echo STEVE_AUTOTEST: killing it; steve_mob_test_hurt 99999" },
+	{ 36.0f, "echo STEVE_AUTOTEST: done" },
+};
+
 // Mode 5: the Ravager spawn egg against a puppet Heavy on blu: the chase and bites, a stun and its roar,
 // then death.
 static const AutoStep_t s_RavagerSteps[] = {
@@ -435,8 +454,8 @@ public:
 			m_flStart = gpGlobals->realtime;
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );

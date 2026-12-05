@@ -1168,7 +1168,7 @@ CON_COMMAND( steve_request_sync, "Client asks for the full block grid (sent auto
 // and loads Steve's soundscript if the assets have been extracted.
 //-----------------------------------------------------------------------------
 static const char *s_SteveSounds[] = {
-	"Steve.entity.tnt.primed", "Steve.entity.generic.explode", "Steve.block.fire.extinguish",
+	"Steve.entity.arrow.hit", "Steve.entity.tnt.primed", "Steve.entity.generic.explode", "Steve.block.fire.extinguish",
 	"Steve.block.wool.break", "Steve.block.wool.place", "Steve.block.wood.break", "Steve.block.wood.place",
 	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
 	"Steve.entity.ender_pearl.throw", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",

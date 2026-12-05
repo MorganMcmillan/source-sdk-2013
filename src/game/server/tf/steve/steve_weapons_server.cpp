@@ -767,7 +767,7 @@ CON_COMMAND( steve_select, "steve_select <1-8>: the hotbar slot the client is ho
 	SteveSyncActiveWeapon( pPlayer, w );
 }
 
-static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows )
+static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows, float flPower = -1.0f )
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
 	if ( !pGrid )
@@ -783,7 +783,19 @@ static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, 
 															  pSpread ? pSpread[i] : 0.0f, shooterVel, bGround, pGrid->World().random() );
 		CSteveArrowEntity::Launch( pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage );
 	}
-	pPlayer->EmitSound( "Steve.entity.arrow.shoot" );
+	if ( flPower < 0.0f )
+	{
+		pPlayer->EmitSound( "Steve.entity.arrow.shoot" );
+		return;
+	}
+	// BowItem.releaseUsing: pitch 1 / (random * 0.4 + 1.2) + power * 0.5, so a fuller draw sounds higher.
+	const float flSoundPitch = 1.0f / ( pGrid->World().random().nextFloat() * 0.4f + 1.2f ) + flPower * 0.5f;
+	CPASAttenuationFilter filter( pPlayer, "Steve.entity.arrow.shoot" );
+	EmitSound_t ep;
+	ep.m_pSoundName = "Steve.entity.arrow.shoot";
+	ep.m_nPitch = clamp( (int)( flSoundPitch * 100.0f + 0.5f ), 1, 255 );
+	ep.m_nFlags |= SND_CHANGE_PITCH;
+	CBaseEntity::EmitSound( filter, pPlayer->entindex(), ep );
 }
 
 // The bow has its own arrows (primary ammo); the crossbow has its own bolts (secondary ammo),
@@ -940,7 +952,7 @@ static void SteveBowUp( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 		const float power = steve::bowPowerForTime( ticks );
 		if ( !steve::bowCanFire( power ) || !SteveSpendArrows( pPlayer, TF_AMMO_PRIMARY ) )
 			return;
-		SteveShootArrows( pPlayer, steve::bowVelocity( power ), steve::bowIsCrit( power ), steve::kBowArrowBaseDamage, NULL, 1 );
+		SteveShootArrows( pPlayer, steve::bowVelocity( power ), steve::bowIsCrit( power ), steve::kBowArrowBaseDamage, NULL, 1, power );
 	}
 	else if ( held == STEVE_HELD_CROSSBOW )
 	{
