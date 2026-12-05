@@ -544,7 +544,7 @@ public:
 
 private:
 	// Archived settings a test may change; put back before it quits.
-	static constexpr const char *s_pszSaved[] = { "steve_show_item", "steve_show_arm", "steve_leather_armor", "steve_skin_name", "steve_account_skins" };
+	static constexpr const char *s_pszSaved[] = { "steve_show_item", "steve_show_arm", "steve_leather_armor", "steve_leather_armor_team", "steve_leather_armor_enemy", "steve_skin_name", "steve_account_skins" };
 	CUtlString m_Saved[ARRAYSIZE( s_pszSaved )];
 	float m_flStart;
 	int m_iNext;

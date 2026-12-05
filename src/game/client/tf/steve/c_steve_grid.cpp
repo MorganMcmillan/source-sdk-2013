@@ -660,7 +660,9 @@ void C_SteveFireballEntity::GetRenderBounds( Vector &mins, Vector &maxs )
 extern float SteveSwingProgress();
 extern int SteveDrawTicks();
 ConVar steve_hand_scale( "steve_hand_scale", "32", FCVAR_ARCHIVE, "Source units per Minecraft block for Steve's first-person hand." );
-ConVar steve_leather_armor( "steve_leather_armor", "1", FCVAR_ARCHIVE, "Draw the team-coloured leather armour on Crafters wearing an account skin." );
+ConVar steve_leather_armor( "steve_leather_armor", "1", FCVAR_ARCHIVE, "Draw the team-coloured leather armour on Crafters wearing an account skin. 0 turns it off for everyone, whatever the two below say." );
+ConVar steve_leather_armor_team( "steve_leather_armor_team", "1", FCVAR_ARCHIVE, "Leather armour on account-skin Crafters on your team (needs steve_leather_armor 1)." );
+ConVar steve_leather_armor_enemy( "steve_leather_armor_enemy", "1", FCVAR_ARCHIVE, "Leather armour on account-skin Crafters on the other team (needs steve_leather_armor 1)." );
 ConVar steve_show_arm( "steve_show_arm", "1", FCVAR_ARCHIVE, "Draw Steve's first-person arm." );
 ConVar steve_hand_bob( "steve_hand_bob", "1", FCVAR_ARCHIVE, "Apply Minecraft's walk bob and view sway to Steve's first-person hand." );
 ConVar steve_show_item( "steve_show_item", "1", FCVAR_ARCHIVE, "Draw the held item in Steve's first-person hand." );
@@ -1049,7 +1051,10 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather armour.
 	IMaterial *pSkin = SteveSkin_Get( pPlayer, pose.slimArms );
 	pose.skinOverlay = pSkin != NULL;
-	pose.leatherArmor = pSkin != NULL && steve_leather_armor.GetBool();
+	C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
+	const bool bSameTeam = pLocal && pLocal->GetTeamNumber() == pPlayer->GetTeamNumber();
+	pose.leatherArmor = pSkin != NULL && steve_leather_armor.GetBool() &&
+						( bSameTeam ? steve_leather_armor_team.GetBool() : steve_leather_armor_enemy.GetBool() );
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
