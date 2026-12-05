@@ -195,6 +195,7 @@ private:
 
 	vgui::ImagePanel		*m_pCharacterImagePanel;
 	int						 m_iCharacterImageIdx;
+	int						 m_iTitleSkinSerial = 0;	// SteveTitle_Serial() when the portrait was last chosen
 
 	CExButton				*m_pQuitButton;
 	CExButton				*m_pDisconnectButton;

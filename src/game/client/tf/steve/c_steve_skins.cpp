@@ -199,6 +199,10 @@ public:
 		return m_State == READY ? (IMaterial *)m_Material : NULL;
 	}
 
+	// The processed 64x64 RGBA skin and a number that is new each time a skin is made (the title screen's render cache key).
+	const unsigned char *Pixels() const { return m_Pixels; }
+	int Serial() const { return m_nSerial; }
+
 	const char *Status() const
 	{
 		static const char *s_Names[] = { "waiting", "looking up the account", "looking up the skin", "downloading", "ready", "failed" };
@@ -360,6 +364,8 @@ private:
 			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_NOMIP | TEXTUREFLAGS_NOLOD | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT );
 		if ( !pTexture )
 			return false;
+		V_memcpy( m_Pixels, skin, sizeof( m_Pixels ) );
+		m_nSerial = ++s_nSerials;
 		pTexture->SetTextureRegenerator( new CSteveSkinRegenerator( skin ) );
 		pTexture->Download();
 		m_Texture.Init( pTexture );
@@ -382,6 +388,8 @@ private:
 	State_t m_State;
 	bool m_bSlim;
 	float m_flRetryAt;
+	unsigned char m_Pixels[kSkinSize * kSkinSize * 4];
+	int m_nSerial = 0;
 	char m_szUuid[40];
 	HTTPRequestHandle m_hRequest;
 	CCallResult< CSteveSkin, HTTPRequestCompleted_t > m_Call;
@@ -390,8 +398,10 @@ private:
 
 public:
 	static bool s_bBusy;	// one request in flight at a time: Mojang rate-limits these lookups
+	static int s_nSerials;
 };
 bool CSteveSkin::s_bBusy = false;
+int CSteveSkin::s_nSerials = 0;
 
 class CSteveSkins : public CAutoGameSystem
 {
@@ -408,13 +418,11 @@ public:
 };
 static CSteveSkins s_SteveSkins;
 
-// The skin material for this player (his TF2 name is the Minecraft username), or NULL for the default skin.
-IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim )
+// The skin for a Minecraft username, or NULL if account skins are off, the name is not a username, or it is "default".
+static CSteveSkin *SteveSkinFor( const char *pszName )
 {
-	bSlim = false;
 	if ( !steve_account_skins.GetBool() || !materials )
 		return NULL;
-	const char *pszName = pPlayer->GetSteveSkinName()[0] ? pPlayer->GetSteveSkinName() : pPlayer->GetPlayerName();
 	if ( !pszName || !SteveValidMinecraftName( pszName ) || !V_stricmp( pszName, STEVE_SKIN_DEFAULT ) )
 		return NULL;
 	std::string key( pszName );
@@ -423,7 +431,26 @@ IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim )
 	CSteveSkin *&pSkin = s_SteveSkins.m_Skins[key];
 	if ( !pSkin )
 		pSkin = new CSteveSkin( key.c_str() );
-	return pSkin->Get( bSlim );
+	return pSkin;
+}
+
+// The skin material for this player (his TF2 name is the Minecraft username), or NULL for the default skin.
+IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim )
+{
+	bSlim = false;
+	CSteveSkin *pSkin = SteveSkinFor( pPlayer->GetSteveSkinName()[0] ? pPlayer->GetSteveSkinName() : pPlayer->GetPlayerName() );
+	return pSkin ? pSkin->Get( bSlim ) : NULL;
+}
+
+// For the title screen: a loaded skin's 64x64 RGBA pixels and its serial (0 while it loads or if there is none).
+// The serial changes only when a different skin is made, so callers can redo work only then.
+int SteveSkin_GetPixels( const char *pszName, const unsigned char *&pPixels, bool &bSlim )
+{
+	CSteveSkin *pSkin = SteveSkinFor( pszName );
+	if ( !pSkin || !pSkin->Get( bSlim ) )
+		return 0;
+	pPixels = pSkin->Pixels();
+	return pSkin->Serial();
 }
 
 CON_COMMAND( steve_skin_status, "Show which skin each Crafter is using and how loading it is going." )

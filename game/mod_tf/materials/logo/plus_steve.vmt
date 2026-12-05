@@ -1,0 +1,10 @@
+"UnlitGeneric"
+{
+	"$nomip" "1"
+	"$nolod" "1"
+	"$basetexture" "logo/plus_steve"
+	"$translucent" "1"
+	"$vertexcolor" "1"
+	"$vertexalpha" "1"
+	"$ignorez" "1"
+}

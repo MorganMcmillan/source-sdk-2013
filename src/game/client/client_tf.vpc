@@ -1007,6 +1007,8 @@ $Project "Client (TF)"
 			$File	"tf\steve\c_steve_import.cpp"
 			$File	"tf\steve\c_steve_skins.cpp"
 			$File	"tf\steve\c_steve_nametags.cpp"
+			$File	"tf\steve\c_steve_splash.cpp"
+			$File	"tf\steve\c_steve_title_skin.cpp"
 			$Folder	"steve_core"
 			{
 				$File	"$SRCDIR\..\..\steve_core\src\steve_bit_array.cpp" \

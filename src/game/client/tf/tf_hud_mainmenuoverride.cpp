@@ -69,6 +69,10 @@
 #include "tier0/memdbgon.h"
 
 void SteveImport_Check();	// tf/steve/c_steve_import.cpp: first-run import of Minecraft's assets
+vgui::Panel *Steve_CreateSplash( vgui::Panel *pParent );	// tf/steve/c_steve_splash.cpp: title splash text
+int SteveTitle_Serial();	// tf/steve/c_steve_title_skin.cpp: changes when the account skin to show changes
+bool SteveTitle_SetImage( vgui::ImagePanel *pPanel );
+void SteveTitle_Restore( vgui::ImagePanel *pPanel );	// ...and its isometric render, made when the skin is new
 CMOTDManager CHudMainMenuOverride::m_MOTDManager;
 
 void AddSubKeyNamed( KeyValues *pKeys, const char *pszName );
@@ -246,6 +250,7 @@ CHudMainMenuOverride::CHudMainMenuOverride( IViewPort *pViewPort ) : BaseClass( 
 
 	//m_pWatchStreamsPanel = new CTFStreamListPanel( this, "StreamListPanel" );
 	m_pCharacterImagePanel = new ImagePanel( this, "TFCharacterImage" );
+	Steve_CreateSplash( this );
 
 	vgui::ivgui()->AddTickSignal( GetVPanel(), 50 );
 }
@@ -295,6 +300,9 @@ void CHudMainMenuOverride::PaintTraverse( bool Repaint, bool allowForce )
 //-----------------------------------------------------------------------------
 void CHudMainMenuOverride::OnTick()
 {
+	if ( SteveTitle_Serial() != m_iTitleSkinSerial )
+		LoadCharacterImageFile();
+
 	if ( m_iNumNotifications != NotificationQueue_GetNumMainMenuNotifications() )
 	{
 		m_iNumNotifications = NotificationQueue_GetNumMainMenuNotifications();
@@ -672,106 +680,13 @@ void CHudMainMenuOverride::LoadCharacterImageFile( void )
 		return;
 	}
 
-	KeyValues *pCharacterFile = new KeyValues( "CharacterBackgrounds" );
-
-	if ( pCharacterFile->LoadFromFile( g_pFullFileSystem, "scripts/CharacterBackgrounds.txt" ) )
-	{
-		CUtlVector<KeyValues *> vecUseableCharacters;
-
-		const char* pszActiveWarName = NULL;
-		const WarDefinitionMap_t& mapWars = GetItemSchema()->GetWarDefinitions();
-		FOR_EACH_MAP_FAST( mapWars, i )
-		{
-			const CWarDefinition* pWarDef = mapWars[i];
-			if ( pWarDef->IsActive() )
-			{
-				pszActiveWarName = pWarDef->GetDefName();
-				break;
-			}
-		}
-
-		bool bActiveOperation = false;
-
-		// Uncomment if another operation happens
-		//FOR_EACH_MAP_FAST( GetItemSchema()->GetOperationDefinitions(), iOperation )
-		//{
-		//	CEconOperationDefinition *pOperation = GetItemSchema()->GetOperationDefinitions()[iOperation];
-		//	if ( !pOperation || !pOperation->IsActive() || !pOperation->IsCampaign() )
-		//		continue;
-
-		//	bActiveOperation = true;
-		//	break;
-		//}
-
-		// Count the number of possible characters.
-		FOR_EACH_SUBKEY( pCharacterFile, pCharacter )
-		{
-			bool bIsOperationCharacter = bActiveOperation && pCharacter->GetBool( "operation", false );
-
-			EHoliday eHoliday = (EHoliday)UTIL_GetHolidayForString( pCharacter->GetString( "holiday_restriction" ) );
-
-
-			const char* pszAssociatedWar = pCharacter->GetString( "war_restriction" );
-
-			int iWeight = pCharacter->GetInt( "weight", 1 );
-
-			// If a War is active, that's all we want to show.  If not, then bias towards holidays
-			if ( pszActiveWarName != NULL )
-			{
-				if ( !FStrEq( pszAssociatedWar, pszActiveWarName ) )
-				{
-					iWeight = 0;
-				}
-			}
-			else if ( eHoliday != kHoliday_None )
-			{
-				iWeight = UTIL_IsHolidayActive( eHoliday ) ? MAX( iWeight, 6 ) : 0;
-			}
-			else if ( bActiveOperation && !bIsOperationCharacter )
-			{
-				iWeight = 0;
-			}
-			else
-			{
-				// special cases for summer, halloween, fullmoon, and christmas...turn off anything not covered above
-				if ( UTIL_IsHolidayActive( kHoliday_Summer ) || UTIL_IsHolidayActive( kHoliday_HalloweenOrFullMoon ) || UTIL_IsHolidayActive( kHoliday_Christmas ) )
-				{
-					iWeight = 0;
-				}
-			}
-
-			for ( int i = 0; i < iWeight; i++ )
-			{
-				vecUseableCharacters.AddToTail( pCharacter );
-			}
-		}
-
-		// Pick a character at random.
-		if ( vecUseableCharacters.Count() > 0 )
-		{
-			m_iCharacterImageIdx = rand() % vecUseableCharacters.Count();
-		}
-
-		// Make sure we found a character we can use.
-		if ( vecUseableCharacters.IsValidIndex( m_iCharacterImageIdx ) )
-		{
-			KeyValues *pCharacter = vecUseableCharacters[m_iCharacterImageIdx];
-
-			if ( IsFreeTrialAccount( ) && GetQuestMapPanel()->IsVisible() )
-			{
-				const char* text = pCharacter->GetString( "store_text" );
-				if ( text )
-				{
-					StartHighlightAnimation( MMHA_STORE )->SetDialogVariable( "highlighttext", g_pVGuiLocalize->Find( text ) );
-				}
-			}
-
-			const char* image_name = pCharacter->GetString( "image" );
-			m_pCharacterImagePanel->SetImage( image_name );
-		}
-	}
-
-	pCharacterFile->deleteThis();
+	// Steve in place of the stock class art: your account's skin once it has loaded, else a RED or BLU render
+	// baked by tools/extract_minecraft_assets.py.
+	m_iTitleSkinSerial = SteveTitle_Serial();
+	if ( m_iTitleSkinSerial && SteveTitle_SetImage( m_pCharacterImagePanel ) )
+		return;
+	SteveTitle_Restore( m_pCharacterImagePanel );
+	m_pCharacterImagePanel->SetImage( RandomInt( 0, 1 ) ? "../vgui/steve/title_steve_red" : "../vgui/steve/title_steve_blu" );
 }
 
 //-----------------------------------------------------------------------------
