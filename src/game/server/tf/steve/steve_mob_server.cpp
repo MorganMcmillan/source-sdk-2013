@@ -874,6 +874,8 @@ void CSteveMob::Spawn( void )
 
 // Set by steve_spawn_mob around one spawn: the team the mob joins instead of its owner's (0 = the owner's).
 static int s_iSpawnTeam = 0;
+// Set with it: how far steve_spawn_mob reaches, in blocks (a spawn egg uses steve_mob_spawn_reach).
+static float s_flSpawnReach = 0.0f;
 
 CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner )
 {
@@ -1208,6 +1210,12 @@ int CSteveMob::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	if ( GetMobType() == steve::MobType::Ghast && pInflictor && FClassnameIs( pInflictor, "steve_fireball" ) && ToBasePlayer( info.GetAttacker() ) )
 		adjusted.SetDamage( 1000.0f * TfScale() );
 
+	// Crits: only CTFPlayer applies them itself, so do it here (full crit 3x, mini-crit 1.35x).
+	if ( info.GetDamageType() & DMG_CRITICAL )
+		adjusted.SetDamage( adjusted.GetDamage() * 3.0f );
+	else if ( info.GetCritType() == CTakeDamageInfo::CRIT_MINI )
+		adjusted.SetDamage( adjusted.GetDamage() * 1.35f );
+
 	// CombatRules.getDamageAfterAbsorb: its Minecraft armor, in half-hearts.
 	const float flScale = TfScale();
 	adjusted.SetDamage( steve::damageAfterArmor( adjusted.GetDamage() / flScale, Stats().armor ) * flScale );
@@ -1259,6 +1267,18 @@ void CSteveMob::TickLeash( void )
 	{
 		// A flyer has no nav mesh to walk: within the pull distance it drifts toward the spot a walker would go to.
 		m_flyVelocity = m_flyVelocity + t.pull;
+		// The Wither sinks to the ground without a target and snags on uneven floor there, so a leashed one
+		// hovers: lifted while there's ground within 1.5 blocks below it (gravity brings it back down).
+		if ( GetMobType() == steve::MobType::Wither )
+		{
+			const float flHalf = SteveMobMoveHalfWidth( GetMobType() );
+			trace_t tr;
+			CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
+			UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 1.5f * STEVE_BLOCK_HU ), Vector( -flHalf, -flHalf, 0 ),
+							Vector( flHalf, flHalf, 1 ), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
+			if ( tr.fraction < 1.0f || tr.startsolid )
+				m_flyVelocity.y += 0.12;
+		}
 		const steve::Vec3d toSpot = t.walkTo - SourceToSteve( GetAbsOrigin() );
 		const double flLen = std::sqrt( toSpot.x * toSpot.x + toSpot.y * toSpot.y + toSpot.z * toSpot.z );
 		if ( t.walk && flLen > 0.5 )
@@ -1753,12 +1773,10 @@ bool SteveServer_LeashUse( CTFPlayer *pPlayer )
 	if ( pMob->GetLeashHolder() == pPlayer )
 	{
 		pMob->DropLeash();
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Let go" );
 	}
 	else
 	{
 		pMob->Leash( pPlayer );
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Leashed" );
 	}
 	return true;
 }
@@ -1774,24 +1792,38 @@ void SteveServer_DropLeashes( CTFPlayer *pPlayer )
 	}
 }
 
+// Why the last SteveServer_UseSpawnEgg returned false (steve_spawn_mob prints it).
+static char s_szSpawnFail[200];
+
+static bool SpawnFail( CTFPlayer *pPlayer, const char *pszFmt, ... )
+{
+	va_list args;
+	va_start( args, pszFmt );
+	V_vsnprintf( s_szSpawnFail, sizeof( s_szSpawnFail ), pszFmt, args );
+	va_end( args );
+	SteveServer_Deny( pPlayer );
+	return false;
+}
+
 bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 {
+	s_szSpawnFail[0] = '\0';
 	if ( !pPlayer )
-		return false;
+		return SpawnFail( pPlayer, "no player" );
 	if ( TheNavMesh->GetNavAreaCount() == 0 )
-	{
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Mobs need a navigation mesh, and this map has none" );
-		return false;
-	}
+		return SpawnFail( pPlayer, "this map has no navigation mesh" );
 
 	Vector vecFwd;
 	AngleVectors( pPlayer->EyeAngles(), &vecFwd );
 	const Vector vecStart = pPlayer->EyePosition();
+	const float flReach = s_flSpawnReach > 0.0f ? s_flSpawnReach : steve_mob_spawn_reach.GetFloat();
 	trace_t tr;
 	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
-	UTIL_TraceLine( vecStart, vecStart + vecFwd * steve_mob_spawn_reach.GetFloat() * STEVE_BLOCK_HU, MASK_PLAYERSOLID, &filter, &tr );
-	if ( tr.fraction >= 1.0f || tr.startsolid )
-		return false;	// like Minecraft, the egg needs a surface to be used on
+	UTIL_TraceLine( vecStart, vecStart + vecFwd * flReach * STEVE_BLOCK_HU, MASK_PLAYERSOLID, &filter, &tr );
+	if ( tr.startsolid )
+		return SpawnFail( pPlayer, "your eyes are inside a solid (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
+	if ( tr.fraction >= 1.0f )	// like Minecraft, the egg needs a surface to be used on
+		return SpawnFail( pPlayer, "nothing to place it on within %.0f blocks (steve_mob_spawn_reach for eggs); aim at the ground", flReach );
 
 	Vector mins, maxs;
 	SteveMobBounds( type, mins, maxs );
@@ -1805,10 +1837,7 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 	Vector vecPoint = tr.endpos;
 	float flDrop = 1.0f * STEVE_BLOCK_HU;
 	if ( tr.plane.normal.z < -0.3f )
-	{
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Aim at the ground to place a mob" );
-		return false;
-	}
+		return SpawnFail( pPlayer, "aimed at the underside of a surface (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
 	if ( tr.plane.normal.z < 0.3f )
 	{
 		// A wall (or a stair riser): out from it by half the mob's width, to find the floor at its foot.
@@ -1824,6 +1853,7 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 	// just means it starts lower.
 	Vector vecPos = vecPoint;
 	bool bPlaced = false;
+	const char *pszBlocker = "?";
 	const float flLifts[] = { 1.5f, 1.0f, 0.5f, 0.1f };
 	for ( int i = 0; i < ARRAYSIZE( flLifts ) && !bPlaced; ++i )
 	{
@@ -1831,38 +1861,34 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 		const Vector vecFrom = vecPoint + Vector( 0, 0, flLifts[i] * STEVE_BLOCK_HU );
 		UTIL_TraceLine( vecPoint + Vector( 0, 0, 1.0f ), vecFrom, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &up );
 		if ( up.fraction < 1.0f )
+		{
+			pszBlocker = up.m_pEnt ? up.m_pEnt->GetClassname() : "world";
 			continue;	// a ceiling or ledge overhead: starting above it would land the mob on top of it
+		}
 		UTIL_TraceHull( vecFrom, vecPoint - Vector( 0, 0, flDrop ), mins, maxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &hull );
 		if ( hull.startsolid || hull.allsolid )
-			continue;	// no room up there: try lower
-		if ( hull.fraction >= 1.0f )
 		{
-			ClientPrint( pPlayer, HUD_PRINTCENTER, "Aim at the ground to place a mob" );
-			return false;	// nothing under it
+			pszBlocker = hull.m_pEnt ? hull.m_pEnt->GetClassname() : "world";
+			continue;	// no room up there: try lower
 		}
+		if ( hull.fraction >= 1.0f )
+			return SpawnFail( pPlayer, "no ground under the aimed point (nothing within %.1f blocks)", flDrop / STEVE_BLOCK_HU );
 		vecPos = hull.endpos;
 		bPlaced = true;
 	}
 	if ( !bPlaced )
-	{
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Not enough room for that mob here" );
-		return false;
-	}
+		return SpawnFail( pPlayer, "not enough room for a %s here: blocked by %s (aimed at %s)", steve::mobStats( type ).name, pszBlocker, tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
 	vecPos.z += 1.0f;
 
 	if ( !steve_ignore_nobuild.GetBool() && ( PointInRespawnRoom( NULL, vecPos + Vector( 0, 0, 8 ), false ) || PointInNoBuildForSteve( vecPos + Vector( 0, 0, 8 ), s_iSpawnTeam ? s_iSpawnTeam : pPlayer->GetTeamNumber() ) ) )
-	{
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Mobs can't be spawned here" );
-		return false;
-	}
+		return SpawnFail( pPlayer, "respawn rooms and no-build zones don't allow mobs (steve_ignore_nobuild 1 lifts it)" );
 	if ( !TheNavMesh->GetNearestNavArea( vecPos, true, 2.0f * STEVE_BLOCK_HU, false, false ) )
-	{
-		ClientPrint( pPlayer, HUD_PRINTCENTER, "Mobs can't walk from here" );
-		return false;
-	}
+		return SpawnFail( pPlayer, "no navigation mesh within 2 blocks of (%.0f %.0f %.0f): the mob couldn't walk", vecPos.x, vecPos.y, vecPos.z );
 
 	// Mobs spawned from an egg face away from the player, as they do in Minecraft.
-	return CSteveMob::Create( type, vecPos, pPlayer->EyeAngles().y, pPlayer ) != NULL;
+	if ( !CSteveMob::Create( type, vecPos, pPlayer->EyeAngles().y, pPlayer ) )
+		return SpawnFail( pPlayer, "the %s entity could not be created", steve::mobStats( type ).name );
+	return true;
 }
 
 // Testing: spawn a mob where the player is looking, ignoring cooldowns.
@@ -1887,10 +1913,15 @@ CON_COMMAND_F( steve_spawn_mob, "steve_spawn_mob <zombie|skeleton|...> [red|blue
 	{
 		if ( FStrEq( pszName, steve::mobStats( (steve::MobType)i ).name ) )
 		{
+			s_flSpawnReach = 64.0f;
 			s_iSpawnTeam = iTeam ? iTeam : pPlayer->GetTeamNumber();	// also frees the mob from needing a Crafter owner
 			const bool bSpawned = SteveServer_UseSpawnEgg( pPlayer, (steve::MobType)i );
 			s_iSpawnTeam = 0;
-			Msg( "steve_spawn_mob: %s\n", bSpawned ? "spawned" : "failed" );
+			s_flSpawnReach = 0.0f;
+			if ( bSpawned )
+				Msg( "steve_spawn_mob: spawned %s (%d mobs now)\n", pszName, ISteveMobAutoList::AutoList().Count() );
+			else
+				Msg( "steve_spawn_mob: %s failed: %s\n", pszName, s_szSpawnFail );
 			return;
 		}
 	}

@@ -60,6 +60,8 @@ inline void SteveMobBounds( steve::MobType type, Vector &mins, Vector &maxs )
 // The live mobs that can still be hurt (steve_mob_server.cpp), for damage that isn't a trace:
 // TNT and fire charge explosions.
 void SteveServer_CollectMobs( CUtlVector< CBaseCombatCharacter * > *pMobs );
+// The "can't do that" sound, heard only by pPlayer (steve_weapons_server.cpp).
+void SteveServer_Deny( CBasePlayer *pPlayer );
 #endif
 
 #endif // STEVE_MOB_H

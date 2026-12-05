@@ -302,6 +302,22 @@ public:
 				hit = steve::PlayerTraceHit{ i, SourceToSteve( start + delta * tr.fraction ) };
 			}
 		}
+		// Steve's mobs: tested by their boxes like players (the trace below can miss them). The hit's
+		// playerId is the mob's entity index; the shooter itself (a skeleton) is skipped.
+		CUtlVector< CBaseCombatCharacter * > mobs;
+		SteveServer_CollectMobs( &mobs );
+		FOR_EACH_VEC( mobs, m )
+		{
+			CBaseCombatCharacter *pMob = mobs[m];
+			if ( !pMob->IsAlive() || pMob->entindex() == ignorePlayerId )
+				continue;
+			CBaseTrace tr;
+			if ( IntersectRayWithBox( start, delta, pMob->GetAbsOrigin() + pMob->WorldAlignMins(), pMob->GetAbsOrigin() + pMob->WorldAlignMaxs(), 0.0f, &tr ) && tr.fraction < best )
+			{
+				best = tr.fraction;
+				hit = steve::PlayerTraceHit{ pMob->entindex(), SourceToSteve( start + delta * tr.fraction ) };
+			}
+		}
 		// Everything else a bullet would hit: Engineer buildings, doors and setup gates, the
 		// payload cart, props. The hit's playerId is then that entity's index, above maxClients.
 		// The shooter: a player, or a mob (a skeleton's arrow starts inside its own box).
@@ -980,7 +996,7 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 			return false;
 		static const char *s_Reasons[] = { "placed", "that cell is occupied", "a player is in the way", "this is a no-build zone",
 										   "that rail would be inside the map", "nothing solid to stand on", "not enough metal" };
-		ClientPrint( pPlayer, HUD_PRINTCENTER, s_Reasons[ (int)result ] );
+		SteveServer_Deny( pPlayer );
 		DevMsg( "steve_place %s: %s\n", pszType, s_Reasons[ (int)result ] );
 		return false;
 	}

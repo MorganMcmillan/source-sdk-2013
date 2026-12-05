@@ -289,6 +289,51 @@ static const AutoStep_t s_WitherSoundSteps[] = {
 	{ 36.0f, "echo STEVE_AUTOTEST: done" },
 };
 
+// Mode 11: steve_spawn_mob used repeatedly: each call should spawn, or say why it did not.
+static const AutoStep_t s_SpawnMobSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: spawn mob mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; notarget" },
+	{ 9.0f, "steve_mob_test_arena" },
+	{ 9.5f, "steve_mob_test_pitch 60; echo STEVE_AUTOTEST: spawn 1; steve_spawn_mob zombie" },
+	{ 10.0f, "steve_mob_test_view 3" },
+	{ 10.5f, "echo STEVE_AUTOTEST: spawn 2 (aimed at the first mob); steve_spawn_mob zombie" },
+	{ 11.5f, "echo STEVE_AUTOTEST: spawn 3; steve_spawn_mob zombie" },
+	{ 12.5f, "echo STEVE_AUTOTEST: spawn 4 (blu wither); steve_spawn_mob wither blue" },
+	{ 13.5f, "echo STEVE_AUTOTEST: spawn 5; steve_spawn_mob zombie" },
+	{ 14.5f, "steve_mobs" },
+	{ 15.0f, "echo STEVE_AUTOTEST: done" },
+	{ 15.5f, "quit" },
+};
+
+// Mode 12: steve_skin_name. Joins as Crafter, picks another account's skin, then goes back to the default.
+static const AutoStep_t s_SkinSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: skin mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1; god; notarget; firstperson; steve_show_item 0; steve_show_arm 1; steve_leather_armor 0" },
+	{ 9.0f, "echo STEVE_AUTOTEST: before; steve_skin_status" },
+	{ 10.0f, "steve_skin_name Dinnerbone" },
+	{ 12.0f, "echo STEVE_AUTOTEST: Dinnerbone set; steve_skin_status" },
+	{ 18.0f, "echo STEVE_AUTOTEST: Dinnerbone later; steve_skin_status; jpeg" },
+	{ 19.0f, "steve_skin_name default" },
+	{ 21.0f, "echo STEVE_AUTOTEST: default set; steve_skin_status; jpeg" },
+	{ 22.0f, "steve_skin_name Notch" },
+	{ 26.0f, "setang 12 0 0; thirdperson; cam_idealdist 100; cam_idealyaw 180; steve_skin_name MorganMcMiner" },
+	{ 29.0f, "echo STEVE_AUTOTEST: front, armor off; steve_skin_status; jpeg" },
+	{ 29.5f, "steve_leather_armor 1" },
+	{ 30.5f, "echo STEVE_AUTOTEST: front, armor on; jpeg" },
+	{ 31.0f, "echo STEVE_AUTOTEST: done" },
+	{ 31.5f, "quit" },
+};
+
 // Mode 5: the Ravager spawn egg against a puppet Heavy on blu: the chase and bites, a stun and its roar,
 // then death.
 static const AutoStep_t s_RavagerSteps[] = {
@@ -454,8 +499,8 @@ public:
 			m_flStart = gpGlobals->realtime;
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );

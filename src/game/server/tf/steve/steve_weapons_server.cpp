@@ -67,12 +67,12 @@ ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Gha
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
 ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "3", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
-ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "6", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
+ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "5", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
 ConVar steve_egg_cooldown_wither_skeleton( "steve_egg_cooldown_wither_skeleton", "10", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg." );
-ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "12", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
+ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "10", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
 ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "15", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
 ConVar steve_egg_cooldown_ravager( "steve_egg_cooldown_ravager", "35", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg." );
-ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "20", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
+ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "15", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
 // Spawning a Wither should have the same significance as an Ubercharge
 ConVar steve_egg_cooldown_wither( "steve_egg_cooldown_wither", "180", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls." );
 static ConVar *const s_pEggCooldowns[] = {	// steve::MobType order
@@ -133,50 +133,6 @@ static bool SteveHeldIsRail( SteveHeld_t held )
 static bool SteveHeldIsPlaced( SteveHeld_t held )
 {
 	return held == STEVE_HELD_WOOL || held == STEVE_HELD_TNT || SteveHeldIsRail( held );
-}
-
-//-----------------------------------------------------------------------------
-// Loadout: Steve's items are TF2 items (steve/steve_items.h), chosen on TF2's own loadout
-// screen and handed out by CTFPlayer::ManageRegularWeapons. The SDK has no game
-// coordinator to apply a loadout change straight away (k_EMsgGCRespawnPostLoadoutChange),
-// and the inventory web API is only re-asked every 20 s or so, so the loadout screen also
-// sends Steve's three slots when it closes. Only Steve's own virtual items (which the
-// server already holds) and the stock items can be equipped this way.
-//-----------------------------------------------------------------------------
-CON_COMMAND( steve_loadout_changed, "steve_loadout_changed <primary> <secondary> <melee>: Steve's item IDs from the loadout screen." )
-{
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer || args.ArgC() < 4 )
-		return;
-
-	CTFPlayerInventory *pInv = pPlayer->Inventory();
-	pInv->m_bSteveLoadoutFromClient = true;
-	const int iSlots[] = { LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE };
-	bool bChanged = false;
-	for ( int i = 0; i < ARRAYSIZE( iSlots ); ++i )
-	{
-		const itemid_t ulItemID = V_atoui64( args.Arg( i + 1 ) );
-		if ( ulItemID == 0 || ulItemID == INVALID_ITEM_ID )
-		{
-			pInv->EquipLocal( 0, TF_CLASS_STEVE, iSlots[i] );	// the stock item
-			bChanged = true;
-			continue;
-		}
-		if ( !IsSteveVirtualItemId( ulItemID ) )
-			continue;
-		CEconItemView *pItem = pInv->GetInventoryItemByItemID( ulItemID );
-		if ( !pItem || !pItem->GetStaticData() || pItem->GetStaticData()->GetLoadoutSlot( TF_CLASS_STEVE ) != iSlots[i] )
-			continue;
-		pInv->EquipLocal( ulItemID, TF_CLASS_STEVE, iSlots[i] );
-		bChanged = true;
-	}
-
-	// As in TF2, a Steve in his respawn room gets the new loadout straight away.
-	if ( bChanged && pPlayer->IsAlive() && pPlayer->IsPlayerClass( TF_CLASS_STEVE ) &&
-		 PointInRespawnRoom( pPlayer, pPlayer->WorldSpaceCenter(), true ) )
-	{
-		pPlayer->Regenerate();
-	}
 }
 
 //-----------------------------------------------------------------------------
@@ -800,11 +756,17 @@ static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, 
 
 // The bow has its own arrows (primary ammo); the crossbow has its own bolts (secondary ammo),
 // one per shot (a crossbow shot fires three arrows). Pearls and fireballs have their own pools too.
-static bool SteveSpendAmmo( CTFPlayer *pPlayer, int iAmmoType, const char *pszOut )
+void SteveServer_Deny( CBasePlayer *pPlayer )
+{
+	CSingleUserRecipientFilter filter( pPlayer );
+	CBaseEntity::EmitSound( filter, pPlayer->entindex(), "Player.DenyWeaponSelection" );
+}
+
+static bool SteveSpendAmmo( CTFPlayer *pPlayer, int iAmmoType, const char * )
 {
 	if ( pPlayer->GetAmmoCount( iAmmoType ) < 1 )
 	{
-		ClientPrint( pPlayer, HUD_PRINTCENTER, pszOut );
+		SteveServer_Deny( pPlayer );
 		return false;
 	}
 	pPlayer->RemoveAmmo( 1, iAmmoType );
@@ -982,7 +944,7 @@ static void StevePlaceSlot( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	default:
 		break;
 	}
-	w.flNextPlace = gpGlobals->curtime + 0.2f;	// Minecraft repeats use every 4 ticks while the button is held
+	w.flNextPlace = gpGlobals->curtime + 0.1f;	// Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to twice as fast
 }
 
 static void SteveSecondaryDown( CTFPlayer *pPlayer, SteveWeaponState_t &w )

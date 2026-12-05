@@ -659,6 +659,7 @@ void C_SteveFireballEntity::GetRenderBounds( Vector &mins, Vector &maxs )
 extern float SteveSwingProgress();
 extern int SteveDrawTicks();
 ConVar steve_hand_scale( "steve_hand_scale", "32", FCVAR_ARCHIVE, "Source units per Minecraft block for Steve's first-person hand." );
+ConVar steve_leather_armor( "steve_leather_armor", "1", FCVAR_ARCHIVE, "Draw the team-coloured leather armour on Crafters wearing an account skin." );
 ConVar steve_show_arm( "steve_show_arm", "1", FCVAR_ARCHIVE, "Draw Steve's first-person arm." );
 ConVar steve_hand_bob( "steve_hand_bob", "1", FCVAR_ARCHIVE, "Apply Minecraft's walk bob and view sway to Steve's first-person hand." );
 ConVar steve_show_item( "steve_show_item", "1", FCVAR_ARCHIVE, "Draw the held item in Steve's first-person hand." );
@@ -770,6 +771,8 @@ bool SteveDrawsFirstPersonHand()
 	return pPlayer && pPlayer->IsAlive() && pPlayer->IsPlayerClass( TF_CLASS_STEVE ) && !C_BasePlayer::ShouldDrawLocalPlayer();
 }
 
+extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
+
 int C_SteveHandEntity::DrawModel( int flags )
 {
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
@@ -780,9 +783,11 @@ int C_SteveHandEntity::DrawModel( int flags )
 	const float flSwing = SteveSwingProgress();
 
 	std::vector< steve::Quad > quads;
+	bool bSlim = false;
+	IMaterial *pSkin = SteveSkin_Get( pPlayer, bSlim );	// your account skin on your own arm
 	// FirstPersonRenderer.renderArmWithItem draws the bare arm only when the hand is empty.
 	if ( steve_show_arm.GetBool() && !steve_show_item.GetBool() )
-		steve::appendFirstPersonArmQuads( flSwing, 0.0f, quads );
+		steve::appendFirstPersonArmQuads( flSwing, 0.0f, quads, bSlim );
 	if ( steve_show_item.GetBool() )
 	{
 		steve::HeldPose pose;
@@ -793,7 +798,7 @@ int C_SteveHandEntity::DrawModel( int flags )
 	}
 	SteveApplyHandBob( quads, pPlayer );
 	SteveHandToWorld( quads );
-	SteveDrawQuads( quads, MainViewOrigin() );
+	SteveDrawQuads( quads, MainViewOrigin(), 1.0f, NULL, false, pSkin );
 	return 1;
 }
 
@@ -1042,7 +1047,8 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 
 	// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather armour.
 	IMaterial *pSkin = SteveSkin_Get( pPlayer, pose.slimArms );
-	pose.skinOverlay = pose.leatherArmor = pSkin != NULL;
+	pose.skinOverlay = pSkin != NULL;
+	pose.leatherArmor = pSkin != NULL && steve_leather_armor.GetBool();
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );

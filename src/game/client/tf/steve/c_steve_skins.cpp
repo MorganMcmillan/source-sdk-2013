@@ -50,8 +50,11 @@ static bool SteveIsDigit( char c ) { return c >= '0' && c <= '9'; }
 static bool SteveIsHex( char c ) { return SteveIsDigit( c ) || ( c >= 'a' && c <= 'f' ) || ( c >= 'A' && c <= 'F' ); }
 static bool SteveIsAlnum( char c ) { return SteveIsDigit( c ) || ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ); }
 
+// steve_skin_name "default" keeps the original Steve skin even if your TF2 name is a Minecraft username.
+#define STEVE_SKIN_DEFAULT "default"
+
 // Sent to the server, which tells everyone else. Empty means the TF2 name.
-ConVar steve_skin_name( "steve_skin_name", "", FCVAR_USERINFO | FCVAR_ARCHIVE, "Minecraft username to take your Crafter skin from, if it differs from your TF2 name." );
+ConVar steve_skin_name( "steve_skin_name", "", FCVAR_USERINFO | FCVAR_ARCHIVE, "Minecraft username to take your Crafter skin from, if it differs from your TF2 name. \"default\" is the original Steve skin; empty uses your TF2 name." );
 
 // Minecraft usernames: 3 to 16 of letters, digits and underscores.
 static bool SteveValidMinecraftName( const char *psz )
@@ -159,7 +162,15 @@ public:
 	CSteveSkinRegenerator( const unsigned char *pPixels ) { V_memcpy( m_Pixels, pPixels, sizeof( m_Pixels ) ); }
 	virtual void RegenerateTextureBits( ITexture *pTexture, IVTFTexture *pVTFTexture, Rect_t *pRect ) OVERRIDE
 	{
-		V_memcpy( pVTFTexture->ImageData( 0, 0, 0 ), m_Pixels, sizeof( m_Pixels ) );
+		// The decoded png is R,G,B,A but this texture reads B,G,R,A: without the swap skins come out with red and blue exchanged.
+		unsigned char *pDst = pVTFTexture->ImageData( 0, 0, 0 );
+		for ( int i = 0; i < kSkinSize * kSkinSize; ++i )
+		{
+			pDst[i * 4 + 0] = m_Pixels[i * 4 + 2];
+			pDst[i * 4 + 1] = m_Pixels[i * 4 + 1];
+			pDst[i * 4 + 2] = m_Pixels[i * 4 + 0];
+			pDst[i * 4 + 3] = m_Pixels[i * 4 + 3];
+		}
 	}
 	virtual void Release() OVERRIDE { delete this; }
 private:
@@ -188,9 +199,16 @@ public:
 		return m_State == READY ? (IMaterial *)m_Material : NULL;
 	}
 
+	const char *Status() const
+	{
+		static const char *s_Names[] = { "waiting", "looking up the account", "looking up the skin", "downloading", "ready", "failed" };
+		return CFmtStr( "%s%s%s", s_Names[m_State], m_State == FAILED ? ": " : "", m_State == FAILED ? m_szWhy : "" );
+	}
+
 private:
 	void Fail( const char *pszWhy )
 	{
+		V_strncpy( m_szWhy, pszWhy, sizeof( m_szWhy ) );
 		DevMsg( "steve: no skin for %s: %s\n", m_Name.Get(), pszWhy );
 		m_State = FAILED;
 		m_flRetryAt = gpGlobals->realtime + kRetrySeconds;
@@ -360,6 +378,7 @@ private:
 	}
 
 	CUtlString m_Name;
+	char m_szWhy[128] = "";	// why the last attempt failed (steve_skin_status)
 	State_t m_State;
 	bool m_bSlim;
 	float m_flRetryAt;
@@ -396,7 +415,7 @@ IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim )
 	if ( !steve_account_skins.GetBool() || !materials )
 		return NULL;
 	const char *pszName = pPlayer->GetSteveSkinName()[0] ? pPlayer->GetSteveSkinName() : pPlayer->GetPlayerName();
-	if ( !pszName || !SteveValidMinecraftName( pszName ) )
+	if ( !pszName || !SteveValidMinecraftName( pszName ) || !V_stricmp( pszName, STEVE_SKIN_DEFAULT ) )
 		return NULL;
 	std::string key( pszName );
 	for ( char &c : key )
@@ -405,4 +424,23 @@ IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim )
 	if ( !pSkin )
 		pSkin = new CSteveSkin( key.c_str() );
 	return pSkin->Get( bSlim );
+}
+
+CON_COMMAND( steve_skin_status, "Show which skin each Crafter is using and how loading it is going." )
+{
+	Msg( "steve_account_skins %d, steve_skin_name \"%s\"\n", steve_account_skins.GetInt(), steve_skin_name.GetString() );
+	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		C_TFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
+		if ( !pPlayer || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+			continue;
+		const char *pszName = pPlayer->GetSteveSkinName()[0] ? pPlayer->GetSteveSkinName() : pPlayer->GetPlayerName();
+		std::string key( pszName );
+		for ( char &c : key )
+			c = (char)( c >= 'A' && c <= 'Z' ? c + 32 : c );
+		auto it = s_SteveSkins.m_Skins.find( key );
+		Msg( "  #%d %s: skin name \"%s\" (%s) -> %s\n", i, pPlayer->GetPlayerName(), pszName,
+			 pPlayer->GetSteveSkinName()[0] ? "from steve_skin_name" : "from the TF2 name",
+			 !SteveValidMinecraftName( pszName ) ? "not a valid Minecraft name" : it == s_SteveSkins.m_Skins.end() ? "not requested yet" : it->second->Status() );
+	}
 }
