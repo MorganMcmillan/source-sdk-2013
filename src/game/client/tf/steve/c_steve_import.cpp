@@ -15,6 +15,7 @@
 #include "icommandline.h"
 #include "vgui/ISystem.h"
 #include "vgui/IVGui.h"
+#include <vgui/ISurface.h>
 #include <vgui_controls/Frame.h>
 #include <vgui_controls/Label.h>
 #include <vgui_controls/Button.h>
@@ -82,7 +83,10 @@ public:
 		m_pClose = new Button( this, "close", "Not now", this, "close" );
 		m_pClose->SetBounds( 405, 185, 95, 28 );
 
-		MoveToCenterOfScreen();
+		// MoveToCenterOfScreen uses the parent's size, which is still 0 here: it put the dialog off the top left.
+		int sw, sh;
+		surface()->GetScreenSize( sw, sh );
+		SetPos( ( sw - 520 ) / 2, ( sh - 230 ) / 2 );
 		ShowPrompt();
 		SetVisible( true );
 		Activate();
