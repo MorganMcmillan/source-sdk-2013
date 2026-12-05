@@ -140,7 +140,7 @@ private:
 	void ShowPrompt()
 	{
 		m_State = STATE_PROMPT;
-		m_pMessage->SetText( "The Crafter's textures and sounds come from your own copy of Minecraft: Java Edition 1.14.4. "
+		m_pMessage->SetText( "The Crafter's textures and sounds come from your own copy of Minecraft: Java Edition (1.12 or newer; the newest installed version that has everything is used). "
 							 "Nothing from Minecraft is included with this mod. Import them now? It takes about a minute, "
 							 "and the game restarts afterwards." );
 		m_pDetail->SetText( "" );
