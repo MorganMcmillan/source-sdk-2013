@@ -16,6 +16,8 @@
 
 extern ConVar steve_skin_name;
 int SteveSkin_GetPixels( const char *pszName, const unsigned char *&pPixels, bool &bSlim );	// c_steve_skins.cpp
+bool SteveSkin_ReadFile( const char *pszPath, unsigned char *pSkin );
+static const int kDefaultSerial = 1 << 30;	// beyond any account skin's serial
 
 static const int kSize = 1024;	// the rendered square, in pixels
 
@@ -158,13 +160,27 @@ public:
 static CSteveTitleImage s_TitleImage;
 static int s_iRenderedSerial = 0;
 
-// The skin the title screen shows: steve_skin_name, else your TF2 name (the same rule as in game).
+// The skin the title screen shows: steve_skin_name, else your TF2 name (the same rule as in game), else, while that
+// loads or if there is none, the default Steve in a random team's colours (kept for the whole session).
 static int TitleSkin( const unsigned char *&pPixels, bool &bSlim )
 {
 	const char *pszName = steve_skin_name.GetString();
 	if ( !pszName[0] )
 		pszName = ConVarRef( "name" ).GetString();
-	return SteveSkin_GetPixels( pszName, pPixels, bSlim );
+	if ( const int nSerial = SteveSkin_GetPixels( pszName, pPixels, bSlim ) )
+		return nSerial;
+
+	static unsigned char s_Default[64 * 64 * 4];
+	static int s_nTeam = -1;	// 0 = blu, 1 = red; -2 if the file is missing
+	if ( s_nTeam == -1 )
+	{
+		s_nTeam = RandomInt( 0, 1 );
+		if ( !SteveSkin_ReadFile( s_nTeam ? "materials/vgui/steve/title_skin_red.png" : "materials/vgui/steve/title_skin_blu.png", s_Default ) )
+			s_nTeam = -2;
+	}
+	bSlim = false;
+	pPixels = s_Default;
+	return s_nTeam < 0 ? 0 : kDefaultSerial + s_nTeam;
 }
 
 // A number that differs whenever the skin to show changes (0 when there is none): the main menu compares it each tick.
@@ -174,10 +190,6 @@ int SteveTitle_Serial()
 	bool bSlim;
 	return TitleSkin( pPixels, bSlim );
 }
-
-// The portrait panel's bounds from the layout file, kept while it is stretched over the screen.
-static int s_PanelBounds[4];
-static bool s_bStretched = false;
 
 // Puts the render of the account skin on the panel, rendering only if the skin is new. False if there is no skin.
 bool SteveTitle_SetImage( vgui::ImagePanel *pPanel )
@@ -196,24 +208,9 @@ bool SteveTitle_SetImage( vgui::ImagePanel *pPanel )
 		vgui::surface()->DrawSetTextureRGBA( s_TitleImage.m_iTexture, s_Render, kSize, kSize, true, true );
 		s_iRenderedSerial = nSerial;
 	}
-	// The layout's panel is smaller than the screen and clips what it draws, so cover the screen while this shows.
-	int x, y, w, h;
-	pPanel->GetBounds( x, y, w, h );
-	if ( !( x == 0 && y == 0 && w == ScreenWidth() && h == ScreenHeight() ) )
-	{
-		s_PanelBounds[0] = x; s_PanelBounds[1] = y; s_PanelBounds[2] = w; s_PanelBounds[3] = h;
-		pPanel->SetBounds( 0, 0, ScreenWidth(), ScreenHeight() );
-	}
-	s_bStretched = true;
+	// The layout's panel is smaller than the screen and clips what it draws, so cover the screen.
+	pPanel->SetBounds( 0, 0, ScreenWidth(), ScreenHeight() );
 	s_TitleImage.m_pFriends = pPanel->GetParent() ? pPanel->GetParent()->FindChildByName( "FriendsContainer", true ) : NULL;
 	pPanel->SetImage( &s_TitleImage );
 	return true;
-}
-
-// Gives the panel its layout bounds back when the stock image replaces the account render.
-void SteveTitle_Restore( vgui::ImagePanel *pPanel )
-{
-	if ( s_bStretched )
-		pPanel->SetBounds( s_PanelBounds[0], s_PanelBounds[1], s_PanelBounds[2], s_PanelBounds[3] );
-	s_bStretched = false;
 }

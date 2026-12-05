@@ -71,8 +71,7 @@
 void SteveImport_Check();	// tf/steve/c_steve_import.cpp: first-run import of Minecraft's assets
 vgui::Panel *Steve_CreateSplash( vgui::Panel *pParent );	// tf/steve/c_steve_splash.cpp: title splash text
 int SteveTitle_Serial();	// tf/steve/c_steve_title_skin.cpp: changes when the account skin to show changes
-bool SteveTitle_SetImage( vgui::ImagePanel *pPanel );
-void SteveTitle_Restore( vgui::ImagePanel *pPanel );	// ...and its isometric render, made when the skin is new
+bool SteveTitle_SetImage( vgui::ImagePanel *pPanel );	// ...and its isometric render, made when the skin is new
 CMOTDManager CHudMainMenuOverride::m_MOTDManager;
 
 void AddSubKeyNamed( KeyValues *pKeys, const char *pszName );
@@ -683,10 +682,7 @@ void CHudMainMenuOverride::LoadCharacterImageFile( void )
 	// Steve in place of the stock class art: your account's skin once it has loaded, else a RED or BLU render
 	// baked by tools/extract_minecraft_assets.py.
 	m_iTitleSkinSerial = SteveTitle_Serial();
-	if ( m_iTitleSkinSerial && SteveTitle_SetImage( m_pCharacterImagePanel ) )
-		return;
-	SteveTitle_Restore( m_pCharacterImagePanel );
-	m_pCharacterImagePanel->SetImage( RandomInt( 0, 1 ) ? "../vgui/steve/title_steve_red" : "../vgui/steve/title_steve_blu" );
+	SteveTitle_SetImage( m_pCharacterImagePanel );
 }
 
 //-----------------------------------------------------------------------------

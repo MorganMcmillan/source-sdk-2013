@@ -153,6 +153,28 @@ static void SteveProcessSkin( unsigned char *pDst, const unsigned char *pSrc, in
 	setNoAlpha( 16, 48, 48, 64 );
 }
 
+// A 64x64 or 64x32 png as a processed 64x64 RGBA skin. False if it is not a skin.
+static bool SteveDecodeSkin( CUtlBuffer &png, unsigned char *pSkin )
+{
+	int w = 0, h = 0;
+	ConversionErrorType err;
+	unsigned char *pRgba = ImgUtl_ReadPNGAsRGBAFromBuffer( png, w, h, err );
+	if ( !pRgba )
+		return false;
+	const bool bOk = w == kSkinSize && ( h == kSkinSize || h == kSkinSize / 2 );
+	if ( bOk )
+		SteveProcessSkin( pSkin, pRgba, h );
+	MemAlloc_Free( pRgba );
+	return bOk;
+}
+
+// For the title screen: a skin png in the game's files (the default Steve's, from the asset extractor) as 64x64 RGBA.
+bool SteveSkin_ReadFile( const char *pszPath, unsigned char *pSkin )
+{
+	CUtlBuffer png;
+	return g_pFullFileSystem->ReadFile( pszPath, "GAME", png ) && SteveDecodeSkin( png, pSkin );
+}
+
 //-----------------------------------------------------------------------------
 // The skin as a texture
 //-----------------------------------------------------------------------------
@@ -346,17 +368,8 @@ private:
 	// Decodes the png into a procedural texture and a material for it. False if it is not a skin.
 	bool MakeTexture( CUtlBuffer &png )
 	{
-		int w = 0, h = 0;
-		ConversionErrorType err;
-		unsigned char *pRgba = ImgUtl_ReadPNGAsRGBAFromBuffer( png, w, h, err );
-		if ( !pRgba )
-			return false;
-		const bool bOk = w == kSkinSize && ( h == kSkinSize || h == kSkinSize / 2 );
 		unsigned char skin[kSkinSize * kSkinSize * 4];
-		if ( bOk )
-			SteveProcessSkin( skin, pRgba, h );
-		MemAlloc_Free( pRgba );
-		if ( !bOk )
+		if ( !SteveDecodeSkin( png, skin ) )
 			return false;
 
 		const CFmtStr texName( "steve_skin_%s", m_Name.Get() );
