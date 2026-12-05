@@ -26,6 +26,7 @@
 #include "steve/mobs.h"
 #include "tier0/valve_minmax_on.h"
 #include "vgui/ISurface.h"
+#include "VGuiMatSurface/IMatSystemSurface.h"
 #include "vgui_controls/Panel.h"
 #include <algorithm>
 
@@ -1118,6 +1119,8 @@ CON_COMMAND( steve_client_status, "Print Steve's client-side grid state." )
 // Class select: Steve's blocky model, drawn by a vgui panel in place of the studio model panel.
 // The quads are projected with a small orthographic camera and painted back to front.
 //-----------------------------------------------------------------------------
+extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
+
 class CSteveModelPanel : public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CSteveModelPanel, vgui::Panel );
@@ -1138,7 +1141,14 @@ public:
 			vgui::surface()->DrawSetTextureFile( m_iTextureRed, "steve/blocks/steve_red", true, false );
 		}
 
+		// Like another class's cosmetics, the local player's account skin (and its second layer) is worn here.
+		// Leather armour isn't drawn: it needs textures of its own, and this panel paints with a single one.
 		steve::PlayerPose pose;
+		bool bSlim = false;
+		C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
+		IMaterial *pSkin = pLocal ? SteveSkin_Get( pLocal, bSlim ) : NULL;
+		pose.slimArms = bSlim;
+		pose.skinOverlay = pSkin != NULL;
 		pose.position = steve::Vec3d{ 0, 0, 0 };
 		pose.bodyYaw = sinf( gpGlobals->realtime * 0.8f ) * 28.0f - 20.0f;
 		pose.headYaw = 0.0f;
@@ -1167,7 +1177,15 @@ public:
 		}
 		std::sort( order.begin(), order.end() );
 
-		vgui::surface()->DrawSetTexture( m_iTeam == TF_TEAM_RED ? m_iTextureRed : m_iTexture );
+		if ( pSkin )
+		{
+			if ( m_iTextureSkin == -1 )
+				m_iTextureSkin = vgui::surface()->CreateNewTextureID();
+			g_pMatSystemSurface->DrawSetTextureMaterial( m_iTextureSkin, pSkin );
+			vgui::surface()->DrawSetTexture( m_iTextureSkin );
+		}
+		else
+			vgui::surface()->DrawSetTexture( m_iTeam == TF_TEAM_RED ? m_iTextureRed : m_iTexture );
 		for ( size_t k = 0; k < order.size(); ++k )
 		{
 			const steve::Quad &q = quads[ order[k].second ];
@@ -1192,6 +1210,7 @@ public:
 private:
 	int m_iTexture;
 	int m_iTextureRed;
+	int m_iTextureSkin = -1;
 	int m_iTeam;
 };
 

@@ -594,6 +594,7 @@ void CTFClassMenu::PerformLayout()
 {
 	BaseClass::PerformLayout();
 
+
 #ifndef _X360
 	m_pCountLabel = dynamic_cast< CExLabel * >( FindChildByName( "CountLabel" ) );
 
@@ -837,13 +838,15 @@ void CTFClassMenu::SelectClass( int iClass )
 	enginesound->StopSoundByGuid( m_nBaseMusicGuid );
 	CBroadcastRecipientFilter filter;
 	char nClassMusicStr[64];
+	// Steve has no music of his own; like Realms' Mario and Master Chief he reuses another class's note (Engineer).
+	const int iMusicClass = iClass == TF_CLASS_STEVE ? TF_CLASS_ENGINEER : iClass;
 	if ( TFGameRules() && TFGameRules()->IsMannVsMachineMode() )
 	{
-		sprintf( nClassMusicStr, "music.mvm_class_menu_0%i", iClass );
+		sprintf( nClassMusicStr, "music.mvm_class_menu_0%i", iMusicClass );
 	}
 	else
 	{
-		sprintf( nClassMusicStr, "music.class_menu_0%i", iClass );
+		sprintf( nClassMusicStr, "music.class_menu_0%i", iMusicClass );
 	}
 	CBaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, nClassMusicStr );
 	m_nBaseMusicGuid = enginesound->GetGuidForLastSoundEmitted();
