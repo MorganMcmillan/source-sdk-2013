@@ -11,6 +11,7 @@
 #include "cdll_util.h"
 #include "hudelement.h"
 #include "iclientmode.h"
+#include "input.h"
 #include "filesystem.h"
 #include "steve/steve_grid.h"
 #include "steve/steve_hull.h"
@@ -147,16 +148,23 @@ private:
 DECLARE_HUDELEMENT( CHudSteveNametags );
 
 // F2: first person -> third person from behind -> third person from the front (Minecraft's F5).
+// Uses the same camera as the `thirdperson` command; front is cam_idealyaw 180 (c_maxyaw/c_minyaw allow it).
+void CAM_ToThirdPerson( void );
+void CAM_ToFirstPerson( void );
+
 CON_COMMAND( steve_cycle_view, "Cycle first person, third person back, third person front." )
 {
-	ConVarRef thirdperson( "cl_thirdperson" ), yaw( "cam_idealyaw" );
-	if ( !thirdperson.GetBool() )
+	ConVarRef yaw( "cam_idealyaw" );
+	if ( !::input->CAM_IsThirdPerson() )
 	{
 		yaw.SetValue( 0 );
-		thirdperson.SetValue( 1 );
+		CAM_ToThirdPerson();
 	}
-	else if ( yaw.GetFloat() == 0.0f )
+	else if ( fabsf( yaw.GetFloat() ) < 90.0f )
 		yaw.SetValue( 180 );
 	else
-		thirdperson.SetValue( 0 );
+	{
+		yaw.SetValue( 0 );
+		CAM_ToFirstPerson();
+	}
 }
