@@ -496,19 +496,34 @@ public:
 		if ( !steve_autotest.GetBool() || !engine->IsInGame() || !C_BasePlayer::GetLocalPlayer() )
 			return;
 		if ( m_flStart < 0.0f )
+		{
 			m_flStart = gpGlobals->realtime;
+			// The game writes archived ConVars to config.cfg on exit, so remember the player's settings that tests change.
+			for ( int i = 0; i < ARRAYSIZE( s_pszSaved ); ++i )
+			{
+				ConVarRef ref( s_pszSaved[i] );
+				if ( ref.IsValid() )
+					m_Saved[i] = ref.GetString();
+			}
+		}
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
 		const AutoStep_t *pSteps = iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
 		const int nSteps = iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
+			if ( !V_strcmp( pSteps[ m_iNext ].pszCommand, "quit" ) )
+				for ( int i = 0; i < ARRAYSIZE( s_pszSaved ); ++i )
+					engine->ClientCmd_Unrestricted( VarArgs( "%s \"%s\"\n", s_pszSaved[i], m_Saved[i].Get() ) );
 			engine->ClientCmd_Unrestricted( VarArgs( "%s\n", pSteps[ m_iNext ].pszCommand ) );
 			++m_iNext;
 		}
 	}
 
 private:
+	// Archived settings a test may change; put back before it quits.
+	static constexpr const char *s_pszSaved[] = { "steve_show_item", "steve_show_arm", "steve_leather_armor", "steve_skin_name", "steve_account_skins" };
+	CUtlString m_Saved[ARRAYSIZE( s_pszSaved )];
 	float m_flStart;
 	int m_iNext;
 };
