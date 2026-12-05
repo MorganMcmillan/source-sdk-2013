@@ -659,6 +659,9 @@ void CSteveGrid::SyncMirrorEntities()
 		pEnt->SetAbsOrigin( SteveToSource( SteveSmoothPos( s_TntTickPos, tnt[t].id, tnt[t].pos, f ) ) );
 		pEnt->SetSimulationTime( gpGlobals->curtime );
 		pEnt->m_iFuse = MAX( tnt[t].fuse, 0 );
+		const int iTntTeam = tnt[t].visualTeam > 0 ? tnt[t].visualTeam : tnt[t].owner.team;
+		if ( iTntTeam > 0 && pEnt->GetTeamNumber() != iTntTeam )
+			pEnt->ChangeTeam( iTntTeam );	// BLU's primed TNT is drawn blue
 	}
 
 	// Minecarts
@@ -777,6 +780,8 @@ void CSteveGrid::UpdatePlayers()
 			const steve::Vec3d center = SourceToSteve( eye + vecForward * 2.0f * STEVE_BLOCK_HU );
 			if ( m_pWorld->extinguishInRadius( center, 2.5 ) > 0 )
 				PlaySteveSound( "Steve.block.fire.extinguish", SteveToSource( center ) );
+			// Primed TNT in the blast is knocked ahead and becomes the Pyro's.
+			m_pWorld->airblastTnt( center, 3.0, SourceToSteve( eye + vecForward ) - SourceToSteve( eye ), steve::BlockOwner{ i, pPlayer->GetTeamNumber() } );
 		}
 		s_flLastAirblastTime[i] = flNext;
 	}
@@ -916,7 +921,7 @@ void CSteveGrid::OnRadiusDamage( const CTakeDamageInfo &info, const Vector &vecS
 				if ( d > r )
 					continue;
 				// Any TF2 explosion reaching TNT sets it off, whoever's it is and however healthy it is.
-				if ( m_pWorld->blastTnt( p ) )
+				if ( m_pWorld->blastTnt( p, team ) )
 					continue;
 				// Linear falloff to half damage at the edge, like TF splash.
 				const float dmg = info.GetDamage() * (float)( 1.0 - 0.5 * d / r ) * steve_block_damage_scale.GetFloat();

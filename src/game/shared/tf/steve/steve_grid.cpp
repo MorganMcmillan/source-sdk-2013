@@ -90,9 +90,9 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	switch ( texture )
 	{
 	case steve::Texture::Wool: return s_Wool[ (int)color & 15 ];
-	case steve::Texture::TntSide: return "steve/blocks/tnt_side";
-	case steve::Texture::TntTop: return "steve/blocks/tnt_top";
-	case steve::Texture::TntBottom: return "steve/blocks/tnt_bottom";
+	case steve::Texture::TntSide: return color == steve::DyeColor::Blue ? "steve/blocks/tnt_side_blu" : "steve/blocks/tnt_side";
+	case steve::Texture::TntTop: return color == steve::DyeColor::Blue ? "steve/blocks/tnt_top_blu" : "steve/blocks/tnt_top";
+	case steve::Texture::TntBottom: return color == steve::DyeColor::Blue ? "steve/blocks/tnt_bottom_blu" : "steve/blocks/tnt_bottom";
 	case steve::Texture::Rail: return "steve/blocks/rail";
 	case steve::Texture::RailCorner: return "steve/blocks/rail_corner";
 	// Flint and steel fire is drawn in its team's colour (tools/extract_minecraft_assets.py).

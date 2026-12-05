@@ -203,10 +203,15 @@ public:
 				else
 					V_sprintf_safe( tex.szTextureFile, "vgui/steve/items/%s_spawn_egg", pszName );
 				tex.bRenderUsingFont = false;
+				// The icon is the whole texture, whatever size this Minecraft version's is (the wither's was a 64x64
+				// drawing before 1.21.5 and is a 16x16 egg since; a rectangle larger than the texture tiles it).
+				IMaterial *pMaterial = materials->FindMaterial( tex.szTextureFile, TEXTURE_GROUP_VGUI );
+				const bool bFound = pMaterial && !pMaterial->IsErrorMaterial();
 				tex.rc.left = 0;
 				tex.rc.top = 0;
-				tex.rc.right = (steve::MobType)i == steve::MobType::Wither ? 64 : 16;
-				tex.rc.bottom = (steve::MobType)i == steve::MobType::Wither ? 64 : 16;
+				tex.rc.right = bFound ? pMaterial->GetMappingWidth() : 16;
+				tex.rc.bottom = bFound ? pMaterial->GetMappingHeight() : 16;
+				DevMsg( "steve: kill icon %s is %dx%d%s\n", tex.szShortName, tex.rc.right, tex.rc.bottom, bFound ? "" : " (texture not found)" );
 				gHUD.AddSearchableHudIconToList( tex );
 			}
 		}

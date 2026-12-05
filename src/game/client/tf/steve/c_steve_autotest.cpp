@@ -334,6 +334,28 @@ static const AutoStep_t s_SkinSteps[] = {
 	{ 31.5f, "quit" },
 };
 
+// Mode 13: BLU's TNT is blue. Joins BLU, places TNT with steve_place and with steve_setblock, in third person.
+static const AutoStep_t s_BluTntSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: blu tnt mode start" },
+	{ 1.0f, "jointeam blue" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_blue" },
+	{ 8.0f, "sv_cheats 1; god; notarget; steve_ignore_nobuild 1; steve_hud 1" },
+	{ 8.5f, "hidepanel class_blue" },
+	{ 9.0f, "setang 35 0 0" },
+	{ 9.5f, "steve_place tnt" },
+	{ 10.0f, "setang 35 40 0" },
+	{ 10.5f, "steve_place tnt" },
+	{ 11.0f, "setang 35 -40 0" },
+	{ 11.5f, "steve_place tnt" },
+	{ 12.0f, "steve_place wool" },
+	{ 13.0f, "setang 25 180 0; thirdperson; cam_idealdist 120; cam_idealyaw 180" },
+	{ 15.0f, "echo STEVE_AUTOTEST: blu tnt; steve_status; jpeg" },
+	{ 16.0f, "echo STEVE_AUTOTEST: done" },
+	{ 16.5f, "quit" },
+};
+
 // Mode 5: the Ravager spawn egg against a puppet Heavy on blu: the chase and bites, a stun and its roar,
 // then death.
 static const AutoStep_t s_RavagerSteps[] = {
@@ -508,8 +530,8 @@ public:
 		}
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 13 ? s_BluTntSteps : iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 13 ? ARRAYSIZE( s_BluTntSteps ) : iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			if ( !V_strcmp( pSteps[ m_iNext ].pszCommand, "quit" ) )

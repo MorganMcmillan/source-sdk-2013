@@ -405,7 +405,7 @@ int C_SteveTntEntity::DrawModel( int flags )
 	const float partial = clamp( ( gpGlobals->curtime - m_flFuseReceivedTime ) / STEVE_TICK_INTERVAL, 0.0f, 1.0f );
 	const steve::PrimedTntLook look = steve::primedTntLook( m_iFuse, partial );
 	std::vector< steve::Quad > quads;
-	steve::appendPrimedTntQuads( SourceToSteve( GetRenderOrigin() ), look.scale, quads );
+	steve::appendPrimedTntQuads( SourceToSteve( GetRenderOrigin() ), look.scale, quads, GetTeamNumber() == TF_TEAM_BLUE );
 	const Vector center = GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f );
 	SteveDrawQuads( quads, center );
 	if ( look.flashAlpha > 0.0f )
