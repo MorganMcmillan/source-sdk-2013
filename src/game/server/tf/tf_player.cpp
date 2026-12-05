@@ -846,6 +846,7 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropBool( SENDINFO( m_bViewingCYOAPDA ) ),
 	SendPropArray3( SENDINFO_ARRAY3( m_flSteveCooldownEnd ), SendPropFloat( SENDINFO_ARRAY( m_flSteveCooldownEnd ), 0, SPROP_NOSCALE ) ),
 	SendPropArray3( SENDINFO_ARRAY3( m_flSteveCooldownLength ), SendPropFloat( SENDINFO_ARRAY( m_flSteveCooldownLength ), 0, SPROP_NOSCALE ) ),
+	SendPropString( SENDINFO( m_szSteveSkinName ) ),
 	SendPropBool( SENDINFO( m_bRegenerating ) ),
 	SendPropEHandle( SENDINFO( m_hOffHandWeapon ) ),
 END_SEND_TABLE()

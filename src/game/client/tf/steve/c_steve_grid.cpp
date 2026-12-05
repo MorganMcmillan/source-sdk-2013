@@ -92,7 +92,7 @@ static void SteveDrawBatch( IMatRenderContext *pRenderContext, IMaterial *pMater
 
 // Group quads by material and draw them. bHurt tints them red like LivingRenderer's hurt overlay.
 static void SteveDrawQuads( const std::vector< steve::Quad > &quads, const Vector &vecLightPos, float flAlpha = 1.0f,
-							IMaterial *pOverride = NULL, bool bHurt = false )
+							IMaterial *pOverride = NULL, bool bHurt = false, IMaterial *pSkin = NULL )
 {
 	CMatRenderContextPtr pRenderContext( materials );
 	CUtlVector< SteveDrawQuad_t > batch;
@@ -121,7 +121,9 @@ static void SteveDrawQuads( const std::vector< steve::Quad > &quads, const Vecto
 			}
 			batch.AddToTail( dq );
 		}
-		SteveDrawBatch( pRenderContext, pOverride ? pOverride : SteveMaterial( quads[i].texture, quads[i].color ), batch.Base(), batch.Count() );
+		// pSkin: an account skin for the player's own quads (Texture::Steve); his armour and item keep theirs.
+		IMaterial *pMaterial = pOverride ? pOverride : ( pSkin && quads[i].texture == steve::Texture::Steve ) ? pSkin : SteveMaterial( quads[i].texture, quads[i].color );
+		SteveDrawBatch( pRenderContext, pMaterial, batch.Base(), batch.Count() );
 	}
 }
 
@@ -980,6 +982,8 @@ static CSteveHandSystem s_SteveHandSystem;
 // Steve as a player: Minecraft's PlayerModel drawn in place of the studio model.
 // The studio model (Engineer's) still supplies the hitboxes and animation state.
 //-----------------------------------------------------------------------------
+extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
+
 int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 {
 	// Walk cycle: LivingEntity.updateLimbSwing advances the swing by roughly four
@@ -1036,9 +1040,13 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	pose.heldItem = SteveHeldItemOf( pPlayer );
 	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
 
+	// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather armour.
+	IMaterial *pSkin = SteveSkin_Get( pPlayer, pose.slimArms );
+	pose.skinOverlay = pose.leatherArmor = pSkin != NULL;
+
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
-	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ) );
+	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ), 1.0f, NULL, false, pSkin );
 	return 1;
 }
 

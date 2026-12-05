@@ -10326,6 +10326,16 @@ void CTFGameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 		ChangePlayerName( pTFPlayer, pszName );
 	}
 
+	// Steve: the Minecraft name to take a skin from, only if it is a valid one (other clients draw it)
+	{
+		const char *pszSkin = engine->GetClientConVarValue( pPlayer->entindex(), "steve_skin_name" );
+		int n = pszSkin ? V_strlen( pszSkin ) : 0;
+		bool bOk = n >= 3 && n <= 16;
+		for ( int i = 0; bOk && i < n; ++i )
+			bOk = isalnum( (unsigned char)pszSkin[i] ) || pszSkin[i] == '_';
+		pTFPlayer->SetSteveSkinName( bOk ? pszSkin : "" );
+	}
+
 	// keep track of their hud_classautokill value
 	int nClassAutoKill = Q_atoi( engine->GetClientConVarValue( pPlayer->entindex(), "hud_classautokill" ) );
 	pTFPlayer->SetHudClassAutoKill( nClassAutoKill > 0 ? true : false );

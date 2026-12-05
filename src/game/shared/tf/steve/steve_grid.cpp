@@ -139,6 +139,11 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	case steve::Texture::ItemGhastSpawnEgg: return "steve/items/ghast_spawn_egg";
 	case steve::Texture::ItemWitherSummon: return "steve/items/wither_summon";
 	case steve::Texture::ItemLead: return "steve/items/lead";
+	// Leather armour on players with their own skin: the base is dyed per team by the importer, the overlay is not.
+	case steve::Texture::ArmorLeather1: return color == steve::DyeColor::Blue ? "steve/armor/leather_1_blu" : "steve/armor/leather_1_red";
+	case steve::Texture::ArmorLeather1Overlay: return "steve/armor/leather_1_overlay";
+	case steve::Texture::ArmorLeather2: return color == steve::DyeColor::Blue ? "steve/armor/leather_2_blu" : "steve/armor/leather_2_red";
+	case steve::Texture::ArmorLeather2Overlay: return "steve/armor/leather_2_overlay";
 	}
 	return "debug/debugempty";
 }

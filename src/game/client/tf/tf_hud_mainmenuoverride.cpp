@@ -68,6 +68,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+void SteveImport_Check();	// tf/steve/c_steve_import.cpp: first-run import of Minecraft's assets
 CMOTDManager CHudMainMenuOverride::m_MOTDManager;
 
 void AddSubKeyNamed( KeyValues *pKeys, const char *pszName );
@@ -308,6 +309,7 @@ void CHudMainMenuOverride::OnTick()
 	if ( !s_bRanOnce )
 	{
 		s_bRanOnce = true;
+		SteveImport_Check();
 		if ( char const *szConnectAdr = CommandLine()->ParmValue( "+connect" ) )
 		{
 			Msg( "Executing deferred connect command: %s\n", szConnectAdr );

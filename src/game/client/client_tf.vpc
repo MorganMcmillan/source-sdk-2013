@@ -1004,6 +1004,9 @@ $Project "Client (TF)"
 			$File	"tf\steve\hud_steve.cpp"
 			$File	"tf\steve\c_steve_mob.cpp"
 			$File	"tf\steve\c_steve_autotest.cpp"
+			$File	"tf\steve\c_steve_import.cpp"
+			$File	"tf\steve\c_steve_skins.cpp"
+			$File	"tf\steve\c_steve_nametags.cpp"
 			$Folder	"steve_core"
 			{
 				$File	"$SRCDIR\..\..\steve_core\src\steve_bit_array.cpp" \

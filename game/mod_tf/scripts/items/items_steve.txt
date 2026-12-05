@@ -573,11 +573,11 @@
 		}
 		"60027"
 		{
-			"name"	"Steve Wither Summon"
+			"name"	"Steve Wither Spawn Egg"
 			"item_class"	"tf_weapon_steve_spawn_egg"
 			"craft_class"	""
 			"craft_material_type"	"weapon"
-			"item_type_name"	"#Steve_Item_Summon"
+			"item_type_name"	"#Steve_Item_SpawnEgg"
 			"item_name"	"#Steve_Item_SummonWither"
 			"item_description"	"#Steve_Item_SummonWither_Desc"
 			"item_slot"	"secondary"
