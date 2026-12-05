@@ -1023,6 +1023,10 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 {
 	if ( !pPlayer || !pPlayer->IsAlive() || !CSteveGrid::Get() || !steve_enabled.GetBool() )
 		return false;
+	// Like placing blocks: the attackers can't build (or burn) anything during setup.
+	if ( !steve_ignore_nobuild.GetBool() && TFGameRules() && TFGameRules()->InSetup() && TFGameRules()->IsAttackDefenseMode() &&
+		 pPlayer->GetTeamNumber() == TF_TEAM_BLUE )
+		return false;
 	steve::PlacementHit hit;
 	if ( !Steve_PointedAt( pPlayer, hit ) )
 		return false;

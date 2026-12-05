@@ -145,3 +145,18 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudSteveNametags );
+
+// F2: first person -> third person from behind -> third person from the front (Minecraft's F5).
+CON_COMMAND( steve_cycle_view, "Cycle first person, third person back, third person front." )
+{
+	ConVarRef thirdperson( "cl_thirdperson" ), yaw( "cam_idealyaw" );
+	if ( !thirdperson.GetBool() )
+	{
+		yaw.SetValue( 0 );
+		thirdperson.SetValue( 1 );
+	}
+	else if ( yaw.GetFloat() == 0.0f )
+		yaw.SetValue( 180 );
+	else
+		thirdperson.SetValue( 0 );
+}

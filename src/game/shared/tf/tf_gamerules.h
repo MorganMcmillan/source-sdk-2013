@@ -700,7 +700,7 @@ bool IsCreepWaveMode( void ) const;
 	bool IsPlayingSpecialDeliveryMode( void ) const { return m_bPlayingSpecialDeliveryMode; }
 	bool IsPlayingRobotDestructionMode( void ) const { return m_bPlayingRobotDestructionMode; }
 
-	virtual bool AllowThirdPersonCamera( void ) { return ( IsInMedievalMode() || ShowMatchSummary() ); }
+	virtual bool AllowThirdPersonCamera( void ) { return true; } // Steve: F2 cycles the view
 
 	// Bonus rounds
 	CBonusRoundLogic *GetBonusLogic( void ) { return m_hBonusLogic.Get(); }

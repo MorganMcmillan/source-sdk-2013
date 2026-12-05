@@ -226,45 +226,29 @@
 		}
 	}
 					
+	// "TEAM FORTRESS 2 + STEVE" (tools/art/team_fortress_2_plus_steve.png, 1024x256: the art fills the top 232 rows).
 	"TFLogoImage"
 	{
 		"ControlName"	"ImagePanel"
 		"fieldName"		"TFLogoImage"
-		"xpos"			"c-290"
-		"ypos"			"32"
+		"xpos"			"c-348"
+		"ypos"			"48"
 		"zpos"			"1"
-		"wide"			"256"
-		"tall"			"64"
+		"wide"			"375"
+		"tall"			"94"
 		"visible"		"1"
 		"enabled"		"1"
-		"image"			"../logo/new_tf2_logo"
+		"image"			"../logo/team_fortress_2_plus_steve"
 		"scaleImage"	"1"
 		"mouseinputenabled"	"0"
 	}	
 	
-	// "+ STEVE" under the logo (tools/art/plus_steve.png, 512x128).
-	"TFPlusSteveImage"
-	{
-		"ControlName"	"ImagePanel"
-		"fieldName"		"TFPlusSteveImage"
-		"xpos"			"c-258"
-		"ypos"			"100"
-		"zpos"			"1"
-		"wide"			"192"
-		"tall"			"48"
-		"visible"		"1"
-		"enabled"		"1"
-		"image"			"../logo/plus_steve"
-		"scaleImage"	"1"
-		"mouseinputenabled"	"0"
-	}
-
-	// Minecraft-style splash text (tf/steve/c_steve_splash.cpp), centred on the bottom right of "+ STEVE".
+	// Minecraft-style splash text (tf/steve/c_steve_splash.cpp), centred on the bottom right of "STEVE" in the logo.
 	"SteveSplash"
 	{
 		"fieldName"		"SteveSplash"
-		"xpos"			"c-226"
-		"ypos"			"88"
+		"xpos"			"c-217"
+		"ypos"			"72"
 		"zpos"			"2"
 		"wide"			"320"
 		"tall"			"120"
