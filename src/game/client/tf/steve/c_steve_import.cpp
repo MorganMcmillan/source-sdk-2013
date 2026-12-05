@@ -212,9 +212,9 @@ private:
 		}
 		m_pMessage->SetText( "The Minecraft assets are ready. Restarting..." );
 #ifdef _WIN32
-		// A detached helper waits a few seconds for this process to exit, then starts the game again.
+		// A detached helper waits 10 s for this process to exit (Steam still thinks the game runs for a while after it closes), then starts the game again.
 		char szCmd[2048];
-		V_snprintf( szCmd, sizeof( szCmd ), "cmd.exe /c \"ping -n 4 127.0.0.1 >nul && %s\"", lines[1].Get() );
+		V_snprintf( szCmd, sizeof( szCmd ), "cmd.exe /c \"ping -n 11 127.0.0.1 >nul && %s\"", lines[1].Get() );
 		STARTUPINFOA si = { sizeof( si ) };
 		PROCESS_INFORMATION pi = {};
 		if ( CreateProcessA( NULL, szCmd, NULL, NULL, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, NULL, NULL, &si, &pi ) )
