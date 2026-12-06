@@ -806,10 +806,9 @@ const char *CSteveMob::SoundName( const char *pszEvent ) const
 	return s_szName;
 }
 
-void CSteveMob::Precache( void )
+// Precaches every mob's sounds. Mobs spawn from eggs at runtime, which doesn't run their Precache(), so the grid calls this at level start.
+void SteveMob_PrecacheSounds( void )
 {
-	BaseClass::Precache();
-	PrecacheModel( "cable/rope.vmt" );	// the lead
 	for ( int i = 0; i < (int)steve::MobType::Count; ++i )
 	{
 		const steve::MobType type = (steve::MobType)i;
@@ -818,9 +817,16 @@ void CSteveMob::Precache( void )
 		FOR_EACH_VEC( events, e )
 		{
 			if ( events[e][0] )
-				PrecacheScriptSound( CFmtStr( "Steve.entity.%s.%s", steve::mobStats( type ).name, events[e] ) );
+				CBaseEntity::PrecacheScriptSound( CFmtStr( "Steve.entity.%s.%s", steve::mobStats( type ).name, events[e] ) );
 		}
 	}
+}
+
+void CSteveMob::Precache( void )
+{
+	BaseClass::Precache();
+	PrecacheModel( "cable/rope.vmt" );	// the lead
+	SteveMob_PrecacheSounds();
 }
 
 void CSteveMob::EmitMobSound( const char *pszEvent )

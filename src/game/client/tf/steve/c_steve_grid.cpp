@@ -21,6 +21,7 @@
 #include "in_buttons.h"
 #include "view.h"
 #include "filesystem.h"
+#include "SoundEmitterSystem/isoundemittersystembase.h"
 #include "tier0/valve_minmax_off.h"
 #include "steve/weapons.h"
 #include "steve/mobs.h"
@@ -977,6 +978,20 @@ int C_StevePlaceGhost::DrawModel( int flags )
 static C_StevePlaceGhost *s_pStevePlaceGhost = NULL;
 
 static C_SteveHandEntity *s_pSteveHand = NULL;
+
+// The client needs Steve's soundscript too: the server loads it (steve_grid_server.cpp), but sounds are resolved by name on both ends.
+extern ISoundEmitterSystemBase *soundemitterbase;
+class CSteveSoundOverrides : public CAutoGameSystem
+{
+public:
+	CSteveSoundOverrides() : CAutoGameSystem( "CSteveSoundOverrides" ) {}
+	virtual void LevelInitPreEntity() OVERRIDE
+	{
+		if ( filesystem->FileExists( "scripts/game_sounds_steve.txt", "GAME" ) )
+			soundemitterbase->AddSoundOverrides( "scripts/game_sounds_steve.txt", true );
+	}
+};
+static CSteveSoundOverrides s_SteveSoundOverrides;
 
 class CSteveHandSystem : public CAutoGameSystemPerFrame
 {

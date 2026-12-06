@@ -120,6 +120,7 @@ static const char *BreakSound( steve::BlockState s )
 	switch ( s.type() )
 	{
 	case steve::BlockType::Rail: return "Steve.block.metal.break";
+	case steve::BlockType::Tnt: return "Steve.block.grass.break";
 	default: return "Steve.block.wool.break";
 	}
 }
@@ -129,6 +130,7 @@ static const char *PlaceSound( steve::BlockState s )
 	switch ( s.type() )
 	{
 	case steve::BlockType::Rail: return "Steve.block.metal.place";
+	case steve::BlockType::Tnt: return "Steve.block.grass.place";
 	default: return "Steve.block.wool.place";
 	}
 }
@@ -1192,11 +1194,15 @@ CON_COMMAND( steve_request_sync, "Client asks for the full block grid (sent auto
 // Creates the grid on every map (and again after a round restart removes it),
 // and loads Steve's soundscript if the assets have been extracted.
 //-----------------------------------------------------------------------------
+void SteveMob_PrecacheSounds( void );	// steve_mob_server.cpp
+
 static const char *s_SteveSounds[] = {
 	"Steve.entity.arrow.hit", "Steve.entity.tnt.primed", "Steve.entity.generic.explode", "Steve.block.fire.extinguish",
 	"Steve.block.wool.break", "Steve.block.wool.place", "Steve.block.wood.break", "Steve.block.wood.place",
 	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
 	"Steve.entity.ender_pearl.throw", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",
+	"Steve.item.flintandsteel.use", "Steve.entity.arrow.shoot", "Steve.entity.player.attack.strong",
+	"Steve.block.grass.break", "Steve.block.grass.place",
 };
 
 class CSteveGridSystem : public CAutoGameSystemPerFrame
@@ -1221,6 +1227,7 @@ public:
 		for ( int i = 0; i < ARRAYSIZE( s_SteveSounds ); ++i )
 			if ( soundemitterbase->GetSoundIndex( s_SteveSounds[i] ) != -1 )
 				CBaseEntity::PrecacheScriptSound( s_SteveSounds[i] );
+		SteveMob_PrecacheSounds();
 		EnsureGrid();
 	}
 
