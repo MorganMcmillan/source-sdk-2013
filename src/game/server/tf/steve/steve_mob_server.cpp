@@ -1292,13 +1292,27 @@ void CSteveMob::TickLeash( void )
 		if ( t.walk && flLen > 0.5 )
 			m_flyVelocity = m_flyVelocity + toSpot * ( 0.08 / flLen );
 	}
-	else if ( t.walk )
+	else
 	{
+		// Always walk to the holder: a NextBot with no approach zeroes its velocity every frame, so a pull alone
+		// is lost and a mob left behind by a minecart would stand still.
 		m_bLeashWalk = true;
 		m_vecLeashWalkTo = SteveToSource( t.walkTo );
+		if ( t.pull.x != 0.0 || t.pull.y != 0.0 || t.pull.z != 0.0 )
+		{
+			// The catch-up beyond the walking speed (blocks/tick -> Hammer units/s), capped at one tick's
+			// strongest pull so repeated ticks can't build up speed.
+			Vector vecVel = GetLocomotionInterface()->GetVelocity() + SteveMotionToSource( t.pull ) * 20.0f;
+			const float flMax = 0.4f * 20.0f * STEVE_BLOCK_HU;
+			const float flSpeed = vecVel.Length2D();
+			if ( flSpeed > flMax )
+			{
+				vecVel.x *= flMax / flSpeed;
+				vecVel.y *= flMax / flSpeed;
+			}
+			GetLocomotionInterface()->SetVelocity( vecVel );
+		}
 	}
-	else	// blocks/tick -> Hammer units/s
-		GetLocomotionInterface()->SetVelocity( GetLocomotionInterface()->GetVelocity() + SteveMotionToSource( t.pull ) * 20.0f );
 }
 
 void CSteveMob::UpdateOnRemove( void )
