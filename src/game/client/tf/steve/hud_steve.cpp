@@ -30,6 +30,7 @@
 #include "fmtstr.h"
 #include "filesystem.h"
 #include "menu.h"
+#include "spectatorgui.h"
 
 #include "tier0/valve_minmax_off.h"
 #include "steve/hud.h"
@@ -309,7 +310,7 @@ public:
 		: CHudElement( pElementName ), BaseClass( NULL, "HudSteve" )
 	{
 		SetParent( g_pClientMode->GetViewport() );
-		SetHiddenBits( HIDEHUD_HEALTH );
+		SetHiddenBits( HIDEHUD_MISCSTATUS | HIDEHUD_BUILDING_STATUS );	// the Engineer's building panels' bits: observing hides health, not these
 		m_iIcons = m_iWidgets = -1;
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
 			m_iItems[i] = -1;
@@ -361,7 +362,9 @@ public:
 
 		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
 		// (CHudBuildingStatusContainer::RepositionObjectPanels). Rows overlap by a pixel to share a border.
-		const int gx = (int)XRES( 9 ) / scale, gy = (int)YRES( 9 ) / scale;
+		// Below the spectator GUI's top bar while it's up, as CTFSpectatorGUI::ShowPanel moves the Engineer's panels.
+		const int iTopBar = g_pSpectatorGUI && g_pSpectatorGUI->IsVisible() ? g_pSpectatorGUI->GetTopBarHeight() : 0;
+		const int gx = (int)XRES( 9 ) / scale, gy = ( iTopBar + (int)YRES( 9 ) ) / scale;
 		const int nMobs = (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;
 		for ( int r = 0; r < nRows; ++r )
 		{
@@ -392,7 +395,7 @@ public:
 		}
 
 		// The grid stays up while Steve waits to respawn, like the Engineer's building panels; the rest needs him alive.
-		if ( !pPlayer->IsAlive() )
+		if ( !pPlayer->IsAlive() || gHUD.IsHidden( HIDEHUD_HEALTH ) )	// menus hide the health HUD this way
 			return;
 
 		// Minecraft's crosshair.
