@@ -117,7 +117,8 @@ private:
 	struct SectionCollide_t
 	{
 		steve::BlockPos pos;
-		std::vector< Vector > boxMins, boxMaxs;	// merged solid boxes, Source units (all axis-aligned)
+		std::vector< Vector > boxMins, boxMaxs;	// merged solid boxes, Source units (all axis-aligned), then rail boxes
+		int nSolid;								// boxes [nSolid, end) are rails: hit by bullets, walked through
 		Vector mins, maxs;
 	};
 	CUtlVector< SectionCollide_t > m_Collides;

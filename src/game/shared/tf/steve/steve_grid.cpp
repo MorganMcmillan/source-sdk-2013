@@ -212,12 +212,23 @@ void CSteveGrid::RebuildSections( const steve::BlockPos *pSections, int nCount )
 				m_Collides.FastRemove( i );
 		}
 
-		const std::vector< steve::AABB > boxes = steve::buildSectionCollision( Grid(), pos );
+		std::vector< steve::AABB > boxes = steve::buildSectionCollision( Grid(), pos );
+		const int nSolid = (int)boxes.size();
+		if ( const steve::ChunkSection *pSection = Grid().section( pos ) )
+			for ( int y = 0; y < 16; ++y )
+				for ( int z = 0; z < 16; ++z )
+					for ( int x = 0; x < 16; ++x )
+					{
+						const steve::BlockState state = pSection->getBlockState( x, y, z );
+						if ( state.isRail() )
+							boxes.push_back( state.outlineShape().box->move( { pos.x * 16 + x, pos.y * 16 + y, pos.z * 16 + z } ) );
+					}
 		if ( boxes.empty() )
 			continue;
 
 		SectionCollide_t sc;
 		sc.pos = pos;
+		sc.nSolid = nSolid;
 		sc.mins.Init( FLT_MAX, FLT_MAX, FLT_MAX );
 		sc.maxs.Init( -FLT_MAX, -FLT_MAX, -FLT_MAX );
 		for ( size_t b = 0; b < boxes.size(); ++b )
@@ -280,6 +291,9 @@ bool CSteveGrid::TestCollision( const Ray_t &ray, unsigned int fContentsMask, tr
 	const Vector sweepMins = vecCenter.Min( vecCenter + vecDelta ) - vecExt;
 	const Vector sweepMaxs = vecCenter.Max( vecCenter + vecDelta ) + vecExt;
 
+	// Rails have no collision for movement, but bullets (MASK_SHOT has CONTENTS_HITBOX) hit them.
+	const bool bShot = ray.m_IsRay && ( fContentsMask & CONTENTS_HITBOX );
+
 	bool bStartSolid = false;
 	float flBest = 2.0f;
 	int iBestAxis = 0;
@@ -292,6 +306,8 @@ bool CSteveGrid::TestCollision( const Ray_t &ray, unsigned int fContentsMask, tr
 			continue;
 		for ( int b = 0; b < (int)sc.boxMins.size(); ++b )
 		{
+			if ( b >= sc.nSolid && !bShot )
+				break;
 			const Vector bmin = sc.boxMins[b] - vecExt, bmax = sc.boxMaxs[b] + vecExt;
 			if ( !IsBoxIntersectingBox( sweepMins, sweepMaxs, bmin, bmax ) )
 				continue;
