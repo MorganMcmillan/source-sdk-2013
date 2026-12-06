@@ -61,7 +61,7 @@ ConVar steve_mob_max_hull( "steve_mob_max_hull", "1.25", FCVAR_NOTIFY, "Widest a
 ConVar steve_mob_roar_knockback_max( "steve_mob_roar_knockback_max", "1.5", FCVAR_NOTIFY, "Cap on the ravager's strongKnockback, in blocks per tick (it's 4 / distance squared, unbounded up close)." );
 
 // Each mob's damage scale (steve::MobType order); NULL until the mob is added.
-static ConVar *s_pMobDamageScales[(int)steve::MobType::Count] = { &steve_mob_zombie_damage_scale, &steve_mob_skeleton_damage_scale,
+static ConVar *s_pMobDamageScales[(int)steve::MobType::Total] = { &steve_mob_zombie_damage_scale, &steve_mob_skeleton_damage_scale,
 	&steve_mob_wither_skeleton_damage_scale, &steve_mob_creeper_damage_scale, &steve_mob_vindicator_damage_scale, &steve_mob_ravager_damage_scale,
 	&steve_mob_ghast_damage_scale, &steve_mob_wither_damage_scale };
 
@@ -78,6 +78,7 @@ static const char *SteveMobSoundEvents( steve::MobType type )
 	case steve::MobType::Ravager:			return " ambient hurt death step attack stunned roar ";
 	case steve::MobType::Ghast:				return " ambient hurt death warn shoot ";
 	case steve::MobType::Wither:			return " ambient hurt death shoot spawn break_block ";
+	case steve::MobType::Chicken:			return " ambient hurt death step ";
 	default:								return " ";
 	}
 }
@@ -111,6 +112,7 @@ static float SteveMobMoveHalfWidth( steve::MobType type )
 }
 extern ConVar steve_ignore_nobuild;
 ConVar steve_mob_debug( "steve_mob_debug", "0", FCVAR_CHEAT, "Log mob hits, damage taken and deaths." );
+ConVar steve_mob_jockey_chance( "steve_mob_jockey_chance", "0.05", FCVAR_NOTIFY, "Chance (0 to 1) that a zombie egg raises a chicken jockey: a baby zombie on an invincible chicken, which stays on the map when the baby dies." );
 ConVar steve_mob_spawn_reach( "steve_mob_spawn_reach", "5", FCVAR_NOTIFY, "How far away (in blocks) Steve can place a mob with a spawn egg." );
 
 class CSteveMob;
@@ -233,7 +235,16 @@ public:
 	CSteveMob();
 	virtual ~CSteveMob();
 
-	static CSteveMob *Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner );
+	static CSteveMob *Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby = false );
+	// A chicken jockey (ZombieEntity.finalizeSpawn): a baby zombie seated on a chicken. The zombie picks the targets and the
+	// chicken carries it to them (a vanilla rider drives its mount's navigation); the chicken can't be hurt and stays on the
+	// map when the baby is gone. Returns the baby.
+	static CSteveMob *CreateJockey( const Vector &vecPos, float flYaw, CTFPlayer *pOwner );
+	bool IsBaby( void ) const { return m_bBaby; }
+	bool IsRiding( void ) const { return m_bRiding; }
+	CSteveMob *GetRider( void ) const { return m_hRider.Get(); }
+	bool UpdateRiding( void );	// whether its mount is still under it
+	void RideMount( void );		// ChickenEntity.positionRider
 
 	virtual void Precache( void ) OVERRIDE;
 	virtual void Spawn( void ) OVERRIDE;
@@ -241,7 +252,7 @@ public:
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info ) OVERRIDE;
 	virtual void Event_Killed( const CTakeDamageInfo &info ) OVERRIDE;
 	virtual void UpdateOnRemove( void ) OVERRIDE;
-	virtual Vector EyePosition( void ) OVERRIDE { return GetAbsOrigin() + Vector( 0, 0, Stats().eyeHeight * STEVE_BLOCK_HU ); }
+	virtual Vector EyePosition( void ) OVERRIDE { return GetAbsOrigin() + Vector( 0, 0, ( m_bBaby ? steve::kBabyEyeHeight : Stats().eyeHeight ) * STEVE_BLOCK_HU ); }
 
 	virtual CSteveMobIntention *GetIntentionInterface( void ) const OVERRIDE { return m_pIntention; }
 	virtual CSteveMobLocomotion *GetLocomotionInterface( void ) const OVERRIDE { return m_pLocomotor; }
@@ -314,6 +325,9 @@ private:
 	void TickSounds( void );
 	const char *SoundName( const char *pszEvent ) const;
 
+	CHandle< CSteveMob > m_hMount;			// a jockey's chicken
+	CHandle< CSteveMob > m_hRider;			// a chicken's jockey
+
 	CHandle< CTFPlayer > m_hLeashHolder;
 	CHandle< CRopeKeyframe > m_hLeashRope;
 	bool m_bLeashWalk;
@@ -353,6 +367,8 @@ private:
 	CNetworkVar( float, m_flSwelling );		// creeper: getSwelling (0 until lit)
 	CNetworkVar( int, m_iMobMaxHealth );	// for the target ID's health bar (with m_iHealth)
 	CNetworkVar( bool, m_bCharging );		// ghast: charging a fireball (its open-mouthed face)
+	CNetworkVar( bool, m_bBaby );			// a jockey's zombie: half size, and faster
+	CNetworkVar( bool, m_bRiding );			// and seated on its chicken
 	CNetworkVar( float, m_flSpawnEnd );		// wither: when it finishes spawning (0 once done)
 	CNetworkArray( float, m_flSideHeads, 4 );	// wither: side heads' yaw and pitch relative to the body
 	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_iHealth );	// sent (DT_SteveMob), so changes must be noticed
@@ -370,6 +386,7 @@ LINK_ENTITY_TO_CLASS( steve_vindicator, CSteveMob );
 LINK_ENTITY_TO_CLASS( steve_ravager, CSteveMob );
 LINK_ENTITY_TO_CLASS( steve_ghast, CSteveMob );
 LINK_ENTITY_TO_CLASS( steve_wither, CSteveMob );
+LINK_ENTITY_TO_CLASS( steve_chicken, CSteveMob );
 
 IMPLEMENT_SERVERCLASS_ST( CSteveMob, DT_SteveMob )
 	SendPropInt( SENDINFO( m_nMobType ), 4, SPROP_UNSIGNED ),
@@ -384,6 +401,8 @@ IMPLEMENT_SERVERCLASS_ST( CSteveMob, DT_SteveMob )
 	SendPropInt( SENDINFO( m_iHealth ), -1, SPROP_VARINT | SPROP_CHANGES_OFTEN ),
 	SendPropInt( SENDINFO( m_iMobMaxHealth ), -1, SPROP_VARINT | SPROP_UNSIGNED ),
 	SendPropBool( SENDINFO( m_bCharging ) ),
+	SendPropBool( SENDINFO( m_bBaby ) ),
+	SendPropBool( SENDINFO( m_bRiding ) ),
 	SendPropFloat( SENDINFO( m_flSpawnEnd ), 0, SPROP_NOSCALE ),
 	SendPropArray3( SENDINFO_ARRAY3( m_flSideHeads ), SendPropFloat( SENDINFO_ARRAY( m_flSideHeads ), 0, SPROP_NOSCALE ) ),
 	SendPropEHandle( SENDINFO( m_hTarget ) ),
@@ -402,8 +421,8 @@ float CSteveMobLocomotion::GetRunSpeed( void ) const
 void CSteveMobLocomotion::Update( void )
 {
 	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
-	if ( steve::mobFlies( me->GetMobType() ) )
-		return;
+	if ( steve::mobFlies( me->GetMobType() ) || me->IsRiding() )
+		return;	// a jockey is carried by its chicken (CSteveMob::RideMount)
 	NextBotGroundLocomotion::Update();	// not BaseClass: that is NextBotGroundLocomotion's own, ILocomotion
 }
 
@@ -528,9 +547,14 @@ public:
 		SelectTarget( me );
 		CBaseCombatCharacter *pTarget = me->GetTarget();
 		Vector vecLeashTo;
+		const bool bRiding = me->UpdateRiding();
 		if ( steve::mobFlies( me->GetMobType() ) )
 		{
 			// The ghast and the wither steer themselves in AITick (no nav mesh in the air).
+		}
+		else if ( bRiding )
+		{
+			me->RideMount();	// its chicken does the walking
 		}
 		else if ( me->GetLeashWalkTo( &vecLeashTo ) )
 		{
@@ -611,6 +635,16 @@ private:
 	// kept while it stays in range and has been seen in the last 3 seconds (TargetGoal's memory).
 	void SelectTarget( CSteveMob *me )
 	{
+		if ( me->GetMobType() == steve::MobType::Chicken )
+		{
+			// A jockey's chicken goes where its rider wants (a vanilla rider drives its mount's navigation); alone it wanders.
+			CSteveMob *pRider = me->GetRider();
+			CBaseCombatCharacter *pRiderTarget = pRider && !pRider->IsDying() ? pRider->GetTarget() : NULL;
+			if ( pRiderTarget != me->GetTarget() )
+				m_path.Invalidate();
+			me->SetTarget( pRiderTarget );
+			return;
+		}
 		const float flRange = me->Stats().followRange * STEVE_BLOCK_HU;
 		CBaseCombatCharacter *pCurrent = me->GetTarget();
 		if ( pCurrent && me->IsValidTarget( pCurrent ) && !me->IsRangeGreaterThan( pCurrent, flRange ) )
@@ -769,6 +803,8 @@ CSteveMob::CSteveMob()
 	m_flSwelling = 0.0f;
 	m_iMobMaxHealth = 0;
 	m_bCharging = false;
+	m_bBaby = false;
+	m_bRiding = false;
 	m_flSpawnEnd = 0.0f;
 	for ( int i = 0; i < 4; ++i )
 		m_flSideHeads.Set( i, 0.0f );
@@ -809,7 +845,7 @@ const char *CSteveMob::SoundName( const char *pszEvent ) const
 // Precaches every mob's sounds. Mobs spawn from eggs at runtime, which doesn't run their Precache(), so the grid calls this at level start.
 void SteveMob_PrecacheSounds( void )
 {
-	for ( int i = 0; i < (int)steve::MobType::Count; ++i )
+	for ( int i = 0; i < (int)steve::MobType::Total; ++i )
 	{
 		const steve::MobType type = (steve::MobType)i;
 		CUtlStringList events;
@@ -857,6 +893,11 @@ void CSteveMob::Spawn( void )
 
 	Vector mins, maxs;
 	SteveMobBounds( GetMobType(), mins, maxs );
+	if ( m_bBaby )
+	{
+		mins *= steve::kBabyScale;
+		maxs *= steve::kBabyScale;
+	}
 	SetSize( mins, maxs );
 	CollisionProp()->SetSurroundingBoundsType( USE_OBB_COLLISION_BOUNDS );
 
@@ -873,7 +914,7 @@ void CSteveMob::Spawn( void )
 	}
 	AddFlag( FL_NPC );
 	m_flSpawnTime = gpGlobals->curtime;
-	m_flSpeedAttr = Stats().movementSpeed;
+	m_flSpeedAttr = Stats().movementSpeed * ( m_bBaby ? 1.5f : 1.0f );	// ZombieEntity.SPEED_MODIFIER_BABY: MULTIPLY_BASE 0.5
 	m_vecLastPos = GetAbsOrigin();
 	m_iAmbientSoundTime = -80;	// Mob.getAmbientSoundInterval
 }
@@ -883,7 +924,7 @@ static int s_iSpawnTeam = 0;
 // Set with it: how far steve_spawn_mob reaches, in blocks (a spawn egg uses steve_mob_spawn_reach).
 static float s_flSpawnReach = 0.0f;
 
-CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner )
+CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby )
 {
 	// Over the server's limit: the oldest mob goes.
 	const int nOver = ISteveMobAutoList::AutoList().Count() + 1 - MAX( 1, steve_mob_max.GetInt() );
@@ -904,6 +945,7 @@ CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float f
 	if ( !pMob )
 		return NULL;
 	pMob->m_nMobType = (int)type;
+	pMob->m_bBaby = bBaby && type == steve::MobType::Zombie;
 	pMob->ChangeTeam( s_iSpawnTeam ? s_iSpawnTeam : pOwner ? pOwner->GetTeamNumber() : TEAM_UNASSIGNED );
 	pMob->m_bTeamOverride = s_iSpawnTeam != 0;
 	pMob->SetOwnerEntity( pOwner );
@@ -914,8 +956,47 @@ CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float f
 	return pMob;
 }
 
+CSteveMob *CSteveMob::CreateJockey( const Vector &vecPos, float flYaw, CTFPlayer *pOwner )
+{
+	CSteveMob *pChicken = Create( steve::MobType::Chicken, vecPos, flYaw, pOwner );
+	if ( !pChicken )
+		return NULL;
+	CSteveMob *pBaby = Create( steve::MobType::Zombie, vecPos, flYaw, pOwner, true );
+	if ( !pBaby )
+		return pChicken;	// it couldn't be made: the chicken alone
+	pBaby->m_hMount = pChicken;
+	pChicken->m_hRider = pBaby;
+	pBaby->UpdateRiding();
+	pBaby->RideMount();
+	return pBaby;
+}
+
+bool CSteveMob::UpdateRiding( void )
+{
+	CSteveMob *pMount = m_hMount.Get();
+	m_bRiding = pMount && pMount->IsAlive();
+	return m_bRiding;
+}
+
+// ChickenEntity.positionRider: half the chicken's height up its back and 0.1 blocks behind its middle, facing the way it does.
+void CSteveMob::RideMount( void )
+{
+	CSteveMob *pMount = m_hMount.Get();
+	if ( !pMount )
+		return;
+	const float flYaw = pMount->GetAbsAngles().y;
+	Vector vecForward;
+	AngleVectors( QAngle( 0.0f, flYaw, 0.0f ), &vecForward );
+	SetAbsOrigin( pMount->GetAbsOrigin() - vecForward * ( steve::kChickenRiderBehind * STEVE_BLOCK_HU ) +
+				  Vector( 0.0f, 0.0f, pMount->Stats().height * 0.5f * STEVE_BLOCK_HU ) );
+	SetAbsAngles( QAngle( 0.0f, flYaw, 0.0f ) );
+	SetAbsVelocity( vec3_origin );
+}
+
 bool CSteveMob::ShouldRemove( void ) const
 {
+	if ( GetMobType() == steve::MobType::Chicken )
+		return false;	// it hangs around after its rider, whoever owned it
 	// The owner left, changed team or stopped being Steve.
 	if ( m_bTeamOverride )
 		return false;
@@ -931,8 +1012,8 @@ bool CSteveMob::IsValidTarget( CBaseCombatCharacter *pTarget ) const
 		return false;
 
 	CSteveMob *pMob = dynamic_cast< CSteveMob * >( pTarget );
-	if ( pMob && pMob->IsDying() )
-		return false;
+	if ( pMob && ( pMob->IsDying() || pMob->GetMobType() == steve::MobType::Chicken ) )
+		return false;	// (a chicken can't be hurt, so it isn't worth chasing)
 
 	// Out of reach: in a spawn room, or off the nav mesh (CZombieAttack::IsPotentiallyChaseable).
 	CTFNavArea *pArea = (CTFNavArea *)pTarget->GetLastKnownArea();
@@ -965,6 +1046,8 @@ bool CSteveMob::IsWithinTargetHeight( CBaseEntity *pTarget ) const
 void CSteveMob::AITick( CBaseCombatCharacter *pTarget )
 {
 	TickSounds();
+	if ( GetMobType() == steve::MobType::Chicken )
+		return;	// it never attacks
 	if ( GetMobType() == steve::MobType::Skeleton )
 	{
 		SkeletonTick( pTarget );
@@ -1166,7 +1249,7 @@ void CSteveMob::TickSounds( void )
 	}
 	// Entity.move: a step sound every block walked on the ground.
 	const Vector vecPos = GetAbsOrigin();
-	if ( GetLocomotionInterface()->IsOnGround() )
+	if ( !m_bRiding && GetLocomotionInterface()->IsOnGround() )	// (a rider's chicken makes the steps)
 		m_flWalkDist += ( vecPos - m_vecLastPos ).Length2D() / STEVE_BLOCK_HU;
 	m_vecLastPos = vecPos;
 	if ( m_flWalkDist > m_flNextStep )
@@ -1197,6 +1280,9 @@ int CSteveMob::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		if ( FClassnameIs( pInflictor, "trigger_hurt" ) && dynamic_cast< CFuncTrackTrain * >( pInflictor->GetMoveParent() ) )
 			return 0;
 	}
+	// The chicken outlives its rider (and the map's kill triggers): nothing hurts it.
+	if ( GetMobType() == steve::MobType::Chicken )
+		return 0;
 	// EntityType.WITHER_SKELETON and WITHER are fireImmune.
 	if ( ( GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither ) && ( info.GetDamageType() & DMG_BURN ) )
 		return 0;
@@ -1327,6 +1413,8 @@ void CSteveMob::Event_Killed( const CTakeDamageInfo &info )
 	AnnounceDeath( info );
 	EmitMobSound( "death" );
 	m_flDeathTime = gpGlobals->curtime;
+	m_hMount = NULL;	// a dead jockey falls off its chicken, which carries on without it
+	m_bRiding = false;
 	m_bAggressive = false;
 	m_hTarget = NULL;
 	AddSolidFlags( FSOLID_NOT_SOLID );
@@ -1908,7 +1996,9 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 		return SpawnFail( pPlayer, "no navigation mesh within 2 blocks of (%.0f %.0f %.0f): the mob couldn't walk", vecPos.x, vecPos.y, vecPos.z );
 
 	// Mobs spawned from an egg face away from the player, as they do in Minecraft.
-	if ( !CSteveMob::Create( type, vecPos, pPlayer->EyeAngles().y, pPlayer ) )
+	const bool bJockey = type == steve::MobType::Zombie && RandomFloat( 0.0f, 1.0f ) < steve_mob_jockey_chance.GetFloat();
+	if ( !( bJockey ? CSteveMob::CreateJockey( vecPos, pPlayer->EyeAngles().y, pPlayer )
+					: CSteveMob::Create( type, vecPos, pPlayer->EyeAngles().y, pPlayer ) ) )
 		return SpawnFail( pPlayer, "the %s entity could not be created", steve::mobStats( type ).name );
 	return true;
 }
@@ -1931,7 +2021,7 @@ CON_COMMAND_F( steve_spawn_mob, "steve_spawn_mob <zombie|skeleton|...> [red|blue
 		Msg( "steve_spawn_mob: team must be red or blue, not %s\n", pszTeam );
 		return;
 	}
-	for ( int i = 0; i < (int)steve::MobType::Count; ++i )
+	for ( int i = 0; i < (int)steve::MobType::Total; ++i )
 	{
 		if ( FStrEq( pszName, steve::mobStats( (steve::MobType)i ).name ) )
 		{

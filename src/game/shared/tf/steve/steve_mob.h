@@ -43,6 +43,7 @@ inline const char *SteveMobClassname( steve::MobType type )
 	case steve::MobType::Ravager:			return "steve_ravager";
 	case steve::MobType::Ghast:				return "steve_ghast";
 	case steve::MobType::Wither:			return "steve_wither";
+	case steve::MobType::Chicken:			return "steve_chicken";
 	default:								return "steve_zombie";
 	}
 }

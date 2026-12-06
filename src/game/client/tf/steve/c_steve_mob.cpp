@@ -59,7 +59,7 @@ public:
 private:
 	steve::MobType GetMobType( void ) const
 	{
-		return m_nMobType >= 0 && m_nMobType < (int)steve::MobType::Count ? (steve::MobType)m_nMobType : steve::MobType::Zombie;
+		return m_nMobType >= 0 && m_nMobType < (int)steve::MobType::Total ? (steve::MobType)m_nMobType : steve::MobType::Zombie;
 	}
 
 	int m_nMobType;
@@ -72,6 +72,8 @@ private:
 	float m_flSwelling;
 	int m_iMobMaxHealth;
 	bool m_bCharging;
+	bool m_bBaby;		// a chicken jockey's zombie: half size
+	bool m_bRiding;		// and seated on its chicken
 	float m_flSpawnEnd;
 	float m_flSideHeads[4];
 	EHANDLE m_hTarget;
@@ -98,6 +100,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropInt( RECVINFO( m_iHealth ) ),
 	RecvPropInt( RECVINFO( m_iMobMaxHealth ) ),
 	RecvPropBool( RECVINFO( m_bCharging ) ),
+	RecvPropBool( RECVINFO( m_bBaby ) ),
+	RecvPropBool( RECVINFO( m_bRiding ) ),
 	RecvPropFloat( RECVINFO( m_flSpawnEnd ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_flSideHeads ), RecvPropFloat( RECVINFO( m_flSideHeads[0] ) ) ),
 	RecvPropEHandle( RECVINFO( m_hTarget ) ),
@@ -110,6 +114,7 @@ C_SteveMob::C_SteveMob()
 	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;
 	m_iMobMaxHealth = 0;
 	m_bCharging = false;
+	m_bBaby = m_bRiding = false;
 	m_flSpawnEnd = 0.0f;
 	for ( int i = 0; i < 4; ++i )
 		m_flSideHeads[i] = 0.0f;
@@ -318,6 +323,8 @@ int C_SteveMob::DrawModel( int flags )
 	pose.swelling = m_flSwelling;
 	// The ghast's charging face; the wither growing as it spawns, its shield at half health, its side heads.
 	pose.charging = m_bCharging;
+	pose.baby = m_bBaby;
+	pose.riding = m_bRiding;
 	if ( m_flSpawnEnd > 0.0f )
 		pose.invulnerableTicks = MAX( 0.0f, ( m_flSpawnEnd - flNow ) / STEVE_TICK_INTERVAL );
 	pose.powered = GetMobType() == steve::MobType::Wither && !bDead && GetHealth() <= GetMaxHealth() / 2;
