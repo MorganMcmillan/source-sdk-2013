@@ -618,9 +618,10 @@ private:
 	}
 
 	// Point sampling exactly on a texel edge drops the quad's top row and left column of screen pixels (they
-	// sample the neighbouring texel). Half a screen pixel inside the texel (measured: -1 to -0.5 px render
-	// every GUI pixel whole, 0 and above lose rows) is 0.5 / scale of a texel.
-	static float BiasTexels( int scale ) { return -0.5f / scale; }
+	// sample the neighbouring texel), and a smaller shift leaks the next sprite's edge in. Measured at scale 3:
+	// -0.25 to -0.33 of a texel (-0.75 to -1 screen px) renders every GUI pixel whole, so use the middle. It is
+	// a fraction of a texel, not of a pixel: -0.875 px at scale 4 is only -0.22 and leaked.
+	static float BiasTexels( int ) { return -0.29f; }
 
 	void DrawSprite( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r = 255, int g = 255, int b = 255 )
 	{
