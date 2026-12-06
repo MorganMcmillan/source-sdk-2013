@@ -20,6 +20,7 @@
 #include <vgui_controls/Label.h>
 #include <vgui_controls/Button.h>
 #include <vgui_controls/ProgressBar.h>
+#include <vgui_controls/TextEntry.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -237,11 +238,95 @@ private:
 	float m_flStarted, m_flNextPoll;
 };
 
+bool SteveValidMinecraftName( const char *psz );	// c_steve_skins.cpp
+
+// Asked once, on the first start after the import: which Minecraft account's skin should the Crafter wear?
+static ConVar steve_skin_asked( "steve_skin_asked", "0", FCVAR_ARCHIVE, "Set once the Minecraft username window has been shown." );
+
+class CSteveSkinDialog : public Frame
+{
+	DECLARE_CLASS_SIMPLE( CSteveSkinDialog, Frame );
+
+public:
+	CSteveSkinDialog() : BaseClass( NULL, "SteveSkinDialog" )
+	{
+		SetParent( enginevgui->GetPanel( PANEL_GAMEUIDLL ) );
+		SetTitle( "tf2_steve: your skin", false );
+		SetSizeable( false );
+		SetDeleteSelfOnClose( true );
+		SetSize( 520, 200 );
+
+		Label *pMessage = new Label( this, "message", "What is your Minecraft username? The Crafter will wear that account's skin, with team-coloured armour "
+													  "so everyone can still tell the teams apart. The skin is fetched from Mojang by name; nothing is verified." );
+		pMessage->SetBounds( 20, 40, 480, 60 );
+		pMessage->SetWrap( true );
+		pMessage->SetContentAlignment( Label::a_northwest );
+		m_pName = new TextEntry( this, "name" );
+		m_pName->SetBounds( 20, 105, 480, 24 );
+		m_pName->SetMaximumCharCount( 16 );
+		m_pError = new Label( this, "error", "" );
+		m_pError->SetBounds( 20, 132, 480, 20 );
+		m_pError->SetFgColor( Color( 255, 120, 120, 255 ) );
+		Button *pOk = new Button( this, "ok", "Use this skin", this, "ok" );
+		pOk->SetBounds( 270, 160, 125, 28 );
+		Button *pNo = new Button( this, "no", "No thanks", this, "no" );
+		pNo->SetBounds( 405, 160, 95, 28 );
+
+		// MoveToCenterOfScreen uses the parent's size, which is still 0 here.
+		int sw, sh;
+		surface()->GetScreenSize( sw, sh );
+		SetPos( ( sw - 520 ) / 2, ( sh - 200 ) / 2 );
+		SetVisible( true );
+		Activate();
+		m_pName->RequestFocus();
+	}
+
+	virtual void OnCommand( const char *command ) OVERRIDE
+	{
+		ConVarRef skin( "steve_skin_name" );
+		if ( FStrEq( command, "ok" ) )
+		{
+			char szName[64];
+			m_pName->GetText( szName, sizeof( szName ) );
+			V_StripTrailingWhitespace( szName );
+			if ( !SteveValidMinecraftName( szName ) )
+			{
+				m_pError->SetText( "A Minecraft username is 3 to 16 letters, digits or underscores." );
+				return;
+			}
+			skin.SetValue( szName );
+			Close();
+		}
+		else if ( FStrEq( command, "no" ) )
+		{
+			skin.SetValue( "default" );	// keep the original Steve skin
+			Close();
+		}
+		else
+			BaseClass::OnCommand( command );
+	}
+
+private:
+	TextEntry *m_pName;
+	Label *m_pError;
+};
+
 // Called once from the main menu's OnTick, which only runs when the menu is showing.
 void SteveImport_Check()
 {
-	if ( CommandLine()->FindParm( "-steve_noimport" ) || SteveAssetsImported() )
+	if ( CommandLine()->FindParm( "-steve_noimport" ) )
 		return;
+	if ( SteveAssetsImported() )
+	{
+		// The first start with the assets (the one after the import): ask for a username, unless one is already chosen.
+		if ( !steve_skin_asked.GetBool() )
+		{
+			steve_skin_asked.SetValue( 1 );
+			if ( !ConVarRef( "steve_skin_name" ).GetString()[0] )
+				new CSteveSkinDialog();
+		}
+		return;
+	}
 	new CSteveImportDialog();
 }
 

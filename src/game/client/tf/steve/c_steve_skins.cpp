@@ -57,7 +57,7 @@ static bool SteveIsAlnum( char c ) { return SteveIsDigit( c ) || ( c >= 'a' && c
 ConVar steve_skin_name( "steve_skin_name", "", FCVAR_USERINFO | FCVAR_ARCHIVE, "Minecraft username to take your Crafter skin from, if it differs from your TF2 name. \"default\" is the original Steve skin; empty uses your TF2 name." );
 
 // Minecraft usernames: 3 to 16 of letters, digits and underscores.
-static bool SteveValidMinecraftName( const char *psz )
+bool SteveValidMinecraftName( const char *psz )
 {
 	const int n = V_strlen( psz );
 	if ( n < 3 || n > 16 )
