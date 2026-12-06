@@ -983,6 +983,7 @@ public:
 		const float flLeft = m_flSteveCooldownEnd[iSlot] - gpGlobals->curtime;
 		return flLeft <= 0.0f ? 0.0f : MIN( 1.0f, flLeft / m_flSteveCooldownLength[iSlot] );
 	}
+	float GetSteveCooldownLength( int iSlot ) const { return iSlot >= 0 && iSlot < STEVE_COOLDOWN_COUNT ? m_flSteveCooldownLength[iSlot] : 0.0f; }
 	const char *GetSteveSkinName() const { return m_szSteveSkinName; }
 private:
 	char m_szSteveSkinName[17];

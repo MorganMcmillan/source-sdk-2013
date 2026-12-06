@@ -303,7 +303,7 @@ public:
 		: CHudElement( pElementName ), BaseClass( NULL, "HudSteve" )
 	{
 		SetParent( g_pClientMode->GetViewport() );
-		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD );
+		SetHiddenBits( HIDEHUD_HEALTH );
 		m_iIcons = m_iWidgets = -1;
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
 			m_iItems[i] = -1;
@@ -329,7 +329,9 @@ public:
 	virtual bool ShouldDraw() OVERRIDE
 	{
 		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
-		return ( steve_hud.GetBool() || ( pPlayer && pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) ) && pPlayer && pPlayer->IsAlive() && CHudElement::ShouldDraw();
+		if ( !pPlayer || pPlayer->GetObserverMode() == OBS_MODE_FREEZECAM || pPlayer->GetTeamNumber() <= TEAM_SPECTATOR )
+			return false;
+		return ( steve_hud.GetBool() || pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) && CHudElement::ShouldDraw();
 	}
 
 	virtual void OnThink() OVERRIDE
@@ -350,6 +352,42 @@ public:
 		while ( sw / ( scale + 1 ) >= 320 && sh / ( scale + 1 ) >= 240 )
 			++scale;
 		const int w = sw / scale, h = sh / scale;
+
+		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
+		// (CHudBuildingStatusContainer::RepositionObjectPanels). Rows overlap by a pixel to share a border.
+		const int gx = (int)XRES( 9 ) / scale, gy = (int)YRES( 9 ) / scale;
+		const int nMobs = (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;
+		for ( int r = 0; r < nRows; ++r )
+		{
+			DrawSprite( m_iWidgets, scale, gx, gy + 21 * r, 0, 0, 81, 22 );		// the hotbar's first four cells
+			DrawSprite( m_iWidgets, scale, gx + 81, gy + 21 * r, 181, 0, 1, 22 );	// and its right edge
+		}
+		// Shortest cooldown first. The lengths are the server's ConVars (networked), so this follows any change to them.
+		int order[ (int)steve::MobType::Count ];
+		for ( int i = 0; i < nMobs; ++i )
+		{
+			int j = i;	// insertion sort; stable, so equal (or not yet networked) lengths keep MobType order
+			for ( ; j > 0 && pPlayer->GetSteveCooldownLength( 3 + order[j - 1] ) > pPlayer->GetSteveCooldownLength( 3 + i ); --j )
+				order[j] = order[j - 1];
+			order[j] = i;
+		}
+		for ( int n = 0; n < nMobs; ++n )
+		{
+			const int i = order[n];
+			const int x = gx + 3 + 20 * ( n % 4 ), y = gy + 3 + 21 * ( n / 4 );
+			const int iTexture = m_iItems[ (int)SteveEggItem( i ) ];
+			if ( iTexture != -1 )
+			{
+				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+				vgui::surface()->DrawSetTexture( iTexture );
+				vgui::surface()->DrawTexturedRect( x * scale, y * scale, ( x + 16 ) * scale, ( y + 16 ) * scale );
+			}
+			DrawCooldown( x, y, scale, pPlayer->GetSteveCooldownFraction( 3 + i ) );
+		}
+
+		// The grid stays up while Steve waits to respawn, like the Engineer's building panels; the rest needs him alive.
+		if ( !pPlayer->IsAlive() )
+			return;
 
 		// Minecraft's crosshair.
 		DrawSprite( m_iIcons, scale, w / 2 - 7, h / 2 - 7, 0, 0, 15, 15 );
@@ -399,28 +437,6 @@ public:
 			char text[16];
 			V_snprintf( text, ARRAYSIZE( text ), "%d", count );
 			DrawMcText( text, slot.x + 19 - 2 - TextWidth( text ), slot.y + 6 + 3, count > 0 ? 0xFFFFFF : 0xFF5555, 255, scale, true );
-		}
-
-		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
-		// (CHudBuildingStatusContainer::RepositionObjectPanels). Rows overlap by a pixel to share a border.
-		const int gx = (int)XRES( 9 ) / scale, gy = (int)YRES( 9 ) / scale;
-		const int nMobs = (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;
-		for ( int r = 0; r < nRows; ++r )
-		{
-			DrawSprite( m_iWidgets, scale, gx, gy + 21 * r, 0, 0, 81, 22 );		// the hotbar's first four cells
-			DrawSprite( m_iWidgets, scale, gx + 81, gy + 21 * r, 181, 0, 1, 22 );	// and its right edge
-		}
-		for ( int i = 0; i < nMobs; ++i )
-		{
-			const int x = gx + 3 + 20 * ( i % 4 ), y = gy + 3 + 21 * ( i / 4 );
-			const int iTexture = m_iItems[ (int)SteveEggItem( i ) ];
-			if ( iTexture != -1 )
-			{
-				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-				vgui::surface()->DrawSetTexture( iTexture );
-				vgui::surface()->DrawTexturedRect( x * scale, y * scale, ( x + 16 ) * scale, ( y + 16 ) * scale );
-			}
-			DrawCooldown( x, y, scale, pPlayer->GetSteveCooldownFraction( 3 + i ) );
 		}
 
 		// Experience bar (IngameGui.renderExpBar): the round score stands in for the level, over an empty bar.
