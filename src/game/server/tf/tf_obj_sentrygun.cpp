@@ -1117,6 +1117,10 @@ bool CObjectSentrygun::ValidTargetBot( CBaseCombatCharacter *pBot, const Vector 
 	if ( pBot->IsPlayer() )
 		return false;
 
+	// A Crafter's chicken jockey mount can't be hurt, so shooting at it is wasted ammo.
+	if ( FClassnameIs( pBot, "steve_chicken" ) )
+		return false;
+
 	// Don't want to shoot bots that are dead, on the same team, or aren't solid (they won't take damage anyway)
 	if  ( !pBot->IsAlive() || pBot->InSameTeam( this ) || pBot->IsSolidFlagSet( FSOLID_NOT_SOLID ) )
 		return false;

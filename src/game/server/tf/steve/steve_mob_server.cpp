@@ -995,8 +995,6 @@ void CSteveMob::RideMount( void )
 
 bool CSteveMob::ShouldRemove( void ) const
 {
-	if ( GetMobType() == steve::MobType::Chicken )
-		return false;	// it hangs around after its rider, whoever owned it
 	// The owner left, changed team or stopped being Steve.
 	if ( m_bTeamOverride )
 		return false;
