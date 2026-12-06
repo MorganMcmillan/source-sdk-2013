@@ -102,7 +102,10 @@ static inline Vector SteveVecToSource( const steve::Vec3d &v )
 static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPitch = PITCH_NORM )
 {
 	if ( soundemitterbase->GetSoundIndex( pszSound ) == -1 )
-		return;	// assets not extracted; stay quiet
+	{
+		Msg( "steve: no soundscript entry for %s (assets not extracted, or not in game_sounds_steve.txt)\n", pszSound );
+		return;
+	}
 	CPASAttenuationFilter filter( vecPos, pszSound );
 	EmitSound_t ep;
 	ep.m_pSoundName = pszSound;
@@ -112,7 +115,7 @@ static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPit
 		ep.m_nPitch = iPitch;
 		ep.m_nFlags |= SND_CHANGE_PITCH;
 	}
-	CBaseEntity::EmitSound( filter, CSteveGrid::Get() ? CSteveGrid::Get()->entindex() : 0, ep );
+	CBaseEntity::EmitSound( filter, 0, ep );	// entity 0 places it at ep.m_pOrigin; the grid entity sits at the world origin, so its index put every sound there
 }
 
 static const char *BreakSound( steve::BlockState s )
