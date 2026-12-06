@@ -884,6 +884,55 @@ public:
 	virtual int DrawModel( int flags ) OVERRIDE;
 };
 
+// Quads of an axis-aligned box in grid space, using tmpl's material and texture.
+static void SteveAddBox( const steve::Quad &tmpl, const float lo[3], const float hi[3], std::vector< steve::Quad > &out )
+{
+	for ( int k = 0; k < 3; ++k )
+	{
+		const int i = ( k + 1 ) % 3, j = ( k + 2 ) % 3;
+		for ( int side = 0; side < 2; ++side )
+		{
+			const float c = side ? hi[k] : lo[k];
+			const float corner[4][2] = { { lo[i], lo[j] }, { hi[i], lo[j] }, { hi[i], hi[j] }, { lo[i], hi[j] } };
+			steve::Quad q = tmpl;
+			for ( int v = 0; v < 4; ++v )
+			{
+				float p[3];
+				p[k] = c;
+				p[i] = corner[v][0];
+				p[j] = corner[v][1];
+				q.v[v].x = p[0];
+				q.v[v].y = p[1];
+				q.v[v].z = p[2];
+			}
+			out.push_back( q );
+		}
+	}
+}
+
+// The cell's twelve edges as thin bars, so the placement preview is an outline rather than a solid block.
+static void SteveCellOutline( const steve::BlockPos &cell, const steve::Quad &tmpl, std::vector< steve::Quad > &out )
+{
+	const float t = 0.25f / STEVE_BLOCK_HU;	// half the bar's width: 0.5 HU across
+	const float base[3] = { (float)cell.x, (float)cell.y, (float)cell.z };
+	for ( int a = 0; a < 3; ++a )
+	{
+		const int b = ( a + 1 ) % 3, c = ( a + 2 ) % 3;
+		for ( int ob = 0; ob < 2; ++ob )
+			for ( int oc = 0; oc < 2; ++oc )
+			{
+				float lo[3], hi[3];
+				lo[a] = base[a];
+				hi[a] = base[a] + 1.0f;
+				lo[b] = base[b] + ob - t;
+				hi[b] = base[b] + ob + t;
+				lo[c] = base[c] + oc - t;
+				hi[c] = base[c] + oc + t;
+				SteveAddBox( tmpl, lo, hi, out );
+			}
+	}
+}
+
 int C_StevePlaceGhost::DrawModel( int flags )
 {
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
@@ -914,18 +963,12 @@ int C_StevePlaceGhost::DrawModel( int flags )
 	if ( Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope ) != steve::PlaceResult::Placed )
 		return 0;
 
+	std::vector< steve::Quad > block;
+	steve::appendBlockQuads( NULL, cell, state, block );
+	if ( block.empty() )
+		return 0;
 	std::vector< steve::Quad > quads;
-	steve::appendBlockQuads( NULL, cell, state, quads );
-	// Grow it a hair about the cell centre so it doesn't z-fight with neighbouring blocks or the floor.
-	const float cx = cell.x + 0.5f, cy = cell.y + 0.5f, cz = cell.z + 0.5f, k = 1.004f;
-	for ( size_t i = 0; i < quads.size(); ++i )
-		for ( int v = 0; v < 4; ++v )
-		{
-			steve::MeshVertex &mv = quads[i].v[v];
-			mv.x = cx + ( mv.x - cx ) * k;
-			mv.y = cy + ( mv.y - cy ) * k;
-			mv.z = cz + ( mv.z - cz ) * k;
-		}
+	SteveCellOutline( cell, block[0], quads );
 	IMaterial *pWhite = materials->FindMaterial( "steve/place_ghost", TEXTURE_GROUP_OTHER );
 	SteveDrawQuads( quads, SteveCellCenter( cell ), 1.0f, pWhite );
 	return 1;
