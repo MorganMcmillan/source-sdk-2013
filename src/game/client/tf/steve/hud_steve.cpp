@@ -627,11 +627,12 @@ private:
 			m_iFont = LoadTexture( "vgui/steve/font_ascii" );
 		if ( !m_bWidthsLoaded )
 			LoadFontWidths();
-		// Icons by steve::HeldItem. Wool and the fire charge show the player's team colour.
+		// Icons by steve::HeldItem. Wool, TNT and the fire charge show the player's team colour.
 		const int iTeam = pPlayer->GetTeamNumber();
 		const char *pszWool = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/blue_wool" : "vgui/steve/items/red_wool";
 		const char *pszFireCharge = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/fire_charge_blu" : "vgui/steve/items/fire_charge_red";
-		const char *pszItems[kNumItems] = { pszWool, "vgui/steve/items/rail", "vgui/steve/items/tnt_side",
+		const char *pszTnt = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/tnt_side_blu" : "vgui/steve/items/tnt_side";
+		const char *pszItems[kNumItems] = { pszWool, "vgui/steve/items/rail", pszTnt,
 											"vgui/steve/items/flint_and_steel", "vgui/steve/items/minecart",
 											"vgui/steve/items/sword", "vgui/steve/items/bow", "vgui/steve/items/crossbow",
 											"vgui/steve/items/rail", "vgui/steve/items/rail",
@@ -643,7 +644,7 @@ private:
 											"vgui/steve/items/lead" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
-			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::FireCharge;	// team-coloured
+			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured
 			if ( m_iItems[i] == -1 || ( bWool && iTeam != m_iWoolTeam ) )
 				m_iItems[i] = LoadTexture( pszItems[i] );
 		}
