@@ -85,6 +85,7 @@ COMPILE_TIME_ASSERT( 3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT );	/
 extern bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type );
 extern bool SteveServer_LeashUse( CTFPlayer *pPlayer );
 extern void SteveServer_DropLeashes( CTFPlayer *pPlayer );
+extern int SteveServer_CountMobs( CTFPlayer *pPlayer, int iMob );
 
 // What the held hotbar slot does, given this life's loadout.
 enum SteveHeld_t { STEVE_HELD_NONE, STEVE_HELD_BOW, STEVE_HELD_CROSSBOW, STEVE_HELD_SWORD,
@@ -1147,6 +1148,8 @@ public:
 			// Every egg's cooldown, for the HUD's egg grid.
 			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
 				pPlayer->SetSteveCooldown( 3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat() );
+			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
+				pPlayer->SetSteveMobCount( iMob, SteveServer_CountMobs( pPlayer, iMob ) );
 			pPlayer->SetSteveCrossbowLoaded( w.bCrossbowLoaded );
 			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
 			if ( held != STEVE_HELD_LEAD )

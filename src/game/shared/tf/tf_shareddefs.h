@@ -202,6 +202,7 @@ enum
 
 // Steve's networked cooldowns: hotbar slots 1-3 (index 0-2), then one per steve::MobType's egg (index 3+).
 #define STEVE_COOLDOWN_COUNT	11
+#define STEVE_MOB_TYPES		8	// steve::MobType::Count
 
 enum ETFClass
 {

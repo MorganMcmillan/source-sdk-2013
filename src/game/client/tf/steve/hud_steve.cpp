@@ -311,7 +311,7 @@ public:
 	{
 		SetParent( g_pClientMode->GetViewport() );
 		SetHiddenBits( HIDEHUD_MISCSTATUS | HIDEHUD_BUILDING_STATUS );	// the Engineer's building panels' bits: observing hides health, not these
-		m_iIcons = m_iWidgets = -1;
+		m_iIcons = m_iIconsBlu = m_iWidgets = -1;
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
 			m_iItems[i] = -1;
 		m_iWoolTeam = -1;
@@ -392,6 +392,13 @@ public:
 				vgui::surface()->DrawTexturedRect( x * scale, y * scale, ( x + 16 ) * scale, ( y + 16 ) * scale );
 			}
 			DrawCooldown( x, y, scale, pPlayer->GetSteveCooldownFraction( 3 + i ) );
+			// Alive mobs of this type, in the corner like a stack count; nothing at 0.
+			if ( const int nAlive = pPlayer->GetSteveMobCount( i ) )
+			{
+				char szCount[16];
+				V_snprintf( szCount, sizeof( szCount ), "%d", nAlive );
+				DrawMcText( szCount, x + 17 - TextWidth( szCount ), y + 9, 0xFFFFFF, 255, scale, true );
+			}
 		}
 
 		// The grid stays up while Steve waits to respawn, like the Engineer's building panels; the rest needs him alive.
@@ -494,7 +501,7 @@ public:
 		const std::vector< steve::hud::HeartIcon > hearts = steve::hud::layoutHealth( w, h, state );
 		// Minecraft overlaps hearts by a pixel (8 px steps for 9 px sprites), so the neighbours share an outline.
 		for ( size_t i = 0; i < hearts.size(); ++i )
-			DrawSprite( m_iIcons, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
+			DrawSprite( pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? m_iIconsBlu : m_iIcons, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
 	}
 
 private:
@@ -615,7 +622,7 @@ private:
 		vgui::surface()->DrawSetColor( r, g, b, 255 );
 		vgui::surface()->DrawSetTexture( texture );
 		vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + sw ) * scale, ( y + sh ) * scale,
-											  ( u + 0.1f ) / 256.0f, ( v + 0.1f ) / 256.0f, ( u + sw - 0.45f ) / 256.0f, ( v + sh - 0.45f ) / 256.0f );
+											  u / 256.0f, v / 256.0f, ( u + sw ) / 256.0f, ( v + sh ) / 256.0f );
 	}
 
 	int LoadTexture( const char *pszMaterial )
@@ -652,6 +659,8 @@ private:
 	{
 		if ( m_iIcons == -1 )
 			m_iIcons = LoadTexture( "vgui/steve/icons" );
+		if ( m_iIconsBlu == -1 )
+			m_iIconsBlu = LoadTexture( "vgui/steve/icons_blu" );
 		if ( m_iWidgets == -1 )
 			m_iWidgets = LoadTexture( "vgui/steve/widgets" );
 		if ( m_iFont == -1 )
@@ -683,7 +692,7 @@ private:
 	}
 
 	static const int kNumItems = steve::kHeldItemCount;
-	int m_iIcons, m_iWidgets;
+	int m_iIcons, m_iIconsBlu, m_iWidgets;
 	int m_iItems[kNumItems];
 	int m_iWoolTeam;
 	int m_iFont;

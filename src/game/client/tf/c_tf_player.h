@@ -983,12 +983,14 @@ public:
 		const float flLeft = m_flSteveCooldownEnd[iSlot] - gpGlobals->curtime;
 		return flLeft <= 0.0f ? 0.0f : MIN( 1.0f, flLeft / m_flSteveCooldownLength[iSlot] );
 	}
+	int GetSteveMobCount( int iMob ) const { return iMob >= 0 && iMob < STEVE_MOB_TYPES ? m_nSteveMobCount[iMob] : 0; }
 	float GetSteveCooldownLength( int iSlot ) const { return iSlot >= 0 && iSlot < STEVE_COOLDOWN_COUNT ? m_flSteveCooldownLength[iSlot] : 0.0f; }
 	const char *GetSteveSkinName() const { return m_szSteveSkinName; }
 	bool IsSteveCrossbowLoaded() const { return m_bSteveCrossbowLoaded; }
 private:
 	char m_szSteveSkinName[17];
 	bool m_bSteveCrossbowLoaded;
+	int m_nSteveMobCount[STEVE_MOB_TYPES];
 	float m_flSteveCooldownEnd[STEVE_COOLDOWN_COUNT];
 	float m_flSteveCooldownLength[STEVE_COOLDOWN_COUNT];
 };

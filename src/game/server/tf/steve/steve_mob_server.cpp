@@ -1893,6 +1893,19 @@ bool SteveServer_LeashUse( CTFPlayer *pPlayer )
 }
 
 // Putting the lead away lets every mob go.
+// How many live mobs of steve::MobType iMob the player owns, for the HUD's egg grid.
+int SteveServer_CountMobs( CTFPlayer *pPlayer, int iMob )
+{
+	int n = 0;
+	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+	{
+		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[i] );
+		if ( pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsDying() && !pMob->IsMarkedForDeletion() )
+			++n;
+	}
+	return n;
+}
+
 void SteveServer_DropLeashes( CTFPlayer *pPlayer )
 {
 	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
