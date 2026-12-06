@@ -43,7 +43,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar steve_mob_speed_scale( "steve_mob_speed_scale", "1", FCVAR_NOTIFY, "Scale on mobs' Minecraft walking speed (a zombie walks about 112 Hammer units a second)." );
-ConVar steve_mob_max( "steve_mob_max", "24", FCVAR_NOTIFY, "Most of Steve's mobs alive on the server at once; spawning past it removes the oldest." );
+ConVar steve_mob_max( "steve_mob_max", "32", FCVAR_NOTIFY, "Most of Steve's mobs alive on the server at once; spawning past it removes the oldest." );
 ConVar steve_mob_knockback_scale( "steve_mob_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the knockback a mob's hit gives (Minecraft's LivingEntity.knockback, strength 0.4)." );
 ConVar steve_mob_zombie_damage_scale( "steve_mob_zombie_damage_scale", "1", FCVAR_NOTIFY, "Scale on a zombie's hit (Minecraft's 3 half-hearts, scaled like Steve's hearts: 24)." );
 ConVar steve_mob_skeleton_damage_scale( "steve_mob_skeleton_damage_scale", "1", FCVAR_NOTIFY, "Scale on a skeleton's arrows (Minecraft's 3-4 half-hearts at full draw, scaled like Steve's hearts)." );

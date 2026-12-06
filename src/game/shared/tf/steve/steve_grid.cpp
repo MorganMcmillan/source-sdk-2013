@@ -70,7 +70,7 @@ Vector Steve_DuckView( const CBaseEntity *pEnt, const Vector &vecDefault )
 // Metal costs (design doc prototype values; TBD). Replicated for the HUD's item counts.
 ConVar steve_cost_wool( "steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block." );
 ConVar steve_cost_rail( "steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail." );
-ConVar steve_cost_tnt( "steve_cost_tnt", "8", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT." );
+ConVar steve_cost_tnt( "steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT." );
 
 IMPLEMENT_NETWORKCLASS_ALIASED( SteveGrid, DT_SteveGrid )
 
