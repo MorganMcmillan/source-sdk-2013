@@ -415,7 +415,10 @@ float CSteveMobLocomotion::GetRunSpeed( void ) const
 	// blocks per tick -> Hammer units per second
 	// The attack goal's speed modifier while it has a target (the wither skeleton's 1.2).
 	const float flModifier = me->GetTarget() ? me->Stats().chaseModifier : 1.0f;
-	return steve::mobGroundSpeed( me->GetSpeedAttribute(), flModifier ) * 20.0f * STEVE_BLOCK_HU * me->GetMoveScale() * steve_mob_speed_scale.GetFloat();
+	// A jockey's chicken walks at its baby zombie's speed (0.345), not its own 0.25.
+	const CSteveMob *pRider = me->GetRider();
+	const float flAttr = pRider && !pRider->IsDying() ? pRider->GetSpeedAttribute() : me->GetSpeedAttribute();
+	return steve::mobGroundSpeed( flAttr, flModifier ) * 20.0f * STEVE_BLOCK_HU * me->GetMoveScale() * steve_mob_speed_scale.GetFloat();
 }
 
 void CSteveMobLocomotion::Update( void )
