@@ -995,6 +995,9 @@ static void SteveMineStep( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	{
 		w.bMining = false;
 		w.flMineDelayUntil = gpGlobals->curtime + 5 * STEVE_TICK_INTERVAL;
+		// Mining a block gives its metal back (TNT excepted: it's the one block that can be set off for value).
+		if ( state.type() != steve::BlockType::Tnt )
+			pPlayer->GiveAmmo( Steve_CostOf( state ), TF_AMMO_METAL, true );
 	}
 }
 
