@@ -798,6 +798,7 @@ int C_SteveHandEntity::DrawModel( int flags )
 		pose.swingProgress = flSwing;
 		pose.equipProgress = 0.0f;
 		pose.drawTicks = ( item == steve::HeldItem::Bow || item == steve::HeldItem::Crossbow ) ? (float)SteveDrawTicks() : -1.0f;
+		pose.crossbowLoaded = item == steve::HeldItem::Crossbow && pPlayer->IsSteveCrossbowLoaded();
 		steve::appendHeldItemQuads( item, SteveTeamColor( pPlayer->GetTeamNumber() ), pose, quads );
 	}
 	SteveApplyHandBob( quads, pPlayer );

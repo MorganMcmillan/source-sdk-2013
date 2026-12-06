@@ -1566,8 +1566,10 @@ public:
 	}
 	// The Minecraft name the player picked with steve_skin_name ("" = use the player name); validated by the caller.
 	void SetSteveSkinName( const char *psz ) { Q_strncpy( m_szSteveSkinName.GetForModify(), psz, 17 ); }
+	void SetSteveCrossbowLoaded( bool b ) { m_bSteveCrossbowLoaded = b; }
 private:
 	CNetworkString( m_szSteveSkinName, 17 );
+	CNetworkVar( bool, m_bSteveCrossbowLoaded );
 	CNetworkArray( float, m_flSteveCooldownEnd, STEVE_COOLDOWN_COUNT );
 	CNetworkArray( float, m_flSteveCooldownLength, STEVE_COOLDOWN_COUNT );
 

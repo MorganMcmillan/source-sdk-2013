@@ -764,7 +764,9 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 	if ( keynum == MOUSE_RIGHT )
 	{
 		// Placing and casting swing the arm; drawing a bow does not.
-		const bool bDrawn = SteveItemIsDrawn( SteveHeldItem() );
+		C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
+		const bool bDrawn = SteveItemIsDrawn( SteveHeldItem() ) &&
+			!( SteveHeldItem() == steve::HeldItem::Crossbow && pLocal && pLocal->IsSteveCrossbowLoaded() );	// a loaded crossbow fires
 		if ( down && !bDrawn )
 			s_flSteveSwingStart = gpGlobals->curtime;
 		if ( bDrawn )

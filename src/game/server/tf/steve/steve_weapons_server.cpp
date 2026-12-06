@@ -14,7 +14,8 @@
 //   left click   hold to break the block you're looking at (as if holding shears or an iron
 //                pickaxe); with the sword it swings instead (cooldown scales damage, swings in the air are full crits)
 //   right click  TNT, wool and rails are placed (held, it repeats); flint and steel lights the TNT or block face you aim at; bow: hold to draw, release to shoot
-//                (a full draw is a crit arrow); crossbow: hold 25 ticks then release for three arrows;
+//                (a full draw is a crit arrow); crossbow: hold 25 ticks then release to load it, right click again for three arrows
+//                (it stays loaded while another slot is held);
 //                ender pearl: throw it and teleport where it lands (1 s cooldown, 5 half-hearts of fall damage);
 //                ghast fireball: an accelerating fireball that explodes on contact (1 s cooldown). Only a
 //                Pyro's airblast reflects it.
@@ -657,6 +658,7 @@ struct SteveWeaponState_t
 	int iSlot;
 	bool bPrimary, bSecondary;
 	float flDrawStart;			// bow draw / crossbow load start, 0 when not drawing
+	bool bCrossbowLoaded;		// CrossbowItem.isCharged: a bolt is in, the next right click fires
 	float flLastSwing;
 	float flNextPearl;
 	float flNextFireball;
@@ -919,10 +921,20 @@ static void SteveBowUp( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	}
 	else if ( held == STEVE_HELD_CROSSBOW )
 	{
-		if ( steve::crossbowChargeForTime( ticks ) < 1.0f || !SteveSpendArrows( pPlayer, TF_AMMO_SECONDARY ) )
+		// CrossbowItem.onPlayerStoppedUsing: a full charge loads it (and takes the ammo); firing is the next click.
+		if ( w.bCrossbowLoaded || steve::crossbowChargeForTime( ticks ) < 1.0f || !SteveSpendArrows( pPlayer, TF_AMMO_SECONDARY ) )
 			return;
-		SteveShootArrows( pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3 );
+		w.bCrossbowLoaded = true;
+		pPlayer->EmitSound( "Steve.item.crossbow.loading_end" );
 	}
+}
+
+// CrossbowItem.onItemRightClick on a charged crossbow: fire, and it's empty again.
+static void SteveCrossbowFire( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+{
+	w.bCrossbowLoaded = false;
+	SteveShootArrows( pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3 );
+	pPlayer->EmitSound( "Steve.item.crossbow.shoot" );
 }
 
 static void StevePlaceSlot( CTFPlayer *pPlayer, SteveWeaponState_t &w )
@@ -955,6 +967,8 @@ static void SteveSecondaryDown( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 		StevePlaceSlot( pPlayer, w );
 	else if ( SteveServer_RideRail( pPlayer ) )
 		return;
+	else if ( held == STEVE_HELD_CROSSBOW && w.bCrossbowLoaded )
+		SteveCrossbowFire( pPlayer, w );
 	else if ( held == STEVE_HELD_BOW || held == STEVE_HELD_CROSSBOW )
 		SteveBowDown( pPlayer, w );
 	else if ( held == STEVE_HELD_PEARL )
@@ -1099,6 +1113,7 @@ public:
 				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;
 				s_Weapon[i].bMining = false;
 				s_Weapon[i].flDrawStart = 0.0f;
+				s_Weapon[i].bCrossbowLoaded = false;
 				continue;
 			}
 			SteveWeaponState_t &w = s_Weapon[i];
@@ -1132,6 +1147,7 @@ public:
 			// Every egg's cooldown, for the HUD's egg grid.
 			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
 				pPlayer->SetSteveCooldown( 3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat() );
+			pPlayer->SetSteveCrossbowLoaded( w.bCrossbowLoaded );
 			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
 			if ( held != STEVE_HELD_LEAD )
 				SteveServer_DropLeashes( pPlayer );	// putting the lead away lets every mob go
