@@ -500,8 +500,9 @@ public:
 		UpdateBlink( state );
 		const std::vector< steve::hud::HeartIcon > hearts = steve::hud::layoutHealth( w, h, state );
 		// Minecraft overlaps hearts by a pixel (8 px steps for 9 px sprites), so the neighbours share an outline.
+		const int iHeartSheet = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? m_iIconsBlu : m_iIcons;
 		for ( size_t i = 0; i < hearts.size(); ++i )
-			DrawSprite( pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? m_iIconsBlu : m_iIcons, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
+			DrawSprite( iHeartSheet, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
 	}
 
 private:
@@ -554,6 +555,7 @@ private:
 	{
 		if ( m_iFont == -1 )
 			return;
+		const float flBias = BiasTexels( scale );
 		if ( bShadow )
 			DrawMcText( psz, x + 1, y + 1, ( rgb & 0xFCFCFC ) >> 2, alpha, scale, false );
 		vgui::surface()->DrawSetColor( ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha );
@@ -566,7 +568,7 @@ private:
 				// font_ascii: 8x8 glyphs 16 apart on a 256x256 sheet (tools/extract_minecraft_assets.py).
 				const float u = ( c % 16 ) * 16 / 256.0f, v = ( c / 16 ) * 16 / 256.0f;
 				vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + 8 ) * scale, ( y + 8 ) * scale,
-													  u, v, u + 8 / 256.0f, v + 8 / 256.0f );
+													  u + flBias / 256.0f, v + flBias / 256.0f, u + ( 8 + flBias ) / 256.0f, v + ( 8 + flBias ) / 256.0f );
 			}
 			x += m_Advances[c];
 		}
@@ -615,14 +617,20 @@ private:
 		state.highlight = m_iHealthBlinkTime > state.tickCount && ( m_iHealthBlinkTime - state.tickCount ) / 3 % 2 == 1;
 	}
 
+	// Point sampling exactly on a texel edge drops the quad's top row and left column of screen pixels (they
+	// sample the neighbouring texel). Half a screen pixel inside the texel (measured: -1 to -0.5 px render
+	// every GUI pixel whole, 0 and above lose rows) is 0.5 / scale of a texel.
+	static float BiasTexels( int scale ) { return -0.5f / scale; }
+
 	void DrawSprite( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r = 255, int g = 255, int b = 255 )
 	{
 		if ( texture == -1 )
 			return;
+		const float flBias = BiasTexels( scale );
 		vgui::surface()->DrawSetColor( r, g, b, 255 );
 		vgui::surface()->DrawSetTexture( texture );
 		vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + sw ) * scale, ( y + sh ) * scale,
-											  u / 256.0f, v / 256.0f, ( u + sw ) / 256.0f, ( v + sh ) / 256.0f );
+											  ( u + flBias ) / 256.0f, ( v + flBias ) / 256.0f, ( u + sw + flBias ) / 256.0f, ( v + sh + flBias ) / 256.0f );
 	}
 
 	int LoadTexture( const char *pszMaterial )
