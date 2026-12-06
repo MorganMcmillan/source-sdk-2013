@@ -5,6 +5,19 @@
 // The icons (materials/backpack/steve) are made by tools/extract_minecraft_assets.py.
 "items_steve"
 {
+	"attributes"
+	{
+		"60000"
+		{
+			"name"	"steve includes flint and steel"
+			"attribute_class"	"steve_includes_flint"
+			"description_string"	"#Steve_Attr_Flint"
+			"description_format"	"value_is_additive"
+			"hidden"	"0"
+			"effect_type"	"positive"
+			"stored_as_integer"	"1"
+		}
+	}
 	"items"
 	{
 		"60000"
@@ -174,6 +187,54 @@
 			"tags"
 			{
 				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"steve includes flint and steel"
+				{
+					"attribute_class"	"steve_includes_flint"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60011"
+		{
+			"name"	"Steve Rails"
+			"item_class"	"tf_weapon_steve_rail"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Rail"
+			"item_name"	"#Steve_Item_Rail"
+			"item_description"	"#Steve_Item_Rail_Desc"
+			"item_slot"	"secondary"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/rail"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
 			}
 			"used_by_classes"
 			{

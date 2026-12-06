@@ -62,7 +62,7 @@ int SteveDrawTicks()
 
 int SteveHeldSlot()
 {
-	return clamp( steve_selected_slot.GetInt(), 0, (int)STEVE_HOTBAR_COUNT - 1 );
+	return SteveHotbarResolve( C_TFPlayer::GetLocalTFPlayer(), clamp( steve_selected_slot.GetInt(), 0, (int)STEVE_HOTBAR_COUNT - 1 ) );
 }
 
 // One egg sprite per mob (steve::HeldItem::SpawnEgg*, by steve::MobType).
@@ -95,6 +95,7 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 		case STEVE_ITEM_CROSSBOW:		return steve::HeldItem::Crossbow;
 		case STEVE_ITEM_ENDER_PEARL:	return steve::HeldItem::EnderPearl;
 		case STEVE_ITEM_TNT:			return steve::HeldItem::Tnt;
+		case STEVE_ITEM_RAIL:			return steve::HeldItem::Rail;
 		case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
 		case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
 		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( pPlayer, iSlot ) );
@@ -106,8 +107,7 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 	case STEVE_HOTBAR_RAIL_UP:		return steve::HeldItem::RailUp;
 	case STEVE_HOTBAR_RAIL_DOWN:	return steve::HeldItem::RailDown;
 	case STEVE_HOTBAR_LEAD:			return steve::HeldItem::Lead;
-	case STEVE_HOTBAR_RAIL:
-	default:						return steve::HeldItem::Rail;
+	default:						return steve::HeldItem::Bow;
 	}
 }
 
@@ -168,11 +168,17 @@ static int SteveItemCost( steve::HeldItem item )
 	}
 }
 
-CON_COMMAND( steve_slot, "Select Steve's hotbar slot: steve_slot <1-6>" )
+CON_COMMAND( steve_slot, "Select Steve's hotbar key: steve_slot <1-7>" )
 {
 	if ( args.ArgC() < 2 )
 		return;
-	steve_selected_slot.SetValue( clamp( atoi( args.Arg( 1 ) ) - 1, 0, (int)STEVE_HOTBAR_COUNT - 1 ) );
+	// The key number, mapped to the slot it holds for this loadout.
+	int iLayout[STEVE_HOTBAR_COUNT];
+	const int nKeys = SteveHotbarLayout( C_TFPlayer::GetLocalTFPlayer(), iLayout );
+	const int iKey = atoi( args.Arg( 1 ) ) - 1;
+	if ( iKey < 0 || iKey >= nKeys )
+		return;
+	steve_selected_slot.SetValue( iLayout[iKey] );
 	s_flSteveDrawStart = -1.0f;
 	engine->ClientCmd( VarArgs( "steve_select %d\n", steve_selected_slot.GetInt() + 1 ) );
 
@@ -185,7 +191,7 @@ CON_COMMAND( steve_slot, "Select Steve's hotbar slot: steve_slot <1-6>" )
 
 // Equips one of Steve's items as the loadout screen would, then tells the server. A stock item
 // clears its slot back to the base item. Used by the autotest.
-CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60012 fire charge)." )
+CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60011 rails, 60012 fire charge)." )
 {
 	if ( args.ArgC() < 2 )
 		return;
@@ -394,13 +400,19 @@ public:
 		DrawAttackIndicator( pPlayer, scale, w, h );
 
 		// Hotbar
-		const steve::hud::HotbarLayout bar = steve::hud::layoutHotbar( w, h, SteveHeldSlot() );
+		int iLayout[STEVE_HOTBAR_COUNT];
+		const int nKeys = SteveHotbarLayout( pPlayer, iLayout );
+		int iHeldKey = 0;
+		while ( iHeldKey < nKeys - 1 && iLayout[iHeldKey] != SteveHeldSlot() )
+			++iHeldKey;
+		const steve::hud::HotbarLayout bar = steve::hud::layoutHotbar( w, h, iHeldKey );
 		DrawSprite( m_iWidgets, scale, bar.barX, bar.barY, 0, 0, 182, 22 );
 		DrawSprite( m_iWidgets, scale, bar.selectorX, bar.selectorY, 0, 22, 24, 22 );
 		const int metal = pPlayer->GetAmmoCount( TF_AMMO_METAL );
-		for ( int s = 0; s < STEVE_HOTBAR_COUNT; ++s )
+		for ( int k = 0; k < nKeys; ++k )
 		{
-			const steve::hud::HotbarSlot &slot = bar.slots[s];
+			const int s = iLayout[k];
+			const steve::hud::HotbarSlot &slot = bar.slots[k];
 			const steve::HeldItem item = SteveHotbarItem( s );
 			const int iTexture = m_iItems[ (int)item ];
 			if ( iTexture != -1 )
@@ -719,14 +731,22 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 			return false;
 		// 1-9 are the hotbar.
 		const int iSlot = (int)( keynum - KEY_1 ) + 1;
-		if ( down && iSlot <= STEVE_HOTBAR_COUNT )
+		int iLayout[STEVE_HOTBAR_COUNT];
+		if ( down && iSlot <= SteveHotbarLayout( C_TFPlayer::GetLocalTFPlayer(), iLayout ) )
 			engine->ClientCmd( VarArgs( "steve_slot %d\n", iSlot ) );
 		return true;
 	}
 	if ( keynum == MOUSE_WHEEL_UP || keynum == MOUSE_WHEEL_DOWN )
 	{
 		if ( down )
-			engine->ClientCmd( VarArgs( "steve_slot %d\n", ( SteveHeldSlot() + ( keynum == MOUSE_WHEEL_UP ? STEVE_HOTBAR_COUNT - 1 : 1 ) ) % STEVE_HOTBAR_COUNT + 1 ) );
+		{
+			int iLayout[STEVE_HOTBAR_COUNT];
+			const int nKeys = SteveHotbarLayout( C_TFPlayer::GetLocalTFPlayer(), iLayout );
+			int iKey = 0;
+			while ( iKey < nKeys - 1 && iLayout[iKey] != SteveHeldSlot() )
+				++iKey;
+			engine->ClientCmd( VarArgs( "steve_slot %d\n", ( iKey + ( keynum == MOUSE_WHEEL_UP ? nKeys - 1 : 1 ) ) % nKeys + 1 ) );
+		}
 		return true;
 	}
 	// Minecraft's controls: left click breaks blocks (or swings the sword), right click places or uses.

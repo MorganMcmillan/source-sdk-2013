@@ -3,10 +3,10 @@
 // Steve's items as TF2 weapon entities (one C++ class, one entity name per item):
 //
 //   tf_weapon_steve_bow, _crossbow, _pearl       primary
-//   tf_weapon_steve_tnt, _rod, _fireball          secondary
+//   tf_weapon_steve_tnt, _rail, _rod, _fireball   secondary
 //   tf_weapon_steve_spawn_egg                     secondary: every mob's egg (the item says which mob)
 //   tf_weapon_steve_sword                         melee
-//   tf_weapon_steve_builder                       building slot: wool, flint and steel and rails
+//   tf_weapon_steve_builder                       building slot: wool, flint and steel, up/down rails and the lead
 //
 // They exist so Steve's loadout is TF2's own (item schema, loadout screen,
 // ManageRegularWeapons) and so kills credit the right weapon. They don't fire:
@@ -64,6 +64,14 @@ class CTFPlayer;
 // The item in one of Steve's hotbar slots (SteveHotbarSlot_t), from the weapons the server gave him.
 // Slots 1 and 3 fall back to the stock bow and TNT if no weapon is found (e.g. the schema didn't load).
 SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot );
+
+// The hotbar's keys in order (1 = pSlots[0]): ranged, melee, wool, the secondary, its sub-items
+// (flint and steel with TNT; up- and down-rails with rails), then the lead. Returns how many keys.
+// pSlots needs room for STEVE_HOTBAR_COUNT.
+int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots );
+
+// iSlot if the player's hotbar has it, else the secondary (e.g. flint and steel after swapping TNT out).
+int SteveHotbarResolve( CTFPlayer *pPlayer, int iSlot );
 
 // The mob the spawn egg in a hotbar slot makes (steve::MobType), or -1 if it isn't an egg.
 int SteveHotbarMob( CTFPlayer *pPlayer, int iHotbarSlot );

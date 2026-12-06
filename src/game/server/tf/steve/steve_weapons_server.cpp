@@ -95,21 +95,23 @@ enum SteveHeld_t { STEVE_HELD_NONE, STEVE_HELD_BOW, STEVE_HELD_CROSSBOW, STEVE_H
 #define STEVE_AMMO_PEARLS		TF_AMMO_GRENADES1
 #define STEVE_AMMO_FIREBALLS	TF_AMMO_GRENADES2
 
-// iSlot is the 1-based slot from steve_select. Slots 1-3 hold whatever TF2 weapon the loadout gave
-// (tf_weapon_steve.h); 4-8 are the builder's modes.
+// iSlot is the 1-based SteveHotbarSlot_t from steve_select (not the key). The ranged, melee and secondary
+// slots hold whatever TF2 weapon the loadout gave (tf_weapon_steve.h); the rest are the builder's modes,
+// and a slot the loadout doesn't have (flint and steel without TNT) holds the secondary.
 static SteveHeld_t SteveHeldItem( CTFPlayer *pPlayer, int iSlot )
 {
-	switch ( iSlot - 1 )
+	switch ( SteveHotbarResolve( pPlayer, iSlot - 1 ) )
 	{
 	case STEVE_HOTBAR_RANGED:
 	case STEVE_HOTBAR_MELEE:
 	case STEVE_HOTBAR_SECONDARY:
-		switch ( SteveHotbarKind( pPlayer, iSlot - 1 ) )
+		switch ( SteveHotbarKind( pPlayer, SteveHotbarResolve( pPlayer, iSlot - 1 ) ) )
 		{
 		case STEVE_ITEM_BOW:			return STEVE_HELD_BOW;
 		case STEVE_ITEM_CROSSBOW:		return STEVE_HELD_CROSSBOW;
 		case STEVE_ITEM_ENDER_PEARL:	return STEVE_HELD_PEARL;
 		case STEVE_ITEM_TNT:			return STEVE_HELD_TNT;
+		case STEVE_ITEM_RAIL:			return STEVE_HELD_RAIL;
 		case STEVE_ITEM_FIRE_CHARGE:	return STEVE_HELD_FIREBALL;
 		case STEVE_ITEM_SWORD:			return STEVE_HELD_SWORD;
 		case STEVE_ITEM_SPAWN_EGG:		return STEVE_HELD_EGG;
@@ -117,7 +119,6 @@ static SteveHeld_t SteveHeldItem( CTFPlayer *pPlayer, int iSlot )
 		}
 	case STEVE_HOTBAR_WOOL:			return STEVE_HELD_WOOL;
 	case STEVE_HOTBAR_FLINT:		return STEVE_HELD_FLINT;
-	case STEVE_HOTBAR_RAIL:			return STEVE_HELD_RAIL;
 	case STEVE_HOTBAR_RAIL_UP:		return STEVE_HELD_RAIL_UP;
 	case STEVE_HOTBAR_RAIL_DOWN:	return STEVE_HELD_RAIL_DOWN;
 	case STEVE_HOTBAR_LEAD:			return STEVE_HELD_LEAD;

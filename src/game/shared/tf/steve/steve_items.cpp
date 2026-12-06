@@ -30,6 +30,7 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_CROSSBOW,		STEVE_ITEM_CROSSBOW,	-1 },	false },
 	{ { STEVE_ITEMDEF_ENDER_PEARL,	STEVE_ITEM_ENDER_PEARL,	-1 },	false },
 	{ { STEVE_ITEMDEF_TNT,			STEVE_ITEM_TNT,			-1 },	true },
+	{ { STEVE_ITEMDEF_RAIL,		STEVE_ITEM_RAIL,		-1 },	false },
 	{ { STEVE_ITEMDEF_FIRE_CHARGE,	STEVE_ITEM_FIRE_CHARGE,	-1 },	false },
 	{ { STEVE_ITEMDEF_EGG_ZOMBIE,	STEVE_ITEM_SPAWN_EGG,	0 },	false },	// steve::MobType::Zombie
 	{ { STEVE_ITEMDEF_EGG_SKELETON,	STEVE_ITEM_SPAWN_EGG,	1 },	false },	// steve::MobType::Skeleton

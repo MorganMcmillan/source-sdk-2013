@@ -30,6 +30,7 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_ENDER_PEARL	= 60002,
 
 	STEVE_ITEMDEF_TNT			= 60010,	// secondary (stock)
+	STEVE_ITEMDEF_RAIL			= 60011,
 	STEVE_ITEMDEF_FIRE_CHARGE	= 60012,
 
 	STEVE_ITEMDEF_EGG_ZOMBIE	= 60020,	// secondary: spawn eggs (steve/steve_mob.h), 60020 + steve::MobType
@@ -43,7 +44,7 @@ enum SteveItemDef_t
 
 	STEVE_ITEMDEF_SWORD			= 60030,	// melee (stock)
 
-	STEVE_ITEMDEF_BUILDER		= 60040,	// wool, flint and steel and rails (building slot, not in the loadout screen)
+	STEVE_ITEMDEF_BUILDER		= 60040,	// wool, flint and steel, up/down rails and the lead (building slot, not in the loadout screen)
 
 	STEVE_ITEMDEF_LAST			= 60099,
 };
@@ -57,6 +58,7 @@ enum SteveItemKind_t
 	STEVE_ITEM_ENDER_PEARL,
 	STEVE_ITEM_TNT,
 	STEVE_ITEM_FIRE_CHARGE,
+	STEVE_ITEM_RAIL,
 	STEVE_ITEM_SWORD,
 	STEVE_ITEM_BUILDER,
 	STEVE_ITEM_SPAWN_EGG,	// SteveItemInfo_t::iMob says which mob

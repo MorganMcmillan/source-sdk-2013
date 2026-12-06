@@ -2,16 +2,18 @@
 //
 // Steve's hotbar, shared by the client and server.
 //
-// The hotbar parallels the Engineer's slots ("Steve's Loadout.md"):
+// The keys follow the Engineer's slots ("Steve's Loadout.md"):
 //   1 primary     bow, crossbow or ender pearls
 //   2 melee       sword
-//   3 secondary   TNT or fire charges
-//   4 flint and steel   5 wool   6 rails   7 up-rails   8 down-rails
-//   9 lead (drags your own mobs along)
+//   3 wool
+//   4 secondary   TNT, rails, fire charges or a spawn egg
+//   then the secondary's sub-items: flint and steel with TNT, up-rails and down-rails with rails
+//   then the lead (drags your own mobs along)
 //   (wool, rails and TNT are bought with metal; flint and steel is free)
 //
-// Slots 1-3 hold the TF2 items Steve's loadout gave him (steve/steve_items.h,
-// chosen on TF2's own loadout screen); slots 4-8 are his builder's modes.
+// SteveHotbarSlot_t names an item, not a key: SteveHotbarLayout (tf_weapon_steve.h) maps keys to
+// slots for a player's secondary. Ranged, melee and secondary hold the TF2 items Steve's loadout gave
+// him (steve/steve_items.h, chosen on TF2's own loadout screen); the rest are his builder's modes.
 //
 //=============================================================================
 #ifndef STEVE_LOADOUT_H
@@ -20,17 +22,16 @@
 #pragma once
 #endif
 
-// Hotbar slots, 0-based (the keys are 1-8).
+// Hotbar slots, 0-based. Ranged, melee and secondary stay 0-2: the per-slot cooldowns use those.
 enum SteveHotbarSlot_t
 {
 	STEVE_HOTBAR_RANGED = 0,
 	STEVE_HOTBAR_MELEE,
 	STEVE_HOTBAR_SECONDARY,
-	STEVE_HOTBAR_FLINT,
 	STEVE_HOTBAR_WOOL,
-	STEVE_HOTBAR_RAIL,
-	STEVE_HOTBAR_RAIL_UP,
-	STEVE_HOTBAR_RAIL_DOWN,
+	STEVE_HOTBAR_FLINT,		// only with TNT
+	STEVE_HOTBAR_RAIL_UP,	// only with rails
+	STEVE_HOTBAR_RAIL_DOWN,	// only with rails
 	STEVE_HOTBAR_LEAD,
 
 	STEVE_HOTBAR_COUNT

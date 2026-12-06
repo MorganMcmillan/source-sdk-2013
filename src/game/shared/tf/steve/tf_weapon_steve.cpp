@@ -34,6 +34,7 @@ PRECACHE_WEAPON_REGISTER( tf_weapon_steve_bow );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_crossbow, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_pearl, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_tnt, CTFSteveWeapon );
+LINK_ENTITY_TO_CLASS( tf_weapon_steve_rail, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_fireball, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_sword, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_builder, CTFSteveWeapon );
@@ -41,6 +42,7 @@ LINK_ENTITY_TO_CLASS( tf_weapon_steve_spawn_egg, CTFSteveWeapon );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_crossbow );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_pearl );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_tnt );
+PRECACHE_WEAPON_REGISTER( tf_weapon_steve_rail );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_fireball );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_sword );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_builder );
@@ -68,7 +70,7 @@ static int SteveHotbarLoadoutSlot( int iHotbarSlot )
 	case STEVE_HOTBAR_RANGED:		return LOADOUT_POSITION_PRIMARY;
 	case STEVE_HOTBAR_MELEE:		return LOADOUT_POSITION_MELEE;
 	case STEVE_HOTBAR_SECONDARY:	return LOADOUT_POSITION_SECONDARY;
-	default:						return LOADOUT_POSITION_BUILDING;	// wool, flint and steel and the rails
+	default:						return LOADOUT_POSITION_BUILDING;	// wool, flint and steel, up/down rails and the lead
 	}
 }
 
@@ -100,4 +102,39 @@ SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot )
 	case STEVE_HOTBAR_SECONDARY:	return STEVE_ITEM_TNT;
 	default:						return iHotbarSlot >= 0 && iHotbarSlot < STEVE_HOTBAR_COUNT ? STEVE_ITEM_BUILDER : STEVE_ITEM_NONE;
 	}
+}
+
+int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
+{
+	int n = 0;
+	pSlots[n++] = STEVE_HOTBAR_RANGED;
+	pSlots[n++] = STEVE_HOTBAR_MELEE;
+	pSlots[n++] = STEVE_HOTBAR_WOOL;
+	pSlots[n++] = STEVE_HOTBAR_SECONDARY;
+	switch ( SteveHotbarKind( pPlayer, STEVE_HOTBAR_SECONDARY ) )
+	{
+	case STEVE_ITEM_TNT:
+		pSlots[n++] = STEVE_HOTBAR_FLINT;
+		break;
+	case STEVE_ITEM_RAIL:
+		pSlots[n++] = STEVE_HOTBAR_RAIL_UP;
+		pSlots[n++] = STEVE_HOTBAR_RAIL_DOWN;
+		break;
+	default:
+		break;
+	}
+	pSlots[n++] = STEVE_HOTBAR_LEAD;
+	return n;
+}
+
+int SteveHotbarResolve( CTFPlayer *pPlayer, int iSlot )
+{
+	int slots[STEVE_HOTBAR_COUNT];
+	const int n = SteveHotbarLayout( pPlayer, slots );
+	for ( int i = 0; i < n; ++i )
+	{
+		if ( slots[i] == iSlot )
+			return iSlot;
+	}
+	return STEVE_HOTBAR_SECONDARY;
 }
