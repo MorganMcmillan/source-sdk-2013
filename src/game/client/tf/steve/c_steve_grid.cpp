@@ -1105,6 +1105,7 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	// The item in his hand: HeldItemLayer, drawn with the arm's ITEM pose.
 	pose.holdsItem = pPlayer->IsAlive();
 	pose.heldItem = SteveHeldItemOf( pPlayer );
+	pose.crossbowLoaded = pPlayer->IsSteveCrossbowLoaded();
 	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
 
 	// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather armour.
