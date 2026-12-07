@@ -9731,12 +9731,10 @@ void C_TFPlayer::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNear, f
 	{
 		if ( C_SteveCartEntity *pCart = C_SteveCartEntity::RiddenBy( this ) )
 		{
-			// First person is placed outright, not nudged: eyeOrigin still holds BaseClass's prediction-error
-			// smoothing (the rider's origin steps at every snapshot), which on top of this would saw-tooth the view.
-			if ( !ShouldDrawLocalPlayer() )
-				eyeOrigin = pCart->DrawOrigin() + ( EyePosition() - GetAbsOrigin() );
-			else
-				eyeOrigin += pCart->DrawOrigin() - GetAbsOrigin();
+			// Placed outright, not nudged: eyeOrigin still holds BaseClass's prediction-error smoothing (the rider's
+			// origin steps at every snapshot), which on top of this would saw-tooth the view. The third-person
+			// camera offset is added after this (ClientModeShared::OverrideView), so it follows too.
+			eyeOrigin = pCart->DrawOrigin() + ( EyePosition() - GetAbsOrigin() );
 		}
 	}
 }
@@ -10848,6 +10846,19 @@ int C_TFPlayer::GetBody( void )
 //-----------------------------------------------------------------------------
 const Vector& C_TFPlayer::GetRenderOrigin( void )
 {
+	// The local minecart rider is drawn on its predicted cart (as the view is, in CalcView), not at its own
+	// origin, which only steps when a snapshot arrives.
+	if ( IsLocalPlayer() )
+	{
+		if ( C_SteveCartEntity *pCart = C_SteveCartEntity::RiddenBy( this ) )
+		{
+			m_vecCustomModelOrigin = pCart->DrawOrigin();
+			if ( GetPlayerClass()->HasCustomModel() )
+				m_vecCustomModelOrigin += GetPlayerClass()->GetCustomModelOffset();
+			return m_vecCustomModelOrigin;
+		}
+	}
+
 	if ( GetPlayerClass()->HasCustomModel() )
 	{
 		m_vecCustomModelOrigin = BaseClass::GetRenderOrigin() + GetPlayerClass()->GetCustomModelOffset();
