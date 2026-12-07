@@ -864,18 +864,7 @@ void CSteveGrid::UpdateRiders()
 			s_iRideCart[i] = 0;
 			continue;
 		}
-		// The rider's walk input, as Minecraft's PlayerEntity.getDeltaMovement.
-		Vector vecForward, vecRight;
-		AngleVectors( QAngle( 0, pPlayer->EyeAngles().y, 0 ), &vecForward, &vecRight, NULL );
-		Vector wish = vec3_origin;
-		if ( pPlayer->m_nButtons & IN_FORWARD ) wish += vecForward;
-		if ( pPlayer->m_nButtons & IN_BACK ) wish -= vecForward;
-		if ( pPlayer->m_nButtons & IN_MOVERIGHT ) wish += vecRight;
-		if ( pPlayer->m_nButtons & IN_MOVELEFT ) wish -= vecRight;
-		if ( wish.LengthSqr() > 0 )
-			wish.NormalizeInPlace();
 		pCart->hasRider = true;
-		pCart->riderInput = steve::Vec3d{ wish.x * 0.1, 0.0, -wish.y * 0.1 };
 
 		if ( SteveHullFits( pPlayer, SteveToSource( pCart->pos ) ) )
 			s_vecRideSafe[i] = SteveToSource( pCart->pos );
