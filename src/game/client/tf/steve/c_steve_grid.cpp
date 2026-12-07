@@ -1154,6 +1154,7 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	pose.limbSwing = limb.flSwing;
 	pose.limbSwingAmount = limb.flAmount;
 	pose.ageInTicks = flNow / STEVE_TICK_INTERVAL;
+	pose.riding = C_SteveCartEntity::RiddenBy( pPlayer ) != NULL;
 
 	// Crouching is Minecraft's sneaking pose. His default taunt is the same pose toggled quickly:
 	// down for the first half of each cycle, up for the second.
