@@ -1106,6 +1106,11 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	pose.holdsItem = pPlayer->IsAlive();
 	pose.heldItem = SteveHeldItemOf( pPlayer );
 	pose.crossbowLoaded = pPlayer->IsSteveCrossbowLoaded();
+	// Our own draw is known here straight away; everyone else's comes from the server.
+	if ( pPlayer == C_TFPlayer::GetLocalTFPlayer() )
+		pose.drawTicks = (float)SteveDrawTicks();
+	else if ( pPlayer->GetSteveDrawStart() > 0.0f )
+		pose.drawTicks = MAX( 0.0f, ( gpGlobals->curtime - pPlayer->GetSteveDrawStart() ) / STEVE_TICK_INTERVAL );
 	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
 
 	// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather armour.

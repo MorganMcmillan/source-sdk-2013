@@ -1151,6 +1151,7 @@ public:
 			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
 				pPlayer->SetSteveMobCount( iMob, SteveServer_CountMobs( pPlayer, iMob ) );
 			pPlayer->SetSteveCrossbowLoaded( w.bCrossbowLoaded );
+			pPlayer->SetSteveDrawStart( w.flDrawStart );
 			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
 			if ( held != STEVE_HELD_LEAD )
 				SteveServer_DropLeashes( pPlayer );	// putting the lead away lets every mob go

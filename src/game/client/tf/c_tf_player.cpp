@@ -3923,6 +3923,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_TFPlayer, DT_TFPlayer, CTFPlayer )
 	RecvPropArray3( RECVINFO_ARRAY( m_flSteveCooldownLength ), RecvPropFloat( RECVINFO( m_flSteveCooldownLength[0] ) ) ),
 	RecvPropString( RECVINFO( m_szSteveSkinName ) ),
 	RecvPropBool( RECVINFO( m_bSteveCrossbowLoaded ) ),
+	RecvPropFloat( RECVINFO( m_flSteveDrawStart ) ),
 	RecvPropBool( RECVINFO( m_bRegenerating ) ),
 	RecvPropEHandle( RECVINFO( m_hOffHandWeapon ) ),
 END_RECV_TABLE()
@@ -4118,6 +4119,7 @@ C_TFPlayer::C_TFPlayer() :
 			m_nSteveMobCount[i] = 0;
 	}
 	m_bSteveCrossbowLoaded = false;
+	m_flSteveDrawStart = 0.0f;
 
 	ListenForGameEvent( "player_hurt" );
 	ListenForGameEvent( "hltv_changed_mode" );

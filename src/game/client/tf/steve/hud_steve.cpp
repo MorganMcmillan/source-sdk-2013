@@ -427,7 +427,10 @@ public:
 			const int s = iLayout[k];
 			const steve::hud::HotbarSlot &slot = bar.slots[k];
 			const steve::HeldItem item = SteveHotbarItem( s );
-			const int iTexture = m_iItems[ (int)item ];
+			int iTexture = m_iItems[ (int)item ];
+			if ( item == steve::HeldItem::Crossbow )	// its icon charges and loads like the held model (crossbow.json)
+				iTexture = LoadTexture( CFmtStr( "vgui/%s", SteveMaterialName( steve::crossbowTexture(
+					s == SteveHeldSlot() ? (float)SteveDrawTicks() : -1.0f, pPlayer->IsSteveCrossbowLoaded() ), steve::DyeColor::White ) ) );
 			if ( iTexture != -1 )
 			{
 				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );

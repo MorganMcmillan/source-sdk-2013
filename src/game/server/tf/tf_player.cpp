@@ -849,6 +849,7 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropArray3( SENDINFO_ARRAY3( m_nSteveMobCount ), SendPropInt( SENDINFO_ARRAY( m_nSteveMobCount ), 8, SPROP_UNSIGNED ) ),
 	SendPropString( SENDINFO( m_szSteveSkinName ) ),
 	SendPropBool( SENDINFO( m_bSteveCrossbowLoaded ) ),
+	SendPropFloat( SENDINFO( m_flSteveDrawStart ), 0, SPROP_NOSCALE ),
 	SendPropBool( SENDINFO( m_bRegenerating ) ),
 	SendPropEHandle( SENDINFO( m_hOffHandWeapon ) ),
 END_SEND_TABLE()
@@ -1117,6 +1118,7 @@ CTFPlayer::CTFPlayer()
 		m_flSteveCooldownLength.Set( i, 0.0f );
 	}
 	m_bSteveCrossbowLoaded = false;
+	m_flSteveDrawStart = 0.0f;
 
 	m_nPrevRoundTeamNum = TEAM_UNASSIGNED;
 	m_flLastDamageResistSoundTime = -1.f;

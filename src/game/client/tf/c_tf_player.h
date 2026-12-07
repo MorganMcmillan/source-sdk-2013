@@ -987,9 +987,11 @@ public:
 	float GetSteveCooldownLength( int iSlot ) const { return iSlot >= 0 && iSlot < STEVE_COOLDOWN_COUNT ? m_flSteveCooldownLength[iSlot] : 0.0f; }
 	const char *GetSteveSkinName() const { return m_szSteveSkinName; }
 	bool IsSteveCrossbowLoaded() const { return m_bSteveCrossbowLoaded; }
+	float GetSteveDrawStart() const { return m_flSteveDrawStart; }	// 0 when not drawing
 private:
 	char m_szSteveSkinName[17];
 	bool m_bSteveCrossbowLoaded;
+	float m_flSteveDrawStart;
 	int m_nSteveMobCount[STEVE_MOB_TYPES];
 	float m_flSteveCooldownEnd[STEVE_COOLDOWN_COUNT];
 	float m_flSteveCooldownLength[STEVE_COOLDOWN_COUNT];
