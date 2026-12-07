@@ -1182,6 +1182,8 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 		pose.sneaking = pPlayer == C_TFPlayer::GetLocalTFPlayer() ? ( pPlayer->m_nButtons & IN_DUCK ) != 0 : pPlayer->IsSteveSneaking();
 	}
 
+	pose.swimming = !pose.riding && pPlayer->IsAlive() && pPlayer->GetWaterLevel() >= WL_Eyes;
+
 	// The item in his hand: HeldItemLayer, drawn with the arm's ITEM pose.
 	pose.holdsItem = pPlayer->IsAlive();
 	pose.heldItem = SteveHeldItemOf( pPlayer );
