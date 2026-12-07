@@ -61,6 +61,11 @@ public:
 
 	CSteveCartEntity();
 	virtual void Spawn() OVERRIDE;
+#ifdef CLIENT_DLL
+	virtual ~CSteveCartEntity();
+	// The cart this player is riding, if any (the client's view follows its smooth interpolated position).
+	static CSteveCartEntity *RiddenBy( const C_BaseEntity *pPlayer );
+#endif
 
 	CNetworkVar( float, m_flCartYaw );	// steve::Minecart::yRot (Minecraft degrees)
 	CNetworkHandle( CBaseEntity, m_hRider );

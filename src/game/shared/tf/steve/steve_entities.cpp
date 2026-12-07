@@ -47,11 +47,33 @@ void CSteveTntEntity::Spawn()
 	SetCollisionBounds( Vector( -h, -h, 0 ), Vector( h, h, 2 * h ) );
 }
 
+#ifdef CLIENT_DLL
+static CUtlVector< CSteveCartEntity * > s_Carts;
+#endif
+
 CSteveCartEntity::CSteveCartEntity()
 {
 	m_flCartYaw = 0.0f;
 	m_iWorldId = 0;
+#ifdef CLIENT_DLL
+	s_Carts.AddToTail( this );
+#endif
 }
+
+#ifdef CLIENT_DLL
+CSteveCartEntity::~CSteveCartEntity()
+{
+	s_Carts.FindAndFastRemove( this );
+}
+
+CSteveCartEntity *CSteveCartEntity::RiddenBy( const C_BaseEntity *pPlayer )
+{
+	for ( int i = 0; i < s_Carts.Count(); ++i )
+		if ( s_Carts[i]->m_hRider.Get() == pPlayer )
+			return s_Carts[i];
+	return NULL;
+}
+#endif
 
 void CSteveCartEntity::Spawn()
 {

@@ -37,6 +37,7 @@
 #include "tf_fx_muzzleflash.h"
 #include "tf_gamerules.h"
 #include "steve/steve_mob.h"	// steve_shared.h, and kMobDeathTicks for the corpse
+#include "steve/steve_entities.h"
 #include "view_scene.h"
 #include "c_baseobject.h"
 #include "toolframework_client.h"
@@ -9723,6 +9724,14 @@ void C_TFPlayer::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNear, f
 {
 	HandleTaunting();
 	BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
+
+	// A minecart rider's own origin only changes when a snapshot arrives, which makes the view jerk and trail
+	// the cart; the cart is interpolated, so keep the view on it.
+	if ( IsLocalPlayer() )
+	{
+		if ( C_SteveCartEntity *pCart = C_SteveCartEntity::RiddenBy( this ) )
+			eyeOrigin += pCart->GetRenderOrigin() - GetAbsOrigin();
+	}
 }
 
 void SelectDisguise( int iClass, int iTeam );

@@ -245,6 +245,7 @@ public:
 	CSteveMob *GetRider( void ) const { return m_hRider.Get(); }
 	bool UpdateRiding( void );	// whether its mount is still under it
 	void RideMount( void );		// ChickenEntity.positionRider
+	void Dismount( void );
 
 	virtual void Precache( void ) OVERRIDE;
 	virtual void Spawn( void ) OVERRIDE;
@@ -978,7 +979,21 @@ bool CSteveMob::UpdateRiding( void )
 {
 	CSteveMob *pMount = m_hMount.Get();
 	m_bRiding = pMount && pMount->IsAlive();
+	if ( !m_bRiding )
+		Dismount();
 	return m_bRiding;
+}
+
+// Off the chicken, staying where it is in the world.
+void CSteveMob::Dismount( void )
+{
+	if ( !GetMoveParent() )
+		return;
+	const Vector vecPos = GetAbsOrigin();
+	const QAngle ang = GetAbsAngles();
+	SetParent( NULL );
+	SetAbsOrigin( vecPos );
+	SetAbsAngles( ang );
 }
 
 // ChickenEntity.positionRider: half the chicken's height up its back and 0.1 blocks behind its middle, facing the way it does.
@@ -987,12 +1002,13 @@ void CSteveMob::RideMount( void )
 	CSteveMob *pMount = m_hMount.Get();
 	if ( !pMount )
 		return;
-	const float flYaw = pMount->GetAbsAngles().y;
-	Vector vecForward;
-	AngleVectors( QAngle( 0.0f, flYaw, 0.0f ), &vecForward );
-	SetAbsOrigin( pMount->GetAbsOrigin() - vecForward * ( steve::kChickenRiderBehind * STEVE_BLOCK_HU ) +
-				  Vector( 0.0f, 0.0f, pMount->Stats().height * 0.5f * STEVE_BLOCK_HU ) );
-	SetAbsAngles( QAngle( 0.0f, flYaw, 0.0f ) );
+	// Parented, so it moves and turns with the chicken every frame (and interpolates with it on clients),
+	// instead of being teleported to where the chicken was at the last behavior update.
+	if ( GetMoveParent() == pMount )
+		return;
+	SetParent( pMount );
+	SetLocalOrigin( Vector( -steve::kChickenRiderBehind * STEVE_BLOCK_HU, 0.0f, pMount->Stats().height * 0.5f * STEVE_BLOCK_HU ) );
+	SetLocalAngles( vec3_angle );
 	SetAbsVelocity( vec3_origin );
 }
 
@@ -1414,6 +1430,7 @@ void CSteveMob::Event_Killed( const CTakeDamageInfo &info )
 	AnnounceDeath( info );
 	EmitMobSound( "death" );
 	m_flDeathTime = gpGlobals->curtime;
+	Dismount();
 	m_hMount = NULL;	// a dead jockey falls off its chicken, which carries on without it
 	m_bRiding = false;
 	m_bAggressive = false;
