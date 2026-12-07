@@ -19,6 +19,7 @@
 #include "cdll_int.h"
 #include "c_tf_player.h"
 #include "in_buttons.h"
+#include "GameEventListener.h"
 #include "view.h"
 #include "filesystem.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
@@ -1052,6 +1053,40 @@ static CSteveHandSystem s_SteveHandSystem;
 //-----------------------------------------------------------------------------
 extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
 
+// LivingRenderer's hurt overlay, as on the mobs: Steve is drawn red for 10 ticks after he takes damage. TF2 sends
+// every client each player's "player_hurt", so this keeps the time of the last one by player index.
+class CSteveHurtFlash : public CAutoGameSystem, public CGameEventListener
+{
+public:
+	CSteveHurtFlash() : CAutoGameSystem( "CSteveHurtFlash" ) { Reset(); }
+	virtual bool Init() OVERRIDE
+	{
+		ListenForGameEvent( "player_hurt" );
+		return true;
+	}
+	virtual void LevelInitPreEntity() OVERRIDE { Reset(); }
+	virtual void FireGameEvent( IGameEvent *event ) OVERRIDE
+	{
+		const int iPlayer = engine->GetPlayerForUserID( event->GetInt( "userid" ) );
+		if ( iPlayer > 0 && iPlayer <= MAX_PLAYERS && event->GetInt( "damageamount" ) > 0 )
+			m_flHurtTime[iPlayer] = gpGlobals->curtime;
+	}
+	bool IsHurt( C_TFPlayer *pPlayer ) const
+	{
+		const int i = pPlayer->entindex();
+		const float flSince = gpGlobals->curtime - ( i > 0 && i <= MAX_PLAYERS ? m_flHurtTime[i] : -1000.0f );
+		return flSince >= 0.0f && flSince < steve::kMobHurtTicks * STEVE_TICK_INTERVAL;
+	}
+private:
+	void Reset()
+	{
+		for ( int i = 0; i <= MAX_PLAYERS; ++i )
+			m_flHurtTime[i] = -1000.0f;
+	}
+	float m_flHurtTime[ MAX_PLAYERS + 1 ];
+};
+static CSteveHurtFlash s_SteveHurtFlash;
+
 // A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather
 // armour; returns the skin, or NULL for Steve's own (and for no player).
 static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
@@ -1135,7 +1170,7 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
-	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ), 1.0f, NULL, false, pSkin );
+	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ), 1.0f, NULL, s_SteveHurtFlash.IsHurt( pPlayer ), pSkin );
 	return 1;
 }
 
