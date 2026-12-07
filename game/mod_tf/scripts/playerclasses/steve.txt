@@ -7,7 +7,7 @@
 	"model_hands"		"models/weapons/c_models/c_engineer_arms.mdl"
 	"localize_name"		"#TF_Class_Name_Steve"
 	"speed_max"			"300"
-	"health_max"		"160"
+	"health_max"		"140"
 	"armor_max"			"0"
 
 	// Steve's weapons are TF2 items (scripts/items/items_steve.txt) handed out from the
