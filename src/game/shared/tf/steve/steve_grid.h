@@ -69,12 +69,14 @@ public:
 
 	void ReceiveFragment( bf_read &msg );
 	bool HasFire( const steve::BlockPos &p ) const;
+	// The client's blocks, in a SteveWorld so the local rider's minecart can run Minecart::tick on them.
+	steve::SteveWorld &ClientWorld() { return *m_pClientWorld; }
 
 private:
 	void RebuildRenderSection( const steve::BlockPos &section );
 	void RebuildFireQuads();
 
-	steve::BlockGrid m_ClientGrid;
+	steve::SteveWorld *m_pClientWorld;
 	CUtlVector< uint8 > m_Pending;		// message fragments being reassembled
 	struct RenderSection_t;
 	CUtlVector< RenderSection_t * > m_RenderSections;

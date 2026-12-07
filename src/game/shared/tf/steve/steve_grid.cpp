@@ -18,11 +18,9 @@
 #include "tf_player.h"
 #endif
 
-#ifdef GAME_DLL
 #include "tier0/valve_minmax_off.h"
 #include "steve/world.h"
 #include "tier0/valve_minmax_on.h"
-#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -68,6 +66,8 @@ Vector Steve_DuckView( const CBaseEntity *pEnt, const Vector &vecDefault )
 }
 
 // Metal costs (design doc prototype values; TBD). Replicated for the HUD's item counts.
+// Replicated: the local rider's client runs its own cart with it (steve_entities.cpp).
+ConVar steve_cart_speed( "steve_cart_speed", "0.8333", FCVAR_REPLICATED | FCVAR_NOTIFY, "Speed rails push a minecart to, blocks/tick (0.8333 = 800 u/s; a rider goes 3/4 of that). Max 0.9." );
 ConVar steve_cost_wool( "steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block." );
 ConVar steve_cost_rail( "steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail." );
 ConVar steve_cost_tnt( "steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT." );
@@ -158,6 +158,23 @@ steve::DyeColor SteveTeamColor( int iTeam )
 	return steve::DyeColor::White;
 }
 
+#ifdef CLIENT_DLL
+// The client's world only runs the local rider's minecart, which collides with Steve's blocks alone
+// (Minecart::moveMinecartOnRail passes includeWorld = false), so it needs no map geometry or players.
+class CSteveClientHooks : public steve::WorldHooks
+{
+public:
+	virtual bool worldSupportsFloor( const steve::BlockPos & ) const OVERRIDE { return false; }
+	virtual bool cellInsideWorldGeometry( const steve::BlockPos & ) const OVERRIDE { return false; }
+	virtual double worldCollide( steve::Axis, const steve::AABB &, double distance ) const OVERRIDE { return distance; }
+	virtual steve::Vec3d worldPushOut( const steve::AABB &, double ) const OVERRIDE { return steve::Vec3d(); }
+	virtual steve::Optional< steve::WorldTraceHit > worldClip( const steve::Vec3d &, const steve::Vec3d & ) const OVERRIDE { return steve::Optional< steve::WorldTraceHit >(); }
+	virtual steve::Optional< steve::PlayerTraceHit > playerClip( const steve::Vec3d &, const steve::Vec3d &, int ) const OVERRIDE { return steve::Optional< steve::PlayerTraceHit >(); }
+	virtual void onExplosion( const steve::SteveWorld &, const steve::Explosion & ) OVERRIDE {}
+};
+static CSteveClientHooks s_ClientHooks;
+#endif
+
 CSteveGrid::CSteveGrid()
 {
 #ifdef GAME_DLL
@@ -167,6 +184,7 @@ CSteveGrid::CSteveGrid()
 	m_flLastThink = 0.0f;
 #else
 	m_bFireDirty = false;
+	m_pClientWorld = new steve::SteveWorld( s_ClientHooks );
 #endif
 	s_pGrid = this;
 }
@@ -174,6 +192,9 @@ CSteveGrid::CSteveGrid()
 CSteveGrid::~CSteveGrid()
 {
 	m_Collides.Purge();
+#ifdef CLIENT_DLL
+	delete m_pClientWorld;
+#endif
 	if ( s_pGrid == this )
 		s_pGrid = NULL;
 }
@@ -181,7 +202,7 @@ CSteveGrid::~CSteveGrid()
 #ifdef CLIENT_DLL
 steve::BlockGrid &CSteveGrid::Grid()
 {
-	return m_ClientGrid;
+	return m_pClientWorld->grid();
 }
 #endif
 

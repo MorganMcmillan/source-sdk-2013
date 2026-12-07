@@ -46,13 +46,12 @@ extern ISoundEmitterSystemBase *soundemitterbase;	// gameinterface.cpp
 ConVar steve_enabled( "steve_enabled", "1", FCVAR_NOTIFY, "Allow Steve's block building." );
 ConVar steve_allowed_class( "steve_allowed_class", "0", FCVAR_NOTIFY, "TF class index allowed to use Steve's console commands (0 = any class for steve_cart and steve_ride, only Steve for steve_place)." );
 // Costs are replicated so the HUD can show counts (steve_grid.cpp).
-extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt;
+extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cart_speed;
 ConVar steve_tnt_damage_scale( "steve_tnt_damage_scale", "3", FCVAR_NOTIFY, "TF damage per Minecraft explosion half-heart." );
 ConVar steve_tnt_knockback_scale( "steve_tnt_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on Minecraft explosion knockback." );
 ConVar steve_block_damage_scale( "steve_block_damage_scale", "1", FCVAR_NOTIFY, "Scale on TF damage dealt to blocks." );
 ConVar steve_fire_burn_time( "steve_fire_burn_time", "3", FCVAR_NOTIFY, "Afterburn seconds from standing in Steve's fire (shorter than a Pyro's)." );
 ConVar steve_flame_range( "steve_flame_range", "5.5", FCVAR_NOTIFY, "Blocks a flamethrower reaches to light wool and TNT." );
-ConVar steve_cart_speed( "steve_cart_speed", "0.8333", FCVAR_NOTIFY, "Speed rails push a minecart to, blocks/tick (0.8333 = 800 u/s; a rider goes 3/4 of that). Max 0.9." );
 ConVar steve_ignore_nobuild( "steve_ignore_nobuild", "0", FCVAR_CHEAT, "Testing: allow building in no-build zones and respawn rooms." );
 ConVar steve_enemy_ignites_tnt( "steve_enemy_ignites_tnt", "0", FCVAR_NOTIFY, "1: enemy damage lights TNT. 0: enemies break it quietly, like stickies." );
 

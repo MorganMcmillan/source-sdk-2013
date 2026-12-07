@@ -177,7 +177,7 @@ void C_SteveGrid::ReceiveFragment( bf_read &msg )
 	std::vector< uint8_t > bytes( m_Pending.Base(), m_Pending.Base() + m_Pending.Count() );
 	m_Pending.RemoveAll();
 	std::vector< steve::FireChange > fires;
-	if ( !steve::net::decodeMessage( bytes, m_ClientGrid, &fires ) )
+	if ( !steve::net::decodeMessage( bytes, Grid(), &fires ) )
 	{
 		DevWarning( "Steve: bad grid message (%d bytes); requesting a full sync\n", (int)bytes.size() );
 		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
@@ -209,8 +209,8 @@ bool C_SteveGrid::HasFire( const steve::BlockPos &p ) const
 
 void C_SteveGrid::ClientThink()
 {
-	const std::vector< steve::BlockPos > dirty = m_ClientGrid.takeDirtySections();
-	m_ClientGrid.takeChanges();	// the client doesn't forward changes
+	const std::vector< steve::BlockPos > dirty = Grid().takeDirtySections();
+	Grid().takeChanges();	// the client doesn't forward changes
 	if ( !dirty.empty() )
 	{
 		RebuildSections( dirty.data(), (int)dirty.size() );	// collision, for prediction
@@ -237,7 +237,7 @@ void C_SteveGrid::RebuildRenderSection( const steve::BlockPos &section )
 			m_RenderSections.FastRemove( i );
 		}
 	}
-	const std::vector< steve::Quad > quads = steve::buildSectionMesh( m_ClientGrid, section );
+	const std::vector< steve::Quad > quads = steve::buildSectionMesh( Grid(), section );
 	if ( quads.empty() )
 		return;
 
@@ -276,7 +276,7 @@ void C_SteveGrid::RebuildFireQuads()
 	{
 		// Standing on something solid? (a full block, or the map)
 		const steve::BlockPos &p = m_Fires[i].pos;
-		bool bFloor = m_ClientGrid.getBlockState( p.below() ).isFullBlock();
+		bool bFloor = Grid().getBlockState( p.below() ).isFullBlock();
 		if ( !bFloor )
 		{
 			const Vector bottom = SteveToSource( p.x + 0.5f, (float)p.y, p.z + 0.5f );
@@ -285,7 +285,7 @@ void C_SteveGrid::RebuildFireQuads()
 			bFloor = tr.DidHit() && !tr.startsolid;
 		}
 		const size_t nFirst = quads.size();
-		steve::appendFireQuads( m_ClientGrid, p, bFloor, quads, m_Fires[i].attach );
+		steve::appendFireQuads( Grid(), p, bFloor, quads, m_Fires[i].attach );
 		const steve::DyeColor color = m_Fires[i].team == TF_TEAM_BLUE ? steve::DyeColor::Blue : m_Fires[i].team >= 0 ? steve::DyeColor::Red : steve::DyeColor::White;
 		for ( size_t q = nFirst; q < quads.size(); ++q )
 			quads[q].color = color;

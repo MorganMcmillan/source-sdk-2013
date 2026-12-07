@@ -313,6 +313,8 @@ void CTFHudPlayerClass::OnThink()
 		}
 		else if ( m_pClassImage && m_pSpyImage )
 		{
+			if ( m_pSteveModelPanel )
+				m_pSteveModelPanel->SetVisible( false );
 			if ( m_pPlayerModelPanel )
 				m_pPlayerModelPanel->SetVisible( false );
 			if ( m_pPlayerModelPanelBG )
