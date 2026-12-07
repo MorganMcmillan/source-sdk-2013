@@ -82,9 +82,11 @@ public:
 	void				EquipLocal(uint64 ulItemID, equipped_class_t unClass, equipped_slot_t unSlot);
 	void				UnequipLocal(uint64 ulItemID);
 #ifdef GAME_DLL
-	// When loadout_changed (tf_player.cpp) last set a slot; a client snapshot received before this is stale (SDK_ApplyLocalLoadout).
-	double				m_flLoadoutSetDirectly = 0;
-	itemid_t			GetLoadoutItemID( int iClass, int iSlot ) const { return m_LoadoutItems[iClass][iSlot]; }
+	// loadout_changed (tf_player.cpp): the client's latest choice per slot and when it arrived. Kept so it can be
+	// re-applied after a web API sync, which may bring in an item the server didn't hold yet (SDK_ApplyLocalLoadout).
+	itemid_t			m_DirectItems[TF_CLASS_COUNT][CLASS_LOADOUT_POSITION_COUNT] = {};
+	float				m_flDirectTime[TF_CLASS_COUNT][CLASS_LOADOUT_POSITION_COUNT] = {};
+	bool				EquipIfValid( int iClass, int iSlot, itemid_t ulItemID );	// true if the slot changed
 #endif
 
 	void				OnHasNewQuest();

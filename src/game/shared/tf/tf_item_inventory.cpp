@@ -253,6 +253,34 @@ void CTFInventoryManager::GenerateBaseItems( void )
 	}
 }
 
+#ifdef GAME_DLL
+//-----------------------------------------------------------------------------
+// Purpose: Equips an item the client asked for (0 = stock), checked as CTFInventoryManager::EquipItemInLoadout
+//			does on the client, since the client can't be trusted. Returns true if the slot changed.
+//-----------------------------------------------------------------------------
+bool CTFPlayerInventory::EquipIfValid( int iClass, int iSlot, itemid_t ulItemID )
+{
+	if ( ulItemID == INVALID_ITEM_ID )
+		ulItemID = 0;
+	if ( ulItemID )
+	{
+		CEconItemView *pItem = GetInventoryItemByItemID( ulItemID );
+		const CTFItemDefinition *pDef = pItem ? pItem->GetStaticData() : NULL;
+		if ( !pDef )
+		{
+			DevMsg( "loadout_changed: item %llu isn't on the server yet; it's applied after the next inventory sync.\n", ulItemID );
+			return false;
+		}
+		if ( !AreSlotsConsideredIdentical( pDef->GetEquipType(), pDef->GetLoadoutSlot( iClass ), iSlot ) || !pDef->CanBeUsedByClass( iClass ) )
+			return false;
+	}
+	if ( m_LoadoutItems[iClass][iSlot] == ulItemID )
+		return false;
+	EquipLocal( ulItemID, iClass, iSlot );
+	return true;
+}
+#endif
+
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // Purpose: Tells the server one class's whole loadout (see loadout_changed, tf_player.cpp). One

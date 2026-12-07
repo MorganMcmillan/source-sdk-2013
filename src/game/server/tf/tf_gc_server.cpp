@@ -4183,9 +4183,9 @@ void CTFGCServerSystem::WebapiEquipmentThinkRequest( CSteamID steamID, WebapiEqu
 			state.m_pKVCurrentRequest = nullptr;
 		}
 
-		// Don't allow spamming this api -- wait 20 seconds before we ask gc for items again
+		// Don't allow spamming this api, but let a loadout change through quickly (the stock 20 s made the resupply cabinet hand out the old loadout)
 		state.RequestSucceeded();
-		state.Backoff();
+		state.m_rtNextRequest = CRTime::RTime32TimeCur() + 2;	// shortcut: 2 s per player between syncs; raise it if the web API rate-limits us
 		state.m_eState = kWebapiEquipmentState_WaitingForClientRequest;
 		break;
 
@@ -4212,7 +4212,7 @@ void CTFGCServerSystem::ProcessPlayerInventoryRequest( CSteamID steamID, KeyValu
 
 	// Clone off their existing request for processing
 	state.m_pKVNextRequest = pKVRequest->MakeCopy();
-	state.m_pKVNextRequest->SetFloat( "recv_time", Plat_FloatTime() );
+	state.m_pKVNextRequest->SetFloat( "recv_time", (float)Plat_FloatTime() );
 }
 
 void CTFGCServerSystem::WebapiEquipmentState_t::OnWebapiEquipmentReceived( HTTPRequestCompleted_t* pInfo, bool bIOFailure )
@@ -4355,10 +4355,6 @@ void CTFGCServerSystem::SDK_ApplyLocalLoadout(CGCClientSharedObjectCache* pCache
 	if (!pTFInventory)
 		return;
 	
-	// The web API reply can land long after the client built this snapshot; loadout_changed (tf_player.cpp) is newer.
-	if (pKVRequest->GetFloat("recv_time") < pTFInventory->m_flLoadoutSetDirectly)
-		return;
-
 	// Mark everything as unequipped.
 	for (uint32 i = 0; i < pItemCache->GetCount(); ++i)
 	{
@@ -4400,6 +4396,17 @@ void CTFGCServerSystem::SDK_ApplyLocalLoadout(CGCClientSharedObjectCache* pCache
 			else {
 				Warning("Failed to find item %llu in shared object, but client says it should be equipped by [%i] in slot [%i].\n", uItemId, iClass, iSlot);
 			}
+		}
+	}
+
+	// loadout_changed requests that arrived since this snapshot are newer, and an item they asked for may only be on the server now.
+	const float flSnapshotTime = pKVRequest->GetFloat("recv_time");
+	for (int iClass = 0; iClass < TF_CLASS_COUNT; ++iClass)
+	{
+		for (int iSlot = 0; iSlot < CLASS_LOADOUT_POSITION_COUNT; ++iSlot)
+		{
+			if (pTFInventory->m_flDirectTime[iClass][iSlot] > 0.0f && pTFInventory->m_flDirectTime[iClass][iSlot] >= flSnapshotTime)
+				pTFInventory->EquipIfValid(iClass, iSlot, pTFInventory->m_DirectItems[iClass][iSlot]);
 		}
 	}
 }
