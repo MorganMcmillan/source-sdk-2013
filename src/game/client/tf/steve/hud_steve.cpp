@@ -419,6 +419,8 @@ public:
 		}
 
 		// The grid stays up while Steve waits to respawn, like the Engineer's building panels; the rest needs him alive.
+		if ( !pPlayer->IsAlive() )
+			m_iHealthBlinkTime = 0;	// dying at full hearts and respawning at full isn't a change UpdateBlink sees
 		if ( !pPlayer->IsAlive() || gHUD.IsHidden( HIDEHUD_HEALTH ) )	// menus hide the health HUD this way
 			return;
 
@@ -612,15 +614,17 @@ private:
 	{
 		const int health = state.current.health;
 		const float now = gpGlobals->realtime;
+		// Ticks of realtime, not curtime: curtime jumps back on map change or clock resync, which would leave the blink's end far ahead.
+		const int tick = (int)( now / STEVE_TICK_INTERVAL );
 		if ( health < m_iLastHealth )
 		{
 			m_flLastHealthTime = now;
-			m_iHealthBlinkTime = state.tickCount + 20;
+			m_iHealthBlinkTime = tick + 20;
 		}
 		else if ( health > m_iLastHealth )
 		{
 			m_flLastHealthTime = now;
-			m_iHealthBlinkTime = state.tickCount + 10;
+			m_iHealthBlinkTime = tick + 10;
 		}
 		if ( now - m_flLastHealthTime > 1.0f )
 		{
@@ -629,7 +633,7 @@ private:
 		}
 		m_iLastHealth = health;
 		state.displayHealth = m_iDisplayHealth;
-		state.highlight = m_iHealthBlinkTime > state.tickCount && ( m_iHealthBlinkTime - state.tickCount ) / 3 % 2 == 1;
+		state.highlight = m_iHealthBlinkTime > tick && ( m_iHealthBlinkTime - tick ) / 3 % 2 == 1;
 	}
 
 	// A sheet's pixels, read once from its VTF, and for each sprite drawn the rectangles of identical texels it
