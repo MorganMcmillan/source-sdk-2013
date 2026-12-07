@@ -9730,7 +9730,14 @@ void C_TFPlayer::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNear, f
 	if ( IsLocalPlayer() )
 	{
 		if ( C_SteveCartEntity *pCart = C_SteveCartEntity::RiddenBy( this ) )
-			eyeOrigin += pCart->DrawOrigin() - GetAbsOrigin();
+		{
+			// First person is placed outright, not nudged: eyeOrigin still holds BaseClass's prediction-error
+			// smoothing (the rider's origin steps at every snapshot), which on top of this would saw-tooth the view.
+			if ( !ShouldDrawLocalPlayer() )
+				eyeOrigin = pCart->DrawOrigin() + ( EyePosition() - GetAbsOrigin() );
+			else
+				eyeOrigin += pCart->DrawOrigin() - GetAbsOrigin();
+		}
 	}
 }
 
