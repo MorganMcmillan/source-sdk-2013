@@ -312,6 +312,7 @@ public:
 		: CHudElement( pElementName ), BaseClass( NULL, "HudSteve" )
 	{
 		SetParent( g_pClientMode->GetViewport() );
+		SetZPos( 1000 );	// above the stock escort bar, which otherwise covers the item name
 		SetHiddenBits( HIDEHUD_MISCSTATUS | HIDEHUD_BUILDING_STATUS );	// the Engineer's building panels' bits: observing hides health, not these
 		m_iIcons = m_iIconsBlu = m_iWidgets = -1;
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
@@ -564,7 +565,7 @@ private:
 			const unsigned char c = (unsigned char)*psz;
 			// font_ascii: 8x8 glyphs 16 apart on a 256x256 sheet (tools/extract_minecraft_assets.py).
 			if ( c != ' ' )
-				DrawTexels( m_iFont, scale, x, y, ( c % 16 ) * 16, ( c / 16 ) * 16, 8, 8, ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha );
+				DrawTexels( m_iFont, scale, x, y, ( c % 16 ) * 16, ( c / 16 ) * 16, 8, 8, ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha, true );
 			x += m_Advances[c];
 		}
 	}
@@ -647,7 +648,7 @@ private:
 
 	// The sw x sh texels at (u, v) of the sheet drawn at GUI position (x, y), each texel a scale x scale block,
 	// tinted by (r, g, b) and alpha.
-	void DrawTexels( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r, int g, int b, int a )
+	void DrawTexels( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r, int g, int b, int a, bool bFilled = false )
 	{
 		const std::map< int, Sheet >::iterator itSheet = m_Sheets.find( texture );
 		if ( itSheet == m_Sheets.end() || itSheet->second.rgba.empty() )
@@ -685,6 +686,17 @@ private:
 					rects.push_back( rc );
 				}
 		}
+		// Text is single-coloured, so plain filled rects do: sampling the sheet drops some glyph columns at some screen positions.
+		if ( bFilled )
+		{
+			vgui::surface()->DrawSetColor( r, g, b, a );
+			for ( size_t i = 0; i < rects.size(); ++i )
+			{
+				const SheetRect &rc = rects[i];
+				vgui::surface()->DrawFilledRect( ( x + rc.x ) * scale, ( y + rc.y ) * scale, ( x + rc.x + rc.w ) * scale, ( y + rc.y + rc.h ) * scale );
+			}
+			return;
+		}
 		vgui::surface()->DrawSetColor( r, g, b, a );
 		vgui::surface()->DrawSetTexture( texture );
 		for ( size_t i = 0; i < rects.size(); ++i )
@@ -692,7 +704,7 @@ private:
 			// One UV, a little inside the rectangle's first texel: every pixel of the quad gets that texel's colour
 			// (filled rects with the colour set directly come out darker in the low channels).
 			const SheetRect &rc = rects[i];
-			const float fu = ( u + rc.x + 0.15f ) / 256.0f, fv = ( v + rc.y + 0.15f ) / 256.0f;
+			const float fu = ( u + rc.x + 0.5f ) / 256.0f, fv = ( v + rc.y + 0.5f ) / 256.0f;
 			vgui::surface()->DrawTexturedSubRect( ( x + rc.x ) * scale, ( y + rc.y ) * scale, ( x + rc.x + rc.w ) * scale, ( y + rc.y + rc.h ) * scale, fu, fv, fu, fv );
 		}
 	}
