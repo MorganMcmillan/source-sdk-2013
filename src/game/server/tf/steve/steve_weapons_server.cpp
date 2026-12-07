@@ -56,15 +56,21 @@ extern bool SteveServer_RideRail( CTFPlayer *pPlayer );
 extern bool SteveServer_AimedBlock( CTFPlayer *pPlayer, steve::BlockPos &cell, steve::BlockState &state );
 extern void SteveServer_BreakBlock( CTFPlayer *pPlayer, const steve::BlockPos &cell );
 extern bool SteveHullFits( CBasePlayer *pPlayer, const Vector &pos );
-ConVar steve_arrow_damage_scale( "steve_arrow_damage_scale", "7", FCVAR_NOTIFY, "TF damage per Minecraft half-heart of arrow damage." );
-ConVar steve_sword_damage( "steve_sword_damage", "45", FCVAR_NOTIFY, "Sword damage at full swing strength." );
+ConVar steve_arrow_damage_scale( "steve_arrow_damage_scale", "1", FCVAR_NOTIFY, "Scale on Steve's arrow damage (Minecraft's half-hearts, scaled like Steve's hearts)." );
+ConVar steve_sword_damage_scale( "steve_sword_damage_scale", "1", FCVAR_NOTIFY, "Scale on the sword's damage at full swing (the iron sword's 6 half-hearts, scaled like Steve's hearts)." );
 ConVar steve_sword_reach( "steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks." );
-ConVar steve_pearl_damage( "steve_pearl_damage", "35", FCVAR_NOTIFY, "Fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts)." );
+ConVar steve_pearl_damage_scale( "steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts)." );
 ConVar steve_pearl_cooldown( "steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks)." );
 ConVar steve_fireball_cooldown( "steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs." );
-// A Soldier rocket's: the stock rocket launcher's 90 damage and TF_ROCKET_RADIUS.
-ConVar steve_fireball_damage( "steve_fireball_damage", "90", FCVAR_NOTIFY, "Ghast fireball blast damage (a Soldier rocket's)." );
+ConVar steve_fireball_damage_scale( "steve_fireball_damage_scale", "1", FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts)." );
+// A Soldier rocket's TF_ROCKET_RADIUS.
 ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's)." );
+
+// Minecraft half-hearts to TF2 damage, like Steve's hearts and the mobs (mobs.h mobTf2Scale).
+static float SteveTfScale( void )
+{
+	return steve::mobTf2Scale( GetPlayerClassData( TF_CLASS_STEVE )->m_nMaxHealth );
+}
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
 ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "3", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
@@ -245,7 +251,7 @@ void CSteveArrowEntity::ArrowThink()
 		if ( bVictimAlive && pVictim->GetTeamNumber() != GetTeamNumber() )
 		{
 			CBaseEntity *pInflictor = m_pSim->hInflictor.Get() ? m_pSim->hInflictor.Get() : (CBaseEntity *)this;
-			CTakeDamageInfo info( pInflictor, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * ( m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : steve_arrow_damage_scale.GetFloat() ),
+			CTakeDamageInfo info( pInflictor, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * ( m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : SteveTfScale() * steve_arrow_damage_scale.GetFloat() ),
 								  DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE, TF_DMG_CUSTOM_NONE );
 			info.SetDamagePosition( SteveToSource( result.location ) );
 			info.SetDamageForce( SteveDeltaToSource( state.delta ) );
@@ -260,7 +266,7 @@ void CSteveArrowEntity::ArrowThink()
 	}
 	if ( result.kind == steve::ArrowTickResult::Kind::HitBlock )
 	{
-		pGrid->World().damageBlock( result.block, 3.0f * steve_arrow_damage_scale.GetFloat() * 0.5f, GetTeamNumber() );
+		pGrid->World().damageBlock( result.block, 10.5f, GetTeamNumber() );	// fixed: it was 3 half-hearts * 7 * 0.5 before arrow damage followed Steve's health
 		EmitSound( "Steve.entity.arrow.hit" );
 	}
 	else if ( result.kind == steve::ArrowTickResult::Kind::HitWorld )
@@ -416,7 +422,7 @@ void CSteveEnderPearlEntity::PearlThink()
 		pOwner->Teleport( &vecLand, NULL, &vec3_origin );
 		pOwner->m_Local.m_flFallVelocity = 0.0f;	// fallDistance = 0
 		CBaseEntity *pWorld = GetContainingEntity( INDEXENT( 0 ) );
-		CTakeDamageInfo info( pWorld, pWorld, steve_pearl_damage.GetFloat(), DMG_FALL );
+		CTakeDamageInfo info( pWorld, pWorld, steve::kPearlFallDamage * SteveTfScale() * steve_pearl_damage_scale.GetFloat(), DMG_FALL );
 		pOwner->TakeDamage( info );
 		pOwner->EmitSound( "Steve.entity.enderman.teleport" );
 	}
@@ -624,7 +630,7 @@ void CSteveFireballEntity::FireballThink()
 		int bitsDamage = g_aWeaponDamageTypes[ TF_WEAPON_ROCKETLAUNCHER ];	// DMG_BLAST | DMG_HALF_FALLOFF | DMG_USEDISTANCEMOD
 		if ( m_bCrit )
 			bitsDamage |= DMG_CRITICAL;
-		CTakeDamageInfo info( this, pAttacker, NULL, vec3_origin, vecOrigin, steve_fireball_damage.GetFloat(), bitsDamage, TF_DMG_CUSTOM_NONE );
+		CTakeDamageInfo info( this, pAttacker, NULL, vec3_origin, vecOrigin, (float)steve::SteveWorld::kFireballImpactDamage * SteveTfScale() * steve_fireball_damage_scale.GetFloat(), bitsDamage, TF_DMG_CUSTOM_NONE );
 		CTFRadiusDamageInfo radiusinfo( &info, vecOrigin, steve_fireball_radius.GetFloat(), NULL, TF_ROCKET_RADIUS_FOR_RJS );
 		TFGameRules()->RadiusDamage( radiusinfo );
 	}
@@ -895,7 +901,7 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	const bool bAir = pPlayer->GetGroundEntity() == NULL;
 	ms.onGround = !bAir;
 	const bool bJumpCrit = steve::isMeleeJumpCrit( ms );
-	float flDamage = steve_sword_damage.GetFloat() * steve::meleeStrengthMultiplier( strength );
+	float flDamage = steve::kSwordDamage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier( strength );
 
 	CTakeDamageInfo info( pPlayer, pPlayer, flDamage, DMG_CLUB, TF_DMG_CUSTOM_NONE );
 	CalculateMeleeDamageForce( &info, fwd, tr.endpos, 1.0f );

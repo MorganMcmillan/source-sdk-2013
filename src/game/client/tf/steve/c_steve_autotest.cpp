@@ -446,7 +446,7 @@ static const AutoStep_t s_ScoreSteps[] = {
 	{ 8.4f, "mp_waitingforplayers_cancel 1; mp_restartgame 1" },
 	{ 9.0f, "bot -team blue -class Scout -name Target" },
 	{ 10.5f, "bot -team blue -class Scout -name Other" },
-	{ 9.1f, "steve_sword_damage 1000" },
+	{ 9.1f, "steve_sword_damage_scale 1000" },
 	{ 9.8f, "steve_mob_test_arena" },
 	{ 12.2f, "steve_slot 2" },
 	{ 12.5f, "steve_mob_test_bring Target 2" },
