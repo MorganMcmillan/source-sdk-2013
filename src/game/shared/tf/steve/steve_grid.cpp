@@ -246,12 +246,31 @@ void CSteveGrid::RebuildSections( const steve::BlockPos *pSections, int nCount )
 						if ( state.isRail() )
 							boxes.push_back( state.outlineShape().box->move( { pos.x * 16 + x, pos.y * 16 + y, pos.z * 16 + z } ) );
 					}
+		const int nShot = (int)boxes.size();
+		std::vector< Vector > ladderNormal;
+		if ( const steve::ChunkSection *pSection = Grid().section( pos ) )
+			for ( int y = 0; y < 16; ++y )
+				for ( int z = 0; z < 16; ++z )
+					for ( int x = 0; x < 16; ++x )
+					{
+						const steve::BlockState state = pSection->getBlockState( x, y, z );
+						if ( !state.isLadder() )
+							continue;
+						// A player climbs from anywhere in a ladder's cell, as in Minecraft (LivingEntity.isOnLadder),
+						// so the probe sees the whole cell, not the thin slab.
+						const steve::BlockPos cell{ pos.x * 16 + x, pos.y * 16 + y, pos.z * 16 + z };
+						boxes.push_back( steve::AABB{ 0, 0, 0, 1, 1, 1 }.move( cell ) );
+						const steve::Direction f = state.facing();
+						ladderNormal.push_back( Vector( (float)steve::stepX( f ), -(float)steve::stepZ( f ), 0 ) );
+					}
 		if ( boxes.empty() )
 			continue;
 
 		SectionCollide_t sc;
 		sc.pos = pos;
 		sc.nSolid = nSolid;
+		sc.nShot = nShot;
+		sc.ladderNormal = ladderNormal;
 		sc.mins.Init( FLT_MAX, FLT_MAX, FLT_MAX );
 		sc.maxs.Init( -FLT_MAX, -FLT_MAX, -FLT_MAX );
 		for ( size_t b = 0; b < boxes.size(); ++b )
@@ -329,7 +348,7 @@ bool CSteveGrid::TestCollision( const Ray_t &ray, unsigned int fContentsMask, tr
 			continue;
 		for ( int b = 0; b < (int)sc.boxMins.size(); ++b )
 		{
-			if ( b >= sc.nSolid && !bShot )
+			if ( b >= sc.nShot || ( b >= sc.nSolid && !bShot ) )
 				break;
 			const Vector bmin = sc.boxMins[b] - vecExt, bmax = sc.boxMaxs[b] + vecExt;
 			if ( !IsBoxIntersectingBox( sweepMins, sweepMaxs, bmin, bmax ) )
@@ -408,6 +427,64 @@ bool CSteveGrid::TestCollision( const Ray_t &ray, unsigned int fContentsMask, tr
 				flBestFace = enterFace;
 			}
 		}
+	}
+
+	// The climbing probe (CTFGameMovement::LadderMask) also sees ladder cells; one it touches before any
+	// solid answers with CONTENTS_LADDER and the way the ladder faces, whichever side it was approached from.
+	float flLadder = 2.0f;
+	Vector vecLadderNormal = vec3_origin;
+	if ( ( fContentsMask & CONTENTS_LADDER ) && !bStartSolid )
+	{
+		for ( int i = 0; i < m_Collides.Count(); ++i )
+		{
+			const SectionCollide_t &sc = m_Collides[i];
+			if ( sc.nShot >= (int)sc.boxMins.size() || !IsBoxIntersectingBox( sweepMins, sweepMaxs, sc.mins, sc.maxs ) )
+				continue;
+			for ( int b = sc.nShot; b < (int)sc.boxMins.size(); ++b )
+			{
+				const Vector bmin = sc.boxMins[b] - vecExt, bmax = sc.boxMaxs[b] + vecExt;
+				float tEnter = 0.0f, tExit = 1.0f;
+				for ( int k = 0; k < 3 && tEnter <= tExit; ++k )
+				{
+					const float c = vecCenter[k], d = vecDelta[k];
+					if ( fabsf( d ) < 1e-6f )
+					{
+						if ( c < bmin[k] || c > bmax[k] )
+							tEnter = 2.0f;
+						continue;
+					}
+					float t1 = ( bmin[k] - c ) / d, t2 = ( bmax[k] - c ) / d;
+					if ( t1 > t2 ) { const float tmp = t1; t1 = t2; t2 = tmp; }
+					tEnter = MAX( tEnter, t1 );
+					tExit = MIN( tExit, t2 );
+				}
+				if ( tEnter <= tExit && tEnter < flLadder )
+				{
+					flLadder = tEnter;
+					vecLadderNormal = sc.ladderNormal[ b - sc.nShot ];
+				}
+			}
+		}
+	}
+	if ( flLadder < 1.0f && flLadder <= flBest )
+	{
+		tr.startsolid = tr.allsolid = false;
+		tr.startpos = vecStartPos;
+		tr.fraction = flLadder;
+		tr.endpos = vecStartPos + vecDelta * flLadder;
+		tr.plane.normal = vecLadderNormal;
+		tr.plane.type = 3;
+		tr.plane.signbits = 0;
+		tr.plane.dist = 0.0f;
+		tr.fractionleftsolid = 0.0f;
+		tr.contents = CONTENTS_LADDER;
+		tr.m_pEnt = this;
+		tr.hitgroup = 0;
+		tr.physicsbone = 0;
+		tr.surface.name = "**studio**";
+		tr.surface.flags = 0;
+		tr.surface.surfaceProps = 0;
+		return true;
 	}
 
 	if ( !bStartSolid && flBest >= 1.0f )

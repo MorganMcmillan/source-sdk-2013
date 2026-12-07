@@ -119,8 +119,10 @@ private:
 	struct SectionCollide_t
 	{
 		steve::BlockPos pos;
-		std::vector< Vector > boxMins, boxMaxs;	// merged solid boxes, Source units (all axis-aligned), then rail boxes
-		int nSolid;								// boxes [nSolid, end) are rails: hit by bullets, walked through
+		std::vector< Vector > boxMins, boxMaxs;	// merged solid boxes, Source units (all axis-aligned), then rail boxes, then ladder cells
+		int nSolid;								// boxes [nSolid, nShot) are rails: hit by bullets, walked through
+		int nShot;								// boxes [nShot, end) are ladder cells: only a CONTENTS_LADDER trace (the climbing probe) hits them
+		std::vector< Vector > ladderNormal;		// per ladder cell: the way it faces, in Source space
 		Vector mins, maxs;
 	};
 	CUtlVector< SectionCollide_t > m_Collides;

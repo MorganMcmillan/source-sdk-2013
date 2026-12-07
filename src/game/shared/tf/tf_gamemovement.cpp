@@ -6,6 +6,7 @@
 //=============================================================================
 #include "cbase.h"
 #include "steve/steve_hull.h"
+#include "steve/steve_shared.h"
 #include "gamemovement.h"
 #include "tf_gamerules.h"
 #include "tf_shareddefs.h"
@@ -134,6 +135,8 @@ public:
 	virtual CBaseHandle	TestPlayerPosition( const Vector& pos, int collisionGroup, trace_t& pm );
 	virtual void	StepMove( Vector &vecDestination, trace_t &trace );
 	virtual bool	GameHasLadders() const;
+	virtual unsigned int LadderMask( void ) const;
+	virtual float	ClimbSpeed( void ) const;
 	virtual void SetGroundEntity( trace_t *pm );
 	virtual void PlayerRoughLandingEffects( float fvol );
 
@@ -2987,9 +2990,21 @@ void CTFGameMovement::StepMove( Vector &vecDestination, trace_t &trace )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Only Steve climbs: his ladder blocks (steve/steve_grid.cpp) answer ladder traces with CONTENTS_LADDER.
 bool CTFGameMovement::GameHasLadders() const
 {
-	return false;
+	return m_pTFPlayer && m_pTFPlayer->IsPlayerClass( TF_CLASS_STEVE );
+}
+
+unsigned int CTFGameMovement::LadderMask( void ) const
+{
+	return MASK_PLAYERSOLID | CONTENTS_LADDER;
+}
+
+// LivingEntity.travel clamps motion on a ladder to 0.15 blocks per tick.
+float CTFGameMovement::ClimbSpeed( void ) const
+{
+	return 0.15f * STEVE_BLOCK_HU * 20.0f;
 }
 
 //-----------------------------------------------------------------------------
