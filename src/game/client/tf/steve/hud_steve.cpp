@@ -623,7 +623,8 @@ private:
 		std::vector< unsigned char > rgba;	// 256 x 256
 		std::map< unsigned, std::vector< SheetRect > > sprites;	// by u, v, width, height
 	};
-	std::map< int, Sheet > m_Sheets;	// by texture id
+	std::map< int, Sheet > m_Sheets;
+	std::map< unsigned long long, int > m_Baked;	// DrawTexels' pre-scaled sprite textures
 
 	// The texture, plus its pixels from materials/<name>.vtf: BGRA8888, one mip, no thumbnail, so the last 256 x 256 x 4 bytes.
 	int LoadSheet( const char *pszMaterial )
@@ -654,6 +655,33 @@ private:
 		if ( itSheet == m_Sheets.end() || itSheet->second.rgba.empty() )
 			return;
 		Sheet &sheet = itSheet->second;
+		if ( !bFilled )
+		{
+			// One quad per sprite: bake it scaled up (nearest) into its own point-sampled texture, drawn 1:1 with the screen.
+			// Thousands of tiny quads per frame overflowed the surface's mesh in materialsystem.dll and crashed the game.
+			const unsigned long long bakedKey = (unsigned long long)texture << 40 | (unsigned long long)scale << 32
+				| (unsigned)u | (unsigned)v << 8 | (unsigned)sw << 16 | (unsigned)sh << 24;
+			int &id = m_Baked[bakedKey];
+			int pw = 1, ph = 1;	// the surface wants power-of-two textures
+			while ( pw < sw * scale )
+				pw *= 2;
+			while ( ph < sh * scale )
+				ph *= 2;
+			if ( id == 0 )
+			{
+				std::vector< unsigned char > baked( pw * ph * 4, 0 );
+				for ( int py = 0; py < sh * scale; ++py )
+					for ( int px = 0; px < sw * scale; ++px )
+						memcpy( &baked[( py * pw + px ) * 4], &sheet.rgba[( ( v + py / scale ) * 256 + u + px / scale ) * 4], 4 );
+				id = vgui::surface()->CreateNewTextureID( true );
+				vgui::surface()->DrawSetTextureRGBA( id, &baked[0], pw, ph, false, true );
+			}
+			vgui::surface()->DrawSetColor( r, g, b, a );
+			vgui::surface()->DrawSetTexture( id );
+			vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + sw ) * scale, ( y + sh ) * scale,
+				0.0f, 0.0f, (float)( sw * scale ) / pw, (float)( sh * scale ) / ph );
+			return;
+		}
 		const unsigned key = (unsigned)u | (unsigned)v << 8 | (unsigned)sw << 16 | (unsigned)sh << 24;
 		std::vector< SheetRect > &rects = sheet.sprites[key];
 		if ( rects.empty() )
