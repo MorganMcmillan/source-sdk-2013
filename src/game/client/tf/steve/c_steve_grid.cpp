@@ -659,6 +659,7 @@ void C_SteveFireballEntity::GetRenderBounds( Vector &mins, Vector &maxs )
 // Minecraft's: +x right, +y up, -z forward, the eye at the origin.
 //-----------------------------------------------------------------------------
 extern float SteveSwingProgress();
+extern float SteveSwingProgressOf( C_TFPlayer *pPlayer );
 extern int SteveDrawTicks();
 ConVar steve_hand_scale( "steve_hand_scale", "32", FCVAR_ARCHIVE, "Source units per Minecraft block for Steve's first-person hand." );
 ConVar steve_leather_armor( "steve_leather_armor", "1", FCVAR_ARCHIVE, "Draw the team-coloured leather armour on Crafters wearing an account skin. 0 turns it off for everyone, whatever the two below say." );
@@ -1051,6 +1052,22 @@ static CSteveHandSystem s_SteveHandSystem;
 //-----------------------------------------------------------------------------
 extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
 
+// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather
+// armour; returns the skin, or NULL for Steve's own (and for no player).
+static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
+{
+	if ( !pPlayer )
+		return NULL;
+	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
+	IMaterial *pSkin = SteveSkin_Get( pPlayer, pose.slimArms );
+	pose.skinOverlay = pSkin != NULL;
+	C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
+	const bool bSameTeam = pLocal && pLocal->GetTeamNumber() == pPlayer->GetTeamNumber();
+	pose.leatherArmor = pSkin != NULL && steve_leather_armor.GetBool() &&
+						( bSameTeam ? steve_leather_armor_team.GetBool() : steve_leather_armor_enemy.GetBool() );
+	return pSkin;
+}
+
 int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 {
 	// Walk cycle: LivingEntity.updateLimbSwing advances the swing by roughly four
@@ -1099,27 +1116,22 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	}
 	else
 	{
-		pose.sneaking = ( pPlayer->GetFlags() & FL_DUCKING ) != 0;
+		// The duck button, not FL_DUCKING (set only once Source's duck has finished): ours as it's pressed,
+		// anyone else's from the server.
+		pose.sneaking = pPlayer == C_TFPlayer::GetLocalTFPlayer() ? ( pPlayer->m_nButtons & IN_DUCK ) != 0 : pPlayer->IsSteveSneaking();
 	}
 
 	// The item in his hand: HeldItemLayer, drawn with the arm's ITEM pose.
 	pose.holdsItem = pPlayer->IsAlive();
 	pose.heldItem = SteveHeldItemOf( pPlayer );
 	pose.crossbowLoaded = pPlayer->IsSteveCrossbowLoaded();
+	pose.swingProgress = pPlayer->IsAlive() ? SteveSwingProgressOf( pPlayer ) : 0.0f;
 	// Our own draw is known here straight away; everyone else's comes from the server.
 	if ( pPlayer == C_TFPlayer::GetLocalTFPlayer() )
 		pose.drawTicks = (float)SteveDrawTicks();
 	else if ( pPlayer->GetSteveDrawStart() > 0.0f )
 		pose.drawTicks = MAX( 0.0f, ( gpGlobals->curtime - pPlayer->GetSteveDrawStart() ) / STEVE_TICK_INTERVAL );
-	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
-
-	// A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather armour.
-	IMaterial *pSkin = SteveSkin_Get( pPlayer, pose.slimArms );
-	pose.skinOverlay = pSkin != NULL;
-	C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
-	const bool bSameTeam = pLocal && pLocal->GetTeamNumber() == pPlayer->GetTeamNumber();
-	pose.leatherArmor = pSkin != NULL && steve_leather_armor.GetBool() &&
-						( bSameTeam ? steve_leather_armor_team.GetBool() : steve_leather_armor_enemy.GetBool() );
+	IMaterial *pSkin = SteveDressPose( pPlayer, pose );
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
@@ -1150,9 +1162,9 @@ int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector 
 	return 1;
 }
 
-// Steve's corpse: the body topples over about his feet like Minecraft's death animation, then lies there.
-// flSeconds is the time since he died.
-int SteveDrawCorpse( const Vector &vecOrigin, const QAngle &angBody, float flHeadPitch, float flSeconds )
+// Steve's corpse, dying as his mobs do (c_steve_mob.cpp): red, toppling over about his feet for 20 ticks, in
+// his own skin. flSeconds is the time since he died; pPlayer may be NULL.
+int SteveDrawCorpse( C_TFPlayer *pPlayer, const Vector &vecOrigin, const QAngle &angBody, float flHeadPitch, float flSeconds )
 {
 	steve::PlayerPose pose;
 	pose.position = SourceToSteve( vecOrigin );
@@ -1163,10 +1175,11 @@ int SteveDrawCorpse( const Vector &vecOrigin, const QAngle &angBody, float flHea
 	pose.limbSwingAmount = 0.0f;
 	pose.ageInTicks = 0.0f;	// no idle sway on a dead body
 	pose.deathTicks = MAX( flSeconds, 0.0f ) / STEVE_TICK_INTERVAL;
+	IMaterial *pSkin = SteveDressPose( pPlayer, pose );
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
-	SteveDrawQuads( quads, vecOrigin + Vector( 0, 0, STEVE_BLOCK_HU ) );
+	SteveDrawQuads( quads, vecOrigin + Vector( 0, 0, STEVE_BLOCK_HU ), 1.0f, NULL, true, pSkin );
 	return 1;
 }
 

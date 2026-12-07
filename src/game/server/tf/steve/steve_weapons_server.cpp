@@ -1033,6 +1033,14 @@ static void SteveButton( bool bSecondary, bool bDown )
 	if ( bDown == bHeld )
 		return;
 	bHeld = bDown;
+	// The third-person arm swings as the client's first-person one does (hud_steve.cpp): on every left click
+	// (and on and on while it's held), and on a right click unless it draws a bow or an unloaded crossbow.
+	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
+	const bool bDrawn = held == STEVE_HELD_BOW || ( held == STEVE_HELD_CROSSBOW && !w.bCrossbowLoaded );
+	if ( bDown && ( !bSecondary || !bDrawn ) )
+		pPlayer->SetSteveSwingStart( gpGlobals->curtime );
+	if ( !bSecondary )
+		pPlayer->SetSteveMining( bDown );
 	if ( bSecondary )
 	{
 		if ( bDown ) SteveSecondaryDown( pPlayer, w );
@@ -1099,6 +1107,9 @@ public:
 			if ( bDown && !m_bPrevAttack2[i] )
 				SteveServer_RideRail( pPlayer );
 			m_bPrevAttack2[i] = bDown;
+			// Steve's crouch pose follows the duck button the frame it changes (c_steve_grid.cpp).
+			if ( pPlayer )
+				pPlayer->SetSteveSneaking( ( pPlayer->m_nButtons & IN_DUCK ) != 0 );
 		}
 		if ( gpGlobals->curtime < m_flNextTick )
 			return;
@@ -1113,6 +1124,8 @@ public:
 				// carry a held right or left click (or a half-drawn bow) into the next life.
 				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;
 				s_Weapon[i].bMining = false;
+				if ( pPlayer )
+					pPlayer->SetSteveMining( false );
 				s_Weapon[i].flDrawStart = 0.0f;
 				s_Weapon[i].bCrossbowLoaded = false;
 				continue;

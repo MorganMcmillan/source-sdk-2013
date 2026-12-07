@@ -850,6 +850,9 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropString( SENDINFO( m_szSteveSkinName ) ),
 	SendPropBool( SENDINFO( m_bSteveCrossbowLoaded ) ),
 	SendPropFloat( SENDINFO( m_flSteveDrawStart ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSteveSwingStart ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSteveMining ) ),
+	SendPropBool( SENDINFO( m_bSteveSneaking ) ),
 	SendPropBool( SENDINFO( m_bRegenerating ) ),
 	SendPropEHandle( SENDINFO( m_hOffHandWeapon ) ),
 END_SEND_TABLE()
@@ -1119,6 +1122,9 @@ CTFPlayer::CTFPlayer()
 	}
 	m_bSteveCrossbowLoaded = false;
 	m_flSteveDrawStart = 0.0f;
+	m_flSteveSwingStart = 0.0f;
+	m_bSteveMining = false;
+	m_bSteveSneaking = false;
 
 	m_nPrevRoundTeamNum = TEAM_UNASSIGNED;
 	m_flLastDamageResistSoundTime = -1.f;

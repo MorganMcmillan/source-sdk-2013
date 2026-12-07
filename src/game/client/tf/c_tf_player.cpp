@@ -36,7 +36,7 @@
 #include "c_te_effect_dispatch.h"
 #include "tf_fx_muzzleflash.h"
 #include "tf_gamerules.h"
-#include "steve/steve_shared.h"
+#include "steve/steve_mob.h"	// steve_shared.h, and kMobDeathTicks for the corpse
 #include "view_scene.h"
 #include "c_baseobject.h"
 #include "toolframework_client.h"
@@ -1389,7 +1389,6 @@ bool C_TFRagdoll::IsRagdollVisible()
 // Steve's corpse. The tf_ragdoll only carries his death here: it keeps the class's studio model so the
 // entity is drawn, and DrawModel paints the Minecraft player model toppling over instead.
 //-----------------------------------------------------------------------------
-ConVar steve_corpse_time( "steve_corpse_time", "3", FCVAR_ARCHIVE, "Seconds Steve's body lies there before it disappears." );
 
 void C_TFRagdoll::CreateSteveCorpse()
 {
@@ -1425,8 +1424,8 @@ int C_TFRagdoll::DrawModel( int flags )
 		return BaseClass::DrawModel( flags );
 	}
 
-	extern int SteveDrawCorpse( const Vector &vecOrigin, const QAngle &angBody, float flHeadPitch, float flSeconds );
-	return SteveDrawCorpse( GetAbsOrigin(), GetAbsAngles(), m_flSteveHeadPitch, gpGlobals->curtime - m_flSteveDeathTime );
+	extern int SteveDrawCorpse( C_TFPlayer *pPlayer, const Vector &vecOrigin, const QAngle &angBody, float flHeadPitch, float flSeconds );
+	return SteveDrawCorpse( GetPlayer(), GetAbsOrigin(), GetAbsAngles(), m_flSteveHeadPitch, gpGlobals->curtime - m_flSteveDeathTime );
 }
 
 void C_TFRagdoll::GetRenderBounds( Vector &theMins, Vector &theMaxs )
@@ -1447,7 +1446,8 @@ void C_TFRagdoll::ClientThink( void )
 {
 	if ( m_flSteveDeathTime >= 0.0f )
 	{
-		if ( gpGlobals->curtime - m_flSteveDeathTime >= steve_corpse_time.GetFloat() )
+		// Gone when the fall ends, as a mob is (LivingEntity.tickDeath: 20 ticks).
+		if ( gpGlobals->curtime - m_flSteveDeathTime >= steve::kMobDeathTicks * STEVE_TICK_INTERVAL )
 		{
 			EndFadeOut();
 			m_flSteveDeathTime = -1.0f;
@@ -3924,6 +3924,9 @@ IMPLEMENT_CLIENTCLASS_DT( C_TFPlayer, DT_TFPlayer, CTFPlayer )
 	RecvPropString( RECVINFO( m_szSteveSkinName ) ),
 	RecvPropBool( RECVINFO( m_bSteveCrossbowLoaded ) ),
 	RecvPropFloat( RECVINFO( m_flSteveDrawStart ) ),
+	RecvPropFloat( RECVINFO( m_flSteveSwingStart ) ),
+	RecvPropBool( RECVINFO( m_bSteveMining ) ),
+	RecvPropBool( RECVINFO( m_bSteveSneaking ) ),
 	RecvPropBool( RECVINFO( m_bRegenerating ) ),
 	RecvPropEHandle( RECVINFO( m_hOffHandWeapon ) ),
 END_RECV_TABLE()
@@ -4120,6 +4123,9 @@ C_TFPlayer::C_TFPlayer() :
 	}
 	m_bSteveCrossbowLoaded = false;
 	m_flSteveDrawStart = 0.0f;
+	m_flSteveSwingStart = 0.0f;
+	m_bSteveMining = false;
+	m_bSteveSneaking = false;
 
 	ListenForGameEvent( "player_hurt" );
 	ListenForGameEvent( "hltv_changed_mode" );

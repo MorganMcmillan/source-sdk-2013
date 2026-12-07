@@ -1570,10 +1570,18 @@ public:
 	void SetSteveCrossbowLoaded( bool b ) { m_bSteveCrossbowLoaded = b; }
 	// When the bow or crossbow draw began (0 = not drawing), for the third-person model's pose and sprite.
 	void SetSteveDrawStart( float fl ) { m_flSteveDrawStart = fl; }
+	// The third-person model's arm swing (when it began, and whether the left button keeps it going while mining)
+	// and its crouch, which follows the duck button rather than the slower FL_DUCKING.
+	void SetSteveSwingStart( float fl ) { m_flSteveSwingStart = fl; }
+	void SetSteveMining( bool b ) { m_bSteveMining = b; }
+	void SetSteveSneaking( bool b ) { m_bSteveSneaking = b; }
 private:
 	CNetworkString( m_szSteveSkinName, 17 );
 	CNetworkVar( bool, m_bSteveCrossbowLoaded );
 	CNetworkVar( float, m_flSteveDrawStart );
+	CNetworkVar( float, m_flSteveSwingStart );
+	CNetworkVar( bool, m_bSteveMining );
+	CNetworkVar( bool, m_bSteveSneaking );
 	CNetworkArray( float, m_flSteveCooldownEnd, STEVE_COOLDOWN_COUNT );
 	CNetworkArray( float, m_flSteveCooldownLength, STEVE_COOLDOWN_COUNT );
 	CNetworkArray( int, m_nSteveMobCount, STEVE_MOB_TYPES );

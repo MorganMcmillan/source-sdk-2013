@@ -157,6 +157,20 @@ float SteveSwingProgress()
 	return t >= 0.0f && t < 1.0f ? t : 0.0f;
 }
 
+// Any Steve's arm swing for his third-person model: ours from the mouse straight away, anyone else's from the
+// server's copy of the same rules (steve_weapons_server.cpp SteveButton).
+float SteveSwingProgressOf( C_TFPlayer *pPlayer )
+{
+	if ( pPlayer == C_TFPlayer::GetLocalTFPlayer() )
+		return SteveSwingProgress();
+	if ( pPlayer->GetSteveSwingStart() <= 0.0f )
+		return 0.0f;
+	const float t = ( gpGlobals->curtime - pPlayer->GetSteveSwingStart() ) / kSteveSwingTime;
+	if ( pPlayer->IsSteveMining() )
+		return MAX( 0.0f, t - floorf( t ) );
+	return t >= 0.0f && t < 1.0f ? t : 0.0f;
+}
+
 // Metal cost of an item, or 0 for the weapons.
 static int SteveItemCost( steve::HeldItem item )
 {

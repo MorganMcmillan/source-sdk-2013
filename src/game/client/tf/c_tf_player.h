@@ -988,10 +988,16 @@ public:
 	const char *GetSteveSkinName() const { return m_szSteveSkinName; }
 	bool IsSteveCrossbowLoaded() const { return m_bSteveCrossbowLoaded; }
 	float GetSteveDrawStart() const { return m_flSteveDrawStart; }	// 0 when not drawing
+	float GetSteveSwingStart() const { return m_flSteveSwingStart; }	// 0 before the first swing
+	bool IsSteveMining() const { return m_bSteveMining; }
+	bool IsSteveSneaking() const { return m_bSteveSneaking; }
 private:
 	char m_szSteveSkinName[17];
 	bool m_bSteveCrossbowLoaded;
 	float m_flSteveDrawStart;
+	float m_flSteveSwingStart;
+	bool m_bSteveMining;
+	bool m_bSteveSneaking;
 	int m_nSteveMobCount[STEVE_MOB_TYPES];
 	float m_flSteveCooldownEnd[STEVE_COOLDOWN_COUNT];
 	float m_flSteveCooldownLength[STEVE_COOLDOWN_COUNT];
