@@ -432,7 +432,7 @@ int C_SteveCartEntity::DrawModel( int flags )
 	if ( !pGrid )
 		return 0;
 	const Vector vecOrigin = DrawOrigin();
-	const steve::MinecartPose pose = steve::minecartPose( pGrid->Grid(), SourceToSteve( vecOrigin ), m_flCartYaw, 0.0f );
+	const steve::MinecartPose pose = steve::minecartPose( pGrid->Grid(), SourceToSteve( vecOrigin ), DrawYaw(), 0.0f );
 	std::vector< steve::Quad > quads;
 	steve::appendMinecartQuads( pose, quads );
 	SteveDrawQuads( quads, vecOrigin + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f ) );

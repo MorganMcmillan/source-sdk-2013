@@ -68,6 +68,7 @@ public:
 	// Where the cart is drawn: interpolated, except under the local rider, whose cart is extrapolated along its
 	// velocity to where the server has it now (the rail path is nearly a straight run, so this is accurate).
 	Vector DrawOrigin();
+	float DrawYaw();	// m_flCartYaw, or the predicted cart's
 #endif
 
 	CNetworkVar( float, m_flCartYaw );	// steve::Minecart::yRot (Minecraft degrees)
