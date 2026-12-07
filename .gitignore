@@ -508,3 +508,7 @@ FodyWeavers.xsd
 /game/mod_tf/minecraft_skins/
 # Made from your own TF2 files by tools/patch_class_menu.py.
 /game/mod_tf/models/vgui/ui_class01.vvd
+# Made from Mojang's skin, font and sprites by tools/extract_minecraft_assets.py.
+/game/mod_tf/materials/vgui/class_portraits/steve_*
+/game/mod_tf/scripts/steve_font_widths.txt
+/game/mod_tf/scripts/steve_sprite_masks.txt
