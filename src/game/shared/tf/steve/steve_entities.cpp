@@ -29,11 +29,17 @@ BEGIN_NETWORK_TABLE( CSteveCartEntity, DT_SteveCartEntity )
 #ifdef CLIENT_DLL
 	RecvPropFloat( RECVINFO( m_flCartYaw ) ),
 	RecvPropEHandle( RECVINFO( m_hRider ) ),
-	RecvPropVector( RECVINFO( m_vecCartVelocity ) ),
+	RecvPropVector( RECVINFO( m_vecCartPos ) ),
+	RecvPropVector( RECVINFO( m_vecCartDelta ) ),
+	RecvPropFloat( RECVINFO( m_flCartTickTime ) ),
+	RecvPropBool( RECVINFO( m_bCartFlipped ) ),
 #else
 	SendPropFloat( SENDINFO( m_flCartYaw ), 0, SPROP_NOSCALE ),
 	SendPropEHandle( SENDINFO( m_hRider ) ),
-	SendPropVector( SENDINFO( m_vecCartVelocity ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecCartPos ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecCartDelta ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flCartTickTime ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bCartFlipped ) ),
 #endif
 END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( steve_minecart, CSteveCartEntity );
@@ -65,6 +71,8 @@ static CUtlVector< CSteveCartEntity * > s_Carts;
 CSteveCartEntity::CSteveCartEntity()
 {
 	m_flCartYaw = 0.0f;
+	m_flCartTickTime = 0.0f;
+	m_bCartFlipped = false;
 	m_iWorldId = 0;
 #ifdef CLIENT_DLL
 	s_Carts.AddToTail( this );
@@ -85,9 +93,12 @@ CSteveCartEntity *CSteveCartEntity::RiddenBy( const C_BaseEntity *pPlayer )
 	return NULL;
 }
 
+
 // The local rider's cart runs on this client with Minecraft's own minecart logic (Minecart::tick on the client's
 // copy of the blocks), so it takes corners exactly as the server does instead of being extrapolated past them.
-// It is seeded from the server, and reseeded only if the two drift apart (an explosion's knockback, a broken rail).
+// Every snapshot restarts it from the server's exact state after its last sim tick and replays the ticks since
+// (ticks are deterministic, so when the two agree the replay lands where the client already was), which means
+// there is no drift to detect: knockback or a broken rail simply shows up in the next snapshot's state.
 struct SteveCartPrediction_t
 {
 	EHANDLE hCart;
@@ -95,18 +106,19 @@ struct SteveCartPrediction_t
 	steve::Vec3d prev, cur;	// the last two ticks, drawn in between as the server smooths its carts
 	float flAccum;
 	float flLastTime;
+	float flSeedTickTime;	// m_flCartTickTime of the snapshot it was last restarted from
 	int nLastFrame;
 	bool bValid;
 };
 static SteveCartPrediction_t s_CartPrediction;
 
-// The newest snapshot's position, advanced by how old it is and how long it took to arrive (only to seed the
-// prediction: it overshoots corners).
-static float SteveCartSnapshotAge( C_SteveCartEntity *pCart )
+static void SteveTickPredictedCart( SteveCartPrediction_t &p, steve::SteveWorld &world )
 {
-	INetChannelInfo *pNet = engine->GetNetChannelInfo();
-	const float flAhead = ( gpGlobals->curtime - pCart->GetSimulationTime() ) + ( pNet ? pNet->GetLatency( FLOW_INCOMING ) : 0.0f );
-	return clamp( flAhead, 0.0f, 0.25f );
+	p.cart.setSpeedCapOnRail( steve_cart_speed.GetFloat() );
+	p.cart.setRailSpeed( steve_cart_speed.GetFloat() );
+	p.cart.tick( world );
+	p.prev = p.cur;
+	p.cur = p.cart.pos;
 }
 
 static bool StevePredictCart( C_SteveCartEntity *pCart )
@@ -119,44 +131,41 @@ static bool StevePredictCart( C_SteveCartEntity *pCart )
 		return p.bValid;
 	p.nLastFrame = gpGlobals->framecount;
 
-	const float flAge = SteveCartSnapshotAge( pCart );
-	const double flSpeed = pCart->m_vecCartVelocity.Get().Length() / STEVE_BLOCK_HU;	// blocks per second
-	const steve::Vec3d server = SourceToSteve( pCart->GetNetworkOrigin() );
-	const steve::Vec3d d = p.cur - server;
-	// The prediction runs ahead of the snapshot by up to the distance travelled since; any further is drift.
-	const bool bDrifted = p.bValid && std::sqrt( d.x * d.x + d.y * d.y + d.z * d.z ) > flSpeed * flAge + 1.0;
-	if ( !p.bValid || p.hCart.Get() != pCart || bDrifted )
+	if ( !p.bValid || p.hCart.Get() != pCart || pCart->m_flCartTickTime != p.flSeedTickTime )
 	{
 		p.hCart = pCart;
+		p.flSeedTickTime = pCart->m_flCartTickTime;
 		p.cart = steve::Minecart();
-		p.cart.pos = SourceToSteve( pCart->GetNetworkOrigin() + pCart->m_vecCartVelocity.Get() * flAge );
-		const steve::Vec3d vel = SourceToSteve( pCart->m_vecCartVelocity.Get() );
-		p.cart.delta = steve::Vec3d{ vel.x * STEVE_TICK_INTERVAL, vel.y * STEVE_TICK_INTERVAL, vel.z * STEVE_TICK_INTERVAL };
-		p.cart.yRot = pCart->m_flCartYaw;
+		const Vector &pos = pCart->m_vecCartPos.Get(), &delta = pCart->m_vecCartDelta.Get();
+		p.cart.pos = steve::Vec3d{ pos.x, pos.y, pos.z };
+		p.cart.delta = steve::Vec3d{ delta.x, delta.y, delta.z };
+		p.cart.setYaw( pCart->m_flCartYaw, pCart->m_bCartFlipped );
 		p.cart.hasRider = true;
 		p.prev = p.cur = p.cart.pos;
-		p.flAccum = 0.0f;
-		p.flLastTime = gpGlobals->curtime;
 		p.bValid = true;
-	}
 
-	p.flAccum += clamp( gpGlobals->curtime - p.flLastTime, 0.0f, 0.25f );
-	p.flLastTime = gpGlobals->curtime;
-	while ( p.flAccum >= STEVE_TICK_INTERVAL )
-	{
-		p.flAccum -= STEVE_TICK_INTERVAL;
-		p.cart.setSpeedCapOnRail( steve_cart_speed.GetFloat() );
-		p.cart.setRailSpeed( steve_cart_speed.GetFloat() );
-		p.cart.tick( pGrid->ClientWorld() );
-		if ( p.cart.removed )
-		{
-			p.bValid = false;	// off the rails: the server despawns it, so fall back to its snapshots
-			return false;
-		}
-		p.prev = p.cur;
-		p.cur = p.cart.pos;
+		// Catch up to where the server is now: its clock reads about our time plus what the packet took.
+		INetChannelInfo *pNet = engine->GetNetChannelInfo();
+		const float flElapsed = clamp( gpGlobals->curtime + ( pNet ? pNet->GetLatency( FLOW_INCOMING ) : 0.0f ) - p.flSeedTickTime, 0.0f, 0.5f );
+		const int nTicks = (int)( flElapsed / STEVE_TICK_INTERVAL );
+		p.flAccum = flElapsed - nTicks * STEVE_TICK_INTERVAL;
+		p.flLastTime = gpGlobals->curtime;
+		for ( int i = 0; i < nTicks && !p.cart.removed; ++i )
+			SteveTickPredictedCart( p, pGrid->ClientWorld() );
 	}
-	return true;
+	else
+	{
+		p.flAccum += clamp( gpGlobals->curtime - p.flLastTime, 0.0f, 0.25f );
+		p.flLastTime = gpGlobals->curtime;
+		while ( p.flAccum >= STEVE_TICK_INTERVAL && !p.cart.removed )
+		{
+			p.flAccum -= STEVE_TICK_INTERVAL;
+			SteveTickPredictedCart( p, pGrid->ClientWorld() );
+		}
+	}
+	if ( p.cart.removed )
+		p.bValid = false;	// off the rails: the server despawns it, so fall back to its snapshots
+	return p.bValid;
 }
 
 Vector CSteveCartEntity::DrawOrigin()

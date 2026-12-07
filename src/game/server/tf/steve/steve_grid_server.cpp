@@ -702,11 +702,11 @@ void CSteveGrid::SyncMirrorEntities()
 		pEnt->SetAbsOrigin( SteveToSource( SteveSmoothPos( s_CartTickPos, carts[c]->id, carts[c]->pos, f ) ) );
 		pEnt->SetSimulationTime( gpGlobals->curtime );
 		pEnt->m_flCartYaw = carts[c]->yRot;
-		{
-			std::map< int, SteveTickPos_t >::const_iterator it = s_CartTickPos.find( carts[c]->id );
-			if ( it != s_CartTickPos.end() )
-				pEnt->m_vecCartVelocity = SteveVecToSource( it->second.cur - it->second.prev ) * ( STEVE_BLOCK_HU / STEVE_TICK_INTERVAL );
-		}
+		// The exact sim state, for the rider's client to replay from (it can't be derived from the smoothed origin).
+		pEnt->m_vecCartPos = Vector( (float)carts[c]->pos.x, (float)carts[c]->pos.y, (float)carts[c]->pos.z );
+		pEnt->m_vecCartDelta = Vector( (float)carts[c]->delta.x, (float)carts[c]->delta.y, (float)carts[c]->delta.z );
+		pEnt->m_bCartFlipped = carts[c]->flipped();
+		pEnt->m_flCartTickTime = gpGlobals->curtime - m_flTickAccumulator;	// when the last sim tick ran
 		CBasePlayer *pRider = NULL;
 		for ( int p = 1; p <= gpGlobals->maxClients && !pRider; ++p )
 			if ( s_iRideCart[p] == carts[c]->id )

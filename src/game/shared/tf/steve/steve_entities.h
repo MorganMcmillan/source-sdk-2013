@@ -73,7 +73,12 @@ public:
 
 	CNetworkVar( float, m_flCartYaw );	// steve::Minecart::yRot (Minecraft degrees)
 	CNetworkHandle( CBaseEntity, m_hRider );
-	CNetworkVector( m_vecCartVelocity );	// Source units per second, for the rider's client to predict ahead
+	// The server cart's exact state after its last sim tick (Steve units, blocks/tick), so the rider's client can
+	// replay Minecart::tick from it. m_flCartTickTime is when that tick ran, in server time.
+	CNetworkVector( m_vecCartPos );
+	CNetworkVector( m_vecCartDelta );
+	CNetworkVar( float, m_flCartTickTime );
+	CNetworkVar( bool, m_bCartFlipped );
 	int m_iWorldId;	// steve::Minecart::id (server only)
 
 #ifdef CLIENT_DLL
