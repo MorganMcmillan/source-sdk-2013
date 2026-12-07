@@ -31,6 +31,8 @@
 #include "filesystem.h"
 #include "menu.h"
 #include "spectatorgui.h"
+#include <map>
+#include <vector>
 
 #include "tier0/valve_minmax_off.h"
 #include "steve/hud.h"
@@ -557,16 +559,12 @@ private:
 			return;
 		if ( bShadow )
 			DrawMcText( psz, x + 1, y + 1, ( rgb & 0xFCFCFC ) >> 2, alpha, scale, false );
-		vgui::surface()->DrawSetColor( ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha );
-		vgui::surface()->DrawSetTexture( m_iFont );
 		for ( ; *psz; ++psz )
 		{
 			const unsigned char c = (unsigned char)*psz;
+			// font_ascii: 8x8 glyphs 16 apart on a 256x256 sheet (tools/extract_minecraft_assets.py).
 			if ( c != ' ' )
-			{
-				// font_ascii: 8x8 glyphs 16 apart on a 256x256 sheet (tools/extract_minecraft_assets.py).
-				DrawTexels( scale, x, y, ( c % 16 ) * 16, ( c / 16 ) * 16, 8, 8 );
-			}
+				DrawTexels( m_iFont, scale, x, y, ( c % 16 ) * 16, ( c / 16 ) * 16, 8, 8, ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha );
 			x += m_Advances[c];
 		}
 	}
@@ -614,29 +612,94 @@ private:
 		state.highlight = m_iHealthBlinkTime > state.tickCount && ( m_iHealthBlinkTime - state.tickCount ) / 3 % 2 == 1;
 	}
 
-	// Draws the sw x sh texels at (u, v) of the bound sheet as GUI pixels, each texel its own scale x scale quad
-	// whose UVs all name one point inside that texel. A single stretched quad samples at a position that drifts
-	// with the hardware's sampling offset and leaks into neighbouring texels (rows lost, the next sprite's edge
-	// showing); a constant UV per quad cannot.
-	static void DrawTexels( int scale, int x, int y, int u, int v, int sw, int sh )
+	// A sheet's pixels, read once from its VTF, and for each sprite drawn the rectangles of identical texels it
+	// merges into. Drawing those as constant-UV quads is exact at any scale: stretching the sheet over one quad
+	// samples at positions that drift with the hardware (rows lost, the neighbouring sprite leaking in), and a
+	// quad per texel overflows the surface's vertex buffer and crashes.
+	struct SheetRect { short x, y, w, h; unsigned char r, g, b, a; };
+	struct Sheet
 	{
-		// Measured at scales 3 and 4: anywhere from -0.2 to 0.5 into the texel renders it exactly; 0.6 and up leaks the next one.
-		const float flInTexel = 0.15f;
-		for ( int ty = 0; ty < sh; ++ty )
-			for ( int tx = 0; tx < sw; ++tx )
-			{
-				const float fu = ( u + tx + flInTexel ) / 256.0f, fv = ( v + ty + flInTexel ) / 256.0f;
-				vgui::surface()->DrawTexturedSubRect( ( x + tx ) * scale, ( y + ty ) * scale, ( x + tx + 1 ) * scale, ( y + ty + 1 ) * scale, fu, fv, fu, fv );
-			}
+		std::vector< unsigned char > rgba;	// 256 x 256
+		std::map< unsigned, std::vector< SheetRect > > sprites;	// by u, v, width, height
+	};
+	std::map< int, Sheet > m_Sheets;	// by texture id
+
+	// The texture, plus its pixels from materials/<name>.vtf: BGRA8888, one mip, no thumbnail, so the last 256 x 256 x 4 bytes.
+	int LoadSheet( const char *pszMaterial )
+	{
+		const int id = LoadTexture( pszMaterial );
+		CUtlBuffer buf;
+		const int kBytes = 256 * 256 * 4;
+		if ( !filesystem->ReadFile( CFmtStr( "materials/%s.vtf", pszMaterial ), "GAME", buf ) || buf.TellPut() < kBytes )
+		{
+			Warning( "steve: can't read the pixels of %s; its HUD sprites won't draw (run tools/extract_minecraft_assets.py)\n", pszMaterial );
+			return id;
+		}
+		const unsigned char *pSrc = (const unsigned char *)buf.Base() + buf.TellPut() - kBytes;
+		std::vector< unsigned char > &px = m_Sheets[id].rgba;
+		px.resize( kBytes );
+		for ( int i = 0; i < kBytes; i += 4 )
+		{
+			px[i] = pSrc[i + 2]; px[i + 1] = pSrc[i + 1]; px[i + 2] = pSrc[i]; px[i + 3] = pSrc[i + 3];
+		}
+		return id;
+	}
+
+	// The sw x sh texels at (u, v) of the sheet drawn at GUI position (x, y), each texel a scale x scale block,
+	// tinted by (r, g, b) and alpha.
+	void DrawTexels( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r, int g, int b, int a )
+	{
+		const std::map< int, Sheet >::iterator itSheet = m_Sheets.find( texture );
+		if ( itSheet == m_Sheets.end() || itSheet->second.rgba.empty() )
+			return;
+		Sheet &sheet = itSheet->second;
+		const unsigned key = (unsigned)u | (unsigned)v << 8 | (unsigned)sw << 16 | (unsigned)sh << 24;
+		std::vector< SheetRect > &rects = sheet.sprites[key];
+		if ( rects.empty() )
+		{
+			std::vector< bool > done( sw * sh, false );
+			for ( int ty = 0; ty < sh; ++ty )
+				for ( int tx = 0; tx < sw; ++tx )
+				{
+					const unsigned char *p = &sheet.rgba[( ( v + ty ) * 256 + u + tx ) * 4];
+					if ( done[ty * sw + tx] || p[3] == 0 )
+						continue;
+					const auto same = [&]( int cx, int cy ) {
+						const unsigned char *q = &sheet.rgba[( ( v + cy ) * 256 + u + cx ) * 4];
+						return !done[cy * sw + cx] && q[0] == p[0] && q[1] == p[1] && q[2] == p[2] && q[3] == p[3];
+					};
+					int w = 1, h = 1;
+					while ( tx + w < sw && same( tx + w, ty ) )
+						++w;
+					for ( bool grow = true; grow && ty + h < sh; )
+					{
+						for ( int cx = tx; cx < tx + w && grow; ++cx )
+							grow = same( cx, ty + h );
+						if ( grow )
+							++h;
+					}
+					for ( int cy = ty; cy < ty + h; ++cy )
+						for ( int cx = tx; cx < tx + w; ++cx )
+							done[cy * sw + cx] = true;
+					const SheetRect rc = { (short)tx, (short)ty, (short)w, (short)h, p[0], p[1], p[2], p[3] };
+					rects.push_back( rc );
+				}
+		}
+		vgui::surface()->DrawSetColor( r, g, b, a );
+		vgui::surface()->DrawSetTexture( texture );
+		for ( size_t i = 0; i < rects.size(); ++i )
+		{
+			// One UV, a little inside the rectangle's first texel: every pixel of the quad gets that texel's colour
+			// (filled rects with the colour set directly come out darker in the low channels).
+			const SheetRect &rc = rects[i];
+			const float fu = ( u + rc.x + 0.15f ) / 256.0f, fv = ( v + rc.y + 0.15f ) / 256.0f;
+			vgui::surface()->DrawTexturedSubRect( ( x + rc.x ) * scale, ( y + rc.y ) * scale, ( x + rc.x + rc.w ) * scale, ( y + rc.y + rc.h ) * scale, fu, fv, fu, fv );
+		}
 	}
 
 	void DrawSprite( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r = 255, int g = 255, int b = 255 )
 	{
-		if ( texture == -1 )
-			return;
-		vgui::surface()->DrawSetColor( r, g, b, 255 );
-		vgui::surface()->DrawSetTexture( texture );
-		DrawTexels( scale, x, y, u, v, sw, sh );
+		DrawTexels( texture, scale, x, y, u, v, sw, sh, r, g, b, 255 );
 	}
 
 	int LoadTexture( const char *pszMaterial )
@@ -672,13 +735,13 @@ private:
 	void LoadTextures( C_TFPlayer *pPlayer )
 	{
 		if ( m_iIcons == -1 )
-			m_iIcons = LoadTexture( "vgui/steve/icons" );
+			m_iIcons = LoadSheet( "vgui/steve/icons" );
 		if ( m_iIconsBlu == -1 )
-			m_iIconsBlu = LoadTexture( "vgui/steve/icons_blu" );
+			m_iIconsBlu = LoadSheet( "vgui/steve/icons_blu" );
 		if ( m_iWidgets == -1 )
-			m_iWidgets = LoadTexture( "vgui/steve/widgets" );
+			m_iWidgets = LoadSheet( "vgui/steve/widgets" );
 		if ( m_iFont == -1 )
-			m_iFont = LoadTexture( "vgui/steve/font_ascii" );
+			m_iFont = LoadSheet( "vgui/steve/font_ascii" );
 		if ( !m_bWidthsLoaded )
 			LoadFontWidths();
 		// Icons by steve::HeldItem. Wool, TNT and the fire charge show the player's team colour.
