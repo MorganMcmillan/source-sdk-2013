@@ -65,10 +65,14 @@ public:
 	virtual ~CSteveCartEntity();
 	// The cart this player is riding, if any (the client's view follows its smooth interpolated position).
 	static CSteveCartEntity *RiddenBy( const C_BaseEntity *pPlayer );
+	// Where the cart is drawn: interpolated, except under the local rider, whose cart is extrapolated along its
+	// velocity to where the server has it now (the rail path is nearly a straight run, so this is accurate).
+	Vector DrawOrigin();
 #endif
 
 	CNetworkVar( float, m_flCartYaw );	// steve::Minecart::yRot (Minecraft degrees)
 	CNetworkHandle( CBaseEntity, m_hRider );
+	CNetworkVector( m_vecCartVelocity );	// Source units per second, for the rider's client to predict ahead
 	int m_iWorldId;	// steve::Minecart::id (server only)
 
 #ifdef CLIENT_DLL

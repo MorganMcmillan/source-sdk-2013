@@ -9726,11 +9726,11 @@ void C_TFPlayer::CalcView( Vector &eyeOrigin, QAngle &eyeAngles, float &zNear, f
 	BaseClass::CalcView( eyeOrigin, eyeAngles, zNear, zFar, fov );
 
 	// A minecart rider's own origin only changes when a snapshot arrives, which makes the view jerk and trail
-	// the cart; the cart is interpolated, so keep the view on it.
+	// the cart; keep the view on the cart, predicted ahead along its rail like the rider's own movement would be.
 	if ( IsLocalPlayer() )
 	{
 		if ( C_SteveCartEntity *pCart = C_SteveCartEntity::RiddenBy( this ) )
-			eyeOrigin += pCart->GetRenderOrigin() - GetAbsOrigin();
+			eyeOrigin += pCart->DrawOrigin() - GetAbsOrigin();
 	}
 }
 

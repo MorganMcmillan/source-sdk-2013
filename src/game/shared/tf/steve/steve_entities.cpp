@@ -1,6 +1,10 @@
 //========= Steve (TF2 Realms) ================================================
 #include "cbase.h"
 #include "steve_entities.h"
+#ifdef CLIENT_DLL
+#include "cdll_int.h"
+#include "inetchannelinfo.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -20,9 +24,11 @@ BEGIN_NETWORK_TABLE( CSteveCartEntity, DT_SteveCartEntity )
 #ifdef CLIENT_DLL
 	RecvPropFloat( RECVINFO( m_flCartYaw ) ),
 	RecvPropEHandle( RECVINFO( m_hRider ) ),
+	RecvPropVector( RECVINFO( m_vecCartVelocity ) ),
 #else
 	SendPropFloat( SENDINFO( m_flCartYaw ), 0, SPROP_NOSCALE ),
 	SendPropEHandle( SENDINFO( m_hRider ) ),
+	SendPropVector( SENDINFO( m_vecCartVelocity ), 0, SPROP_NOSCALE ),
 #endif
 END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( steve_minecart, CSteveCartEntity );
@@ -72,6 +78,17 @@ CSteveCartEntity *CSteveCartEntity::RiddenBy( const C_BaseEntity *pPlayer )
 		if ( s_Carts[i]->m_hRider.Get() == pPlayer )
 			return s_Carts[i];
 	return NULL;
+}
+
+Vector CSteveCartEntity::DrawOrigin()
+{
+	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+	if ( !pLocal || m_hRider.Get() != pLocal )
+		return GetRenderOrigin();
+	// The newest snapshot's position, advanced by how old it is and how long it took to arrive.
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const float flAhead = ( gpGlobals->curtime - GetSimulationTime() ) + ( pNet ? pNet->GetLatency( FLOW_INCOMING ) : 0.0f );
+	return GetNetworkOrigin() + m_vecCartVelocity.Get() * clamp( flAhead, 0.0f, 0.25f );
 }
 #endif
 

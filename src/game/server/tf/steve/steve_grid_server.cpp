@@ -703,6 +703,11 @@ void CSteveGrid::SyncMirrorEntities()
 		pEnt->SetAbsOrigin( SteveToSource( SteveSmoothPos( s_CartTickPos, carts[c]->id, carts[c]->pos, f ) ) );
 		pEnt->SetSimulationTime( gpGlobals->curtime );
 		pEnt->m_flCartYaw = carts[c]->yRot;
+		{
+			std::map< int, SteveTickPos_t >::const_iterator it = s_CartTickPos.find( carts[c]->id );
+			if ( it != s_CartTickPos.end() )
+				pEnt->m_vecCartVelocity = SteveVecToSource( it->second.cur - it->second.prev ) * ( STEVE_BLOCK_HU / STEVE_TICK_INTERVAL );
+		}
 		CBasePlayer *pRider = NULL;
 		for ( int p = 1; p <= gpGlobals->maxClients && !pRider; ++p )
 			if ( s_iRideCart[p] == carts[c]->id )
