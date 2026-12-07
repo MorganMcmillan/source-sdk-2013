@@ -1271,7 +1271,7 @@ CON_COMMAND( steve_client_status, "Print Steve's client-side grid state." )
 // Class select: Steve's blocky model, drawn by a vgui panel in place of the studio model panel.
 // The quads are projected with a small orthographic camera and painted back to front.
 //-----------------------------------------------------------------------------
-extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
+extern IMaterial *SteveSkin_GetLocal( bool &bSlim );	// c_steve_skins.cpp
 
 class CSteveModelPanel : public vgui::Panel
 {
@@ -1297,8 +1297,7 @@ public:
 		// Leather armour isn't drawn: it needs textures of its own, and this panel paints with a single one.
 		steve::PlayerPose pose;
 		bool bSlim = false;
-		C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
-		IMaterial *pSkin = pLocal ? SteveSkin_Get( pLocal, bSlim ) : NULL;
+		IMaterial *pSkin = SteveSkin_GetLocal( bSlim );
 		pose.slimArms = bSlim;
 		pose.skinOverlay = pSkin != NULL;
 		pose.position = steve::Vec3d{ 0, 0, 0 };

@@ -455,6 +455,18 @@ IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim )
 	return pSkin ? pSkin->Get( bSlim ) : NULL;
 }
 
+// The skin for the local player's settings (steve_skin_name, else the TF2 name), which needs no player entity:
+// the loadout screen uses it so it still shows your skin after you leave a server.
+IMaterial *SteveSkin_GetLocal( bool &bSlim )
+{
+	bSlim = false;
+	const char *pszName = steve_skin_name.GetString();
+	if ( !pszName[0] )
+		pszName = ConVarRef( "name" ).GetString();
+	CSteveSkin *pSkin = SteveSkinFor( pszName );
+	return pSkin ? pSkin->Get( bSlim ) : NULL;
+}
+
 // For the title screen: a loaded skin's 64x64 RGBA pixels and its serial (0 while it loads or if there is none).
 // The serial changes only when a different skin is made, so callers can redo work only then.
 int SteveSkin_GetPixels( const char *pszName, const unsigned char *&pPixels, bool &bSlim )
