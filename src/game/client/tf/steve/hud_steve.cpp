@@ -555,7 +555,6 @@ private:
 	{
 		if ( m_iFont == -1 )
 			return;
-		const float flBias = BiasTexels( scale );
 		if ( bShadow )
 			DrawMcText( psz, x + 1, y + 1, ( rgb & 0xFCFCFC ) >> 2, alpha, scale, false );
 		vgui::surface()->DrawSetColor( ( rgb >> 16 ) & 255, ( rgb >> 8 ) & 255, rgb & 255, alpha );
@@ -566,9 +565,7 @@ private:
 			if ( c != ' ' )
 			{
 				// font_ascii: 8x8 glyphs 16 apart on a 256x256 sheet (tools/extract_minecraft_assets.py).
-				const float u = ( c % 16 ) * 16 / 256.0f, v = ( c / 16 ) * 16 / 256.0f;
-				vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + 8 ) * scale, ( y + 8 ) * scale,
-													  u + flBias / 256.0f, v + flBias / 256.0f, u + ( 8 + flBias ) / 256.0f, v + ( 8 + flBias ) / 256.0f );
+				DrawTexels( scale, x, y, ( c % 16 ) * 16, ( c / 16 ) * 16, 8, 8 );
 			}
 			x += m_Advances[c];
 		}
@@ -617,21 +614,29 @@ private:
 		state.highlight = m_iHealthBlinkTime > state.tickCount && ( m_iHealthBlinkTime - state.tickCount ) / 3 % 2 == 1;
 	}
 
-	// Point sampling exactly on a texel edge drops the quad's top row and left column of screen pixels (they
-	// sample the neighbouring texel), and a smaller shift leaks the next sprite's edge in. Measured at scale 3:
-	// -0.25 to -0.33 of a texel (-0.75 to -1 screen px) renders every GUI pixel whole, so use the middle. It is
-	// a fraction of a texel, not of a pixel: -0.875 px at scale 4 is only -0.22 and leaked.
-	static float BiasTexels( int ) { return -0.29f; }
+	// Draws the sw x sh texels at (u, v) of the bound sheet as GUI pixels, each texel its own scale x scale quad
+	// whose UVs all name one point inside that texel. A single stretched quad samples at a position that drifts
+	// with the hardware's sampling offset and leaks into neighbouring texels (rows lost, the next sprite's edge
+	// showing); a constant UV per quad cannot.
+	static void DrawTexels( int scale, int x, int y, int u, int v, int sw, int sh )
+	{
+		// Measured at scales 3 and 4: anywhere from -0.2 to 0.5 into the texel renders it exactly; 0.6 and up leaks the next one.
+		const float flInTexel = 0.15f;
+		for ( int ty = 0; ty < sh; ++ty )
+			for ( int tx = 0; tx < sw; ++tx )
+			{
+				const float fu = ( u + tx + flInTexel ) / 256.0f, fv = ( v + ty + flInTexel ) / 256.0f;
+				vgui::surface()->DrawTexturedSubRect( ( x + tx ) * scale, ( y + ty ) * scale, ( x + tx + 1 ) * scale, ( y + ty + 1 ) * scale, fu, fv, fu, fv );
+			}
+	}
 
 	void DrawSprite( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r = 255, int g = 255, int b = 255 )
 	{
 		if ( texture == -1 )
 			return;
-		const float flBias = BiasTexels( scale );
 		vgui::surface()->DrawSetColor( r, g, b, 255 );
 		vgui::surface()->DrawSetTexture( texture );
-		vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + sw ) * scale, ( y + sh ) * scale,
-											  ( u + flBias ) / 256.0f, ( v + flBias ) / 256.0f, ( u + sw + flBias ) / 256.0f, ( v + sh + flBias ) / 256.0f );
+		DrawTexels( scale, x, y, u, v, sw, sh );
 	}
 
 	int LoadTexture( const char *pszMaterial )
