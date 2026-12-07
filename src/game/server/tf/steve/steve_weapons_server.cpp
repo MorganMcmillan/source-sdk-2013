@@ -58,6 +58,7 @@ extern void SteveServer_BreakBlock( CTFPlayer *pPlayer, const steve::BlockPos &c
 extern bool SteveHullFits( CBasePlayer *pPlayer, const Vector &pos );
 ConVar steve_arrow_damage_scale( "steve_arrow_damage_scale", "1", FCVAR_NOTIFY, "Scale on Steve's arrow damage (Minecraft's half-hearts, scaled like Steve's hearts)." );
 ConVar steve_sword_damage_scale( "steve_sword_damage_scale", "1", FCVAR_NOTIFY, "Scale on the sword's damage at full swing (the iron sword's 6 half-hearts, scaled like Steve's hearts)." );
+extern ConVar steve_crit_airtime;	// steve_grid.cpp: shared, so the client's crit indicator agrees
 ConVar steve_sword_reach( "steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks." );
 ConVar steve_pearl_damage_scale( "steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts)." );
 ConVar steve_pearl_cooldown( "steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks)." );
@@ -668,6 +669,7 @@ struct SteveWeaponState_t
 	bool bCrossbowLoaded;		// CrossbowItem.isCharged: a bolt is in, the next right click fires
 	bool bLoadStartPlayed, bLoadMidPlayed;	// CrossbowItem.startSoundPlayed / midLoadSoundPlayed this charge
 	float flLastSwing;
+	float flLastGrounded;		// last time he stood on something; the sword crit needs steve_crit_airtime since
 	float flNextPearl;
 	float flNextFireball;
 	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own cooldown; it isn't reset by dying
@@ -900,7 +902,8 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	ms.attackStrength = strength;
 	const bool bAir = pPlayer->GetGroundEntity() == NULL;
 	ms.onGround = !bAir;
-	const bool bJumpCrit = steve::isMeleeJumpCrit( ms );
+	ms.airSeconds = gpGlobals->curtime - w.flLastGrounded;
+	const bool bJumpCrit = steve::isMeleeJumpCrit( ms, steve_crit_airtime.GetFloat() );
 	float flDamage = steve::kSwordDamage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier( strength );
 
 	CTakeDamageInfo info( pPlayer, pPlayer, flDamage, DMG_CLUB, TF_DMG_CUSTOM_NONE );
@@ -1150,6 +1153,8 @@ public:
 				continue;
 			}
 			SteveWeaponState_t &w = s_Weapon[i];
+			if ( pPlayer->GetGroundEntity() != NULL )
+				w.flLastGrounded = gpGlobals->curtime;
 			if ( !w.bAmmoGiven )
 			{
 				w.bAmmoGiven = true;

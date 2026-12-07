@@ -45,7 +45,7 @@
 ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotbar and hearts." );
 ConVar steve_hud_score( "steve_hud_score", "-1", FCVAR_CHEAT, "Show this number instead of the round score on the experience bar (-1 = the real score)." );
 ConVar steve_selected_slot( "steve_selected_slot", "0", FCVAR_ARCHIVE, "Selected hotbar slot (0-5)." );
-extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt;
+extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_crit_airtime;
 
 // First-person swing animation (Minecraft's swingProgress), driven by the mouse buttons.
 static bool s_bSteveLeftHeld = false;
@@ -543,6 +543,8 @@ private:
 	// IngameGui.renderCrosshair's attack indicator for the sword: a recharge bar under the crosshair, then the
 	// sword once it is charged and a living enemy is in reach. Steve's crit is a charged swing made in the air,
 	// so the sword turns gold then.
+	float m_flLastGrounded = 0.0f;
+
 	void DrawAttackIndicator( C_TFPlayer *pPlayer, int scale, int w, int h )
 	{
 		const int iSlot = SteveHeldSlot();
@@ -557,7 +559,12 @@ private:
 		UTIL_TraceHull( vecStart, vecStart + vecForward * 3.0f * STEVE_BLOCK_HU, -vecExtent, vecExtent, MASK_SOLID, &filter, &tr );
 		C_BaseCombatCharacter *pTarget = tr.m_pEnt ? tr.m_pEnt->MyCombatCharacterPointer() : NULL;
 		const bool bTarget = pTarget && pTarget->IsAlive() && pTarget->GetTeamNumber() != pPlayer->GetTeamNumber();
-		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, pPlayer->GetSteveCooldownFraction( iSlot ), bTarget, pPlayer->GetGroundEntity() == NULL );
+		// Mirror the server's crit rule: off the ground for steve_crit_airtime seconds (negative: always).
+		if ( pPlayer->GetGroundEntity() != NULL )
+			m_flLastGrounded = gpGlobals->curtime;
+		const float flAirtime = steve_crit_airtime.GetFloat();
+		const bool bCrit = flAirtime < 0.0f || ( pPlayer->GetGroundEntity() == NULL && gpGlobals->curtime - m_flLastGrounded >= flAirtime );
+		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, pPlayer->GetSteveCooldownFraction( iSlot ), bTarget, bCrit );
 		if ( ind.kind == steve::hud::AttackIndicator::Kind::Charging )
 		{
 			DrawSprite( m_iIcons, scale, ind.x, ind.y, 36, 94, 16, 4 );

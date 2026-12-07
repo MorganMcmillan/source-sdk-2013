@@ -68,6 +68,7 @@ Vector Steve_DuckView( const CBaseEntity *pEnt, const Vector &vecDefault )
 // Metal costs (design doc prototype values; TBD). Replicated for the HUD's item counts.
 // Replicated: the local rider's client runs its own cart with it (steve_entities.cpp).
 ConVar steve_cart_speed( "steve_cart_speed", "0.8333", FCVAR_REPLICATED | FCVAR_NOTIFY, "Speed rails push a minecart to, blocks/tick (0.8333 = 800 u/s; a rider goes 3/4 of that). Max 0.9." );
+ConVar steve_crit_airtime( "steve_crit_airtime", "0.2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Seconds Steve must be in the air before a sword swing is a crit. -1 lets him crit on the ground too." );
 ConVar steve_cost_wool( "steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block." );
 ConVar steve_cost_rail( "steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail." );
 ConVar steve_cost_tnt( "steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT." );
