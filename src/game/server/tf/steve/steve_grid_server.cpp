@@ -1205,7 +1205,8 @@ static const char *s_SteveSounds[] = {
 	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
 	"Steve.entity.ender_pearl.throw", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",
 	"Steve.item.flintandsteel.use", "Steve.entity.arrow.shoot", "Steve.entity.player.attack.strong",
-	"Steve.block.grass.break", "Steve.block.grass.place", "Steve.item.crossbow.shoot", "Steve.item.crossbow.loading_end",
+	"Steve.block.grass.break", "Steve.block.grass.place", "Steve.item.crossbow.shoot", "Steve.item.crossbow.loading_start",
+	"Steve.item.crossbow.loading_middle", "Steve.item.crossbow.loading_end",
 };
 
 class CSteveGridSystem : public CAutoGameSystemPerFrame

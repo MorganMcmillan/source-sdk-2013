@@ -660,6 +660,7 @@ struct SteveWeaponState_t
 	bool bPrimary, bSecondary;
 	float flDrawStart;			// bow draw / crossbow load start, 0 when not drawing
 	bool bCrossbowLoaded;		// CrossbowItem.isCharged: a bolt is in, the next right click fires
+	bool bLoadStartPlayed, bLoadMidPlayed;	// CrossbowItem.startSoundPlayed / midLoadSoundPlayed this charge
 	float flLastSwing;
 	float flNextPearl;
 	float flNextFireball;
@@ -727,6 +728,17 @@ CON_COMMAND( steve_select, "steve_select <1-8>: the hotbar slot the client is ho
 	SteveSyncActiveWeapon( pPlayer, w );
 }
 
+// A Minecraft sound at a pitch (1 = as recorded), heard by everyone near the player.
+static void StevePitchedSound( CTFPlayer *pPlayer, const char *pszSound, float flPitch )
+{
+	CPASAttenuationFilter filter( pPlayer, pszSound );
+	EmitSound_t ep;
+	ep.m_pSoundName = pszSound;
+	ep.m_nPitch = clamp( (int)( flPitch * 100.0f + 0.5f ), 1, 255 );
+	ep.m_nFlags |= SND_CHANGE_PITCH;
+	CBaseEntity::EmitSound( filter, pPlayer->entindex(), ep );
+}
+
 static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows, float flPower = -1.0f )
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
@@ -743,19 +755,19 @@ static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, 
 															  pSpread ? pSpread[i] : 0.0f, shooterVel, bGround, pGrid->World().random() );
 		CSteveArrowEntity::Launch( pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage );
 	}
+	steve::JavaRandom &rand = pGrid->World().random();
 	if ( flPower < 0.0f )
 	{
-		pPlayer->EmitSound( "Steve.entity.arrow.shoot" );
+		// CrossbowItem.performShooting: one crossbow.shoot per arrow, the middle at pitch 1 and the sides
+		// at getRandomShotPitch (1 / (random * 0.5 + 1.8) + 0.63 or 0.43, which side gets which is random).
+		const bool bHigh = rand.nextBoolean();
+		for ( int i = 0; i < nArrows; ++i )
+			StevePitchedSound( pPlayer, "Steve.item.crossbow.shoot",
+							   i == 0 ? 1.0f : 1.0f / ( rand.nextFloat() * 0.5f + 1.8f ) + ( ( i == 1 ) == bHigh ? 0.63f : 0.43f ) );
 		return;
 	}
 	// BowItem.releaseUsing: pitch 1 / (random * 0.4 + 1.2) + power * 0.5, so a fuller draw sounds higher.
-	const float flSoundPitch = 1.0f / ( pGrid->World().random().nextFloat() * 0.4f + 1.2f ) + flPower * 0.5f;
-	CPASAttenuationFilter filter( pPlayer, "Steve.entity.arrow.shoot" );
-	EmitSound_t ep;
-	ep.m_pSoundName = "Steve.entity.arrow.shoot";
-	ep.m_nPitch = clamp( (int)( flSoundPitch * 100.0f + 0.5f ), 1, 255 );
-	ep.m_nFlags |= SND_CHANGE_PITCH;
-	CBaseEntity::EmitSound( filter, pPlayer->entindex(), ep );
+	StevePitchedSound( pPlayer, "Steve.entity.arrow.shoot", 1.0f / ( rand.nextFloat() * 0.4f + 1.2f ) + flPower * 0.5f );
 }
 
 // The bow has its own arrows (primary ammo); the crossbow has its own bolts (secondary ammo),
@@ -926,7 +938,9 @@ static void SteveBowUp( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 		if ( w.bCrossbowLoaded || steve::crossbowChargeForTime( ticks ) < 1.0f || !SteveSpendArrows( pPlayer, TF_AMMO_SECONDARY ) )
 			return;
 		w.bCrossbowLoaded = true;
-		pPlayer->EmitSound( "Steve.item.crossbow.loading_end" );
+		// CrossbowItem.releaseUsing: pitch 1 / (random * 0.5 + 1) + 0.2.
+		CSteveGrid *pGrid = CSteveGrid::Get();
+		StevePitchedSound( pPlayer, "Steve.item.crossbow.loading_end", pGrid ? 1.0f / ( pGrid->World().random().nextFloat() * 0.5f + 1.0f ) + 0.2f : 1.0f );
 	}
 }
 
@@ -935,7 +949,6 @@ static void SteveCrossbowFire( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 {
 	w.bCrossbowLoaded = false;
 	SteveShootArrows( pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3 );
-	pPlayer->EmitSound( "Steve.item.crossbow.shoot" );
 }
 
 static void StevePlaceSlot( CTFPlayer *pPlayer, SteveWeaponState_t &w )
@@ -1177,6 +1190,23 @@ public:
 				}
 				else
 					SteveMineStep( pPlayer, w );
+			}
+			// CrossbowItem.onUseTick: the string creaks back at 20% of the charge and clicks at 50%.
+			if ( held == STEVE_HELD_CROSSBOW && w.flDrawStart > 0.0f && !w.bCrossbowLoaded )
+			{
+				const float flCharge = ( gpGlobals->curtime - w.flDrawStart ) / STEVE_TICK_INTERVAL / steve::kCrossbowChargeTicks;
+				if ( flCharge < 0.2f )
+					w.bLoadStartPlayed = w.bLoadMidPlayed = false;
+				if ( flCharge >= 0.2f && !w.bLoadStartPlayed )
+				{
+					w.bLoadStartPlayed = true;
+					pPlayer->EmitSound( "Steve.item.crossbow.loading_start" );
+				}
+				if ( flCharge >= 0.5f && !w.bLoadMidPlayed )
+				{
+					w.bLoadMidPlayed = true;
+					pPlayer->EmitSound( "Steve.item.crossbow.loading_middle" );
+				}
 			}
 			if ( w.bSecondary && ( SteveHeldIsPlaced( held ) || held == STEVE_HELD_FLINT ) && gpGlobals->curtime >= w.flNextPlace )
 				StevePlaceSlot( pPlayer, w );
