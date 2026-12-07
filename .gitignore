@@ -506,3 +506,5 @@ FodyWeavers.xsd
 /game/mod_tf/custom/
 /game/mod_tf/minecraft_import/
 /game/mod_tf/minecraft_skins/
+# Made from your own TF2 files by tools/patch_class_menu.py.
+/game/mod_tf/models/vgui/ui_class01.vvd
