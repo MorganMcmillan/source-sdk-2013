@@ -511,6 +511,7 @@ CTFClassMenu::CTFClassMenu( IViewPort *pViewPort )
 	m_pMvmUpgradeImages[TF_CLASS_SNIPER] = new vgui::ImagePanel( this, "MvMUpgradeImageSniper" );
 	m_pMvmUpgradeImages[TF_CLASS_ENGINEER] = new vgui::ImagePanel( this, "MvMUpgradeImageEngineer" );
 	m_pMvmUpgradeImages[TF_CLASS_SPY] = new vgui::ImagePanel( this, "MvMUpgradeImageSpy" );
+	m_pMvmUpgradeImages[TF_CLASS_STEVE] = new vgui::ImagePanel( this, "MvMUpgradeImageSteve" );
 
 	vgui::ivgui()->AddTickSignal( GetVPanel() );
 }

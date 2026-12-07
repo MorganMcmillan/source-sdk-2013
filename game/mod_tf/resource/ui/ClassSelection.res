@@ -1355,6 +1355,26 @@
 		"textAlignment"	"center"
 		"font"			"MenuClassBuckets"
 		"fgcolor"		"TanLight"
+	}
+	
+	"numSteve" [$WIN32]
+	{
+		"ControlName"	"CExLabel"
+		"fieldName"		"numSteve"
+		"xpos"			"c40"
+		"ypos"			"10"
+		"zpos"			"5"
+		"wide"			"50"
+		"tall"			"12"
+		"autoResize"	"1"
+		"pinCorner"		"2"
+		"visible"		"1"
+		"enabled"		"1"
+		"tabPosition"	"0"
+		"labelText"		"%numSteve%"
+		"textAlignment"	"center"
+		"font"			"MenuClassBuckets"
+		"fgcolor"		"TanLight"
 	}						
 	
 	"numMedic" [$WIN32]
@@ -1497,6 +1517,21 @@
 		"ControlName"	"ImagePanel"
 		"fieldName"		"MvMUpgradeImageEngineer"
 		"xpos"			"c20"
+		"ypos"			"30"
+		"zpos"			"10"
+		"wide"			"10"
+		"tall"			"10"
+		"visible"		"0"
+		"enabled"		"1"
+		"image"			"mvm/class_upgraded"
+		"scaleImage"	"1"
+	}
+	
+	"MvMUpgradeImageSteve"
+	{
+		"ControlName"	"ImagePanel"
+		"fieldName"		"MvMUpgradeImageSteve"
+		"xpos"			"c70"
 		"ypos"			"30"
 		"zpos"			"10"
 		"wide"			"10"
