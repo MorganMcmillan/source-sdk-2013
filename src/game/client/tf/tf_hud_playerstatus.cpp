@@ -96,6 +96,8 @@ CTFHudPlayerClass::CTFHudPlayerClass( Panel *parent, const char *name ) : Editab
 	m_pSpyOutlineImage = NULL;
 	m_pPlayerModelPanel = NULL;
 	m_pPlayerModelPanelBG = NULL;
+	m_pSteveModelPanel = NULL;
+	m_nSteveIconSerial = 0;
 	m_pCarryingWeaponPanel = NULL;
 	m_pCarryingLabel = NULL;
 	m_pCarryingOwnerLabel = NULL;
@@ -181,6 +183,9 @@ void CTFHudPlayerClass::ApplySchemeSettings( IScheme *pScheme )
 
 	BaseClass::ApplySchemeSettings( pScheme );
 }
+
+int SteveHud_Serial( C_TFPlayer *pPlayer );	// c_steve_title_skin.cpp
+bool SteveHud_SetImage( vgui::ImagePanel *pPanel, C_TFPlayer *pPlayer );
 
 static bool IsMvMRobotDisguise( C_TFPlayer *pPlayer )
 {
@@ -269,6 +274,7 @@ void CTFHudPlayerClass::OnThink()
 	bool bForceEyeUpdate = false;
 	// set our class image
 	if (	m_nClass != pPlayer->GetPlayerClass()->GetClassIndex() || bTeamChange || bCloakChange || bLoadoutPositionChange || bPlayerClassModeChange || bVisionFilterChange ||
+			( m_nClass == TF_CLASS_STEVE && m_nSteveIconSerial != SteveHud_Serial( pPlayer ) ) ||
 			(
 				m_nClass == TF_CLASS_SPY &&
 				(
@@ -314,6 +320,7 @@ void CTFHudPlayerClass::OnThink()
 
 			m_pClassImage->SetVisible( true );
 			m_pClassImageBG->SetVisible( true );
+			m_nSteveIconSerial = m_nClass == TF_CLASS_STEVE ? SteveHud_Serial( pPlayer ) : 0;
 
 			int iCloakState = 0;
 			if ( pPlayer->IsPlayerClass( TF_CLASS_SPY ) )
@@ -330,6 +337,8 @@ void CTFHudPlayerClass::OnThink()
 			{
 				m_pSpyImage->SetVisible( false );
 				m_pClassImage->SetClass( m_nTeam, m_nClass, iCloakState );
+				if ( m_nSteveIconSerial )
+					SteveHud_SetImage( m_pClassImage, pPlayer );	// the player's own skin instead of the stock icon
 			}
 		}
 	}
@@ -519,6 +528,27 @@ void CTFHudPlayerClass::UpdateModelPanel()
 			{
 				pWeapon = pEnt->GetAttributeContainer()->GetItem();
 			}
+		}
+
+		// Steve is drawn by his own blocky panel (the player's skin), not a studio model.
+		extern vgui::Panel *SteveCreateModelPanel( vgui::Panel *pParent );
+		extern void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam );
+		if ( !m_pSteveModelPanel )
+		{
+			m_pSteveModelPanel = SteveCreateModelPanel( this );
+			m_pSteveModelPanel->SetVisible( false );
+		}
+		const bool bSteve = nClass == TF_CLASS_STEVE;
+		m_pSteveModelPanel->SetVisible( bSteve );
+		if ( bSteve )
+		{
+			int x, y, w, t;
+			m_pPlayerModelPanel->GetBounds( x, y, w, t );
+			m_pSteveModelPanel->SetBounds( x, y, w, t );
+			m_pSteveModelPanel->SetZPos( m_pPlayerModelPanel->GetZPos() );
+			SteveSetModelPanelTeam( m_pSteveModelPanel, nTeam );
+			m_pPlayerModelPanel->SetToPlayerClass( TF_CLASS_UNDEFINED );	// no studio model underneath
+			return;
 		}
 
 		m_pPlayerModelPanel->ClearCarriedItems();

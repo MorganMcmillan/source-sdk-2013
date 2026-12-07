@@ -10,6 +10,7 @@
 #include <vgui/ISurface.h>
 #include <vgui/IImage.h>
 #include <vgui_controls/ImagePanel.h>
+#include "c_tf_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -212,5 +213,78 @@ bool SteveTitle_SetImage( vgui::ImagePanel *pPanel )
 	pPanel->SetBounds( 0, 0, ScreenWidth(), ScreenHeight() );
 	s_TitleImage.m_pFriends = pPanel->GetParent() ? pPanel->GetParent()->FindChildByName( "FriendsContainer", true ) : NULL;
 	pPanel->SetImage( &s_TitleImage );
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// The in-game 2D class icon: the same isometric render of a player's account skin, cropped to the figure and
+// fitted to the panel. Has its own texture and figure bounds so it never disturbs the title screen's.
+//-----------------------------------------------------------------------------
+class CSteveHudIcon : public vgui::IImage
+{
+public:
+	virtual void Paint() OVERRIDE
+	{
+		const float flFigW = (float)( m_nRight + 1 - m_nLeft ), flFigH = (float)( m_nBottom + 1 - m_nTop );
+		const float flFit = MIN( m_w / flFigW, m_h / flFigH );
+		const int w = (int)( flFigW * flFit ), h = (int)( flFigH * flFit );
+		const int x = m_x + ( m_w - w ) / 2, y = m_y + ( m_h - h ) / 2;
+		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+		vgui::surface()->DrawSetTexture( m_iTexture );
+		vgui::surface()->DrawTexturedSubRect( x, y, x + w, y + h, m_nLeft / (float)kSize, m_nTop / (float)kSize, ( m_nRight + 1 ) / (float)kSize, ( m_nBottom + 1 ) / (float)kSize );
+	}
+	virtual void SetPos( int x, int y ) OVERRIDE { m_x = x; m_y = y; }
+	virtual void GetContentSize( int &w, int &h ) OVERRIDE { w = m_nRight + 1 - m_nLeft; h = m_nBottom + 1 - m_nTop; }
+	virtual void GetSize( int &w, int &h ) OVERRIDE { w = m_w; h = m_h; }
+	virtual void SetSize( int w, int h ) OVERRIDE { m_w = w; m_h = h; }
+	virtual void SetColor( Color ) OVERRIDE {}
+	virtual bool Evict() OVERRIDE { return false; }
+	virtual int GetNumFrames() OVERRIDE { return 0; }
+	virtual void SetFrame( int ) OVERRIDE {}
+	virtual vgui::HTexture GetID() OVERRIDE { return (vgui::HTexture)m_iTexture; }
+	virtual void SetRotation( int ) OVERRIDE {}
+
+	int m_iTexture = -1, m_nSerial = 0;
+	int m_nLeft = 0, m_nRight = 0, m_nTop = 0, m_nBottom = 0;
+	int m_x = 0, m_y = 0, m_w = kSize, m_h = kSize;
+};
+static CSteveHudIcon s_HudIcon;
+
+// The player's skin pixels and serial (0 while it loads or if there is none).
+static int HudSkin( C_TFPlayer *pPlayer, const unsigned char *&pPixels, bool &bSlim )
+{
+	return SteveSkin_GetPixels( pPlayer->GetSteveSkinName()[0] ? pPlayer->GetSteveSkinName() : pPlayer->GetPlayerName(), pPixels, bSlim );
+}
+
+// Changes whenever the icon would (0: no account skin, keep the stock icon).
+int SteveHud_Serial( C_TFPlayer *pPlayer )
+{
+	const unsigned char *pPixels;
+	bool bSlim;
+	return HudSkin( pPlayer, pPixels, bSlim );
+}
+
+// Puts the isometric render of the player's skin on the panel; false if there is no account skin.
+bool SteveHud_SetImage( vgui::ImagePanel *pPanel, C_TFPlayer *pPlayer )
+{
+	const unsigned char *pPixels;
+	bool bSlim;
+	const int nSerial = HudSkin( pPlayer, pPixels, bSlim );
+	if ( !nSerial )
+		return false;
+	if ( nSerial != s_HudIcon.m_nSerial )
+	{
+		static unsigned char s_Render[kSize * kSize * 4];
+		const int nL = s_FigLeft, nR = s_FigRight, nT = s_FigTop, nB = s_FigBottom;	// the title screen's
+		RenderIso( pPixels, bSlim, s_Render );
+		s_HudIcon.m_nLeft = s_FigLeft; s_HudIcon.m_nRight = s_FigRight; s_HudIcon.m_nTop = s_FigTop; s_HudIcon.m_nBottom = s_FigBottom;
+		s_FigLeft = nL; s_FigRight = nR; s_FigTop = nT; s_FigBottom = nB;
+		if ( s_HudIcon.m_iTexture == -1 )
+			s_HudIcon.m_iTexture = vgui::surface()->CreateNewTextureID( true );
+		vgui::surface()->DrawSetTextureRGBA( s_HudIcon.m_iTexture, s_Render, kSize, kSize, true, true );
+		s_HudIcon.m_nSerial = nSerial;
+	}
+	pPanel->SetShouldScaleImage( true );
+	pPanel->SetImage( &s_HudIcon );
 	return true;
 }

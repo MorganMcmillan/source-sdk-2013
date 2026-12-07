@@ -70,6 +70,7 @@ private:
 	CTFImagePanel		*m_pSpyOutlineImage;
 	CTFPlayerModelPanel	*m_pPlayerModelPanel;
 	CTFImagePanel		*m_pPlayerModelPanelBG;
+	vgui::Panel			*m_pSteveModelPanel;	// Steve's blocky model (see c_steve_grid.cpp)
 	EditablePanel		*m_pCarryingWeaponPanel;
 	CExLabel			*m_pCarryingLabel;
 	vgui::Label			*m_pCarryingOwnerLabel;
@@ -82,6 +83,7 @@ private:
 	EHANDLE				m_hDisguiseWeapon;
 	int					m_nCloakLevel;
 	int					m_nLoadoutPosition;
+	int					m_nSteveIconSerial;	// the skin icon last shown (0: stock icon)
 	int					m_nKillStreak;
 	int					m_nVisionFilterFlags;
 
