@@ -1087,6 +1087,30 @@ private:
 };
 static CSteveHurtFlash s_SteveHurtFlash;
 
+// What each living Steve holds, kept every frame so his corpse can keep holding it: the server takes his
+// weapons away as he dies (CTFPlayer::Event_Killed), so they can't be looked up once he's dead.
+struct SteveLastHeld_t { steve::HeldItem item; bool bCrossbowLoaded; bool bValid; };
+static SteveLastHeld_t s_SteveLastHeld[ MAX_PLAYERS + 1 ];
+class CSteveLastHeld : public CAutoGameSystemPerFrame
+{
+public:
+	CSteveLastHeld() : CAutoGameSystemPerFrame( "CSteveLastHeld" ) {}
+	virtual void LevelInitPreEntity() OVERRIDE { memset( s_SteveLastHeld, 0, sizeof( s_SteveLastHeld ) ); }
+	virtual void Update( float frametime ) OVERRIDE
+	{
+		for ( int i = 1; i <= MIN( gpGlobals->maxClients, MAX_PLAYERS ); ++i )
+		{
+			C_TFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
+			if ( !pPlayer || pPlayer->IsDormant() || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+				continue;
+			s_SteveLastHeld[i].item = SteveHeldItemOf( pPlayer );
+			s_SteveLastHeld[i].bCrossbowLoaded = pPlayer->IsSteveCrossbowLoaded();
+			s_SteveLastHeld[i].bValid = true;
+		}
+	}
+};
+static CSteveLastHeld s_SteveLastHeldSystem;
+
 // A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather
 // armour; returns the skin, or NULL for Steve's own (and for no player).
 static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
@@ -1210,6 +1234,14 @@ int SteveDrawCorpse( C_TFPlayer *pPlayer, const Vector &vecOrigin, const QAngle 
 	pose.limbSwingAmount = 0.0f;
 	pose.ageInTicks = 0.0f;	// no idle sway on a dead body
 	pose.deathTicks = MAX( flSeconds, 0.0f ) / STEVE_TICK_INTERVAL;
+	// HeldItemLayer still draws on a dying player: he falls with what he last held.
+	const int iPlayer = pPlayer ? pPlayer->entindex() : 0;
+	if ( iPlayer > 0 && iPlayer <= MAX_PLAYERS && s_SteveLastHeld[iPlayer].bValid )
+	{
+		pose.holdsItem = true;
+		pose.heldItem = s_SteveLastHeld[iPlayer].item;
+		pose.crossbowLoaded = s_SteveLastHeld[iPlayer].bCrossbowLoaded;
+	}
 	IMaterial *pSkin = SteveDressPose( pPlayer, pose );
 
 	std::vector< steve::Quad > quads;
