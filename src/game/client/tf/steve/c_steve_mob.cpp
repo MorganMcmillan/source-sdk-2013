@@ -55,6 +55,7 @@ public:
 	virtual int GetMaxHealth( void ) const OVERRIDE { return MAX( 1, m_iMobMaxHealth ); }
 	// "<mob> summoned by <owner>".
 	void GetTargetIDString( wchar_t *pszID, int nIDBytes ) const;
+	bool IsWither( void ) const { return GetMobType() == steve::MobType::Wither; }
 
 private:
 	steve::MobType GetMobType( void ) const
@@ -152,6 +153,23 @@ void C_SteveMob::GetTargetIDString( wchar_t *pszID, int nIDBytes ) const
 bool IsSteveMob( C_BaseEntity *pEnt )
 {
 	return dynamic_cast< C_SteveMob * >( pEnt ) != NULL;
+}
+
+// For hud_steve.cpp's boss bars: the n-th live Wither (any team) in the entity list, or false past the last.
+bool SteveWitherBar( int n, int &iTeam, float &flFraction )
+{
+	for ( C_BaseEntity *pEnt = ClientEntityList().FirstBaseEntity(); pEnt; pEnt = ClientEntityList().NextBaseEntity( pEnt ) )
+	{
+		C_SteveMob *pMob = dynamic_cast< C_SteveMob * >( pEnt );
+		if ( !pMob || !pMob->IsWither() || pMob->GetHealth() <= 0 || pMob->IsDormant() )
+			continue;
+		if ( n-- > 0 )
+			continue;
+		iTeam = pMob->GetTeamNumber();
+		flFraction = Clamp( (float)pMob->GetHealth() / (float)pMob->GetMaxHealth(), 0.0f, 1.0f );
+		return true;
+	}
+	return false;
 }
 
 // For tf_hud_target_id.cpp: the ID line and health when the target is one of Steve's mobs.

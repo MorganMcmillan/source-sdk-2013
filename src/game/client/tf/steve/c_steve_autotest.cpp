@@ -285,6 +285,9 @@ static const AutoStep_t s_WitherSoundSteps[] = {
 	{ 9.5f, "echo STEVE_AUTOTEST: control sound; play steve/mob/wither/spawn.wav" },
 	{ 14.0f, "steve_mob_test_pitch 60; echo STEVE_AUTOTEST: spawning a BLU wither; steve_spawn_mob wither blue" },
 	{ 15.0f, "steve_mobs" },
+	{ 16.0f, "steve_mob_test_pitch 60; steve_spawn_mob wither" },	// your own: its boss bar goes under the BLU one
+	{ 18.0f, "jpeg" },
+	{ 27.0f, "jpeg" },
 	{ 29.0f, "echo STEVE_AUTOTEST: killing it; steve_mob_test_hurt 99999" },
 	{ 36.0f, "echo STEVE_AUTOTEST: done" },
 };

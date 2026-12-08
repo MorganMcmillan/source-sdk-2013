@@ -23,6 +23,7 @@
 #include "vgui/IScheme.h"
 #include "steve/steve_shared.h"
 #include "steve/steve_loadout.h"
+#include "steve/steve_mob.h"
 #include "steve/tf_weapon_steve.h"
 #include "input.h"
 #include "tf_item_inventory.h"
@@ -322,6 +323,9 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	}
 }
 
+bool SteveWitherBar( int n, int &iTeam, float &flFraction );
+bool SteveMobObjectName( int iObjectType, char *pszName, int nSize );
+
 class CHudSteve : public CHudElement, public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CHudSteve, vgui::Panel );
@@ -332,7 +336,7 @@ public:
 		SetParent( g_pClientMode->GetViewport() );
 		SetZPos( 1000 );	// above the stock escort bar, which otherwise covers the item name
 		SetHiddenBits( HIDEHUD_MISCSTATUS | HIDEHUD_BUILDING_STATUS );	// the Engineer's building panels' bits: observing hides health, not these
-		m_iIcons = m_iIconsBlu = m_iWidgets = -1;
+		m_iIcons = m_iIconsBlu = m_iWidgets = m_iBars = -1;
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
 			m_iItems[i] = -1;
 		m_iWoolTeam = -1;
@@ -359,7 +363,10 @@ public:
 		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 		if ( !pPlayer || pPlayer->GetObserverMode() == OBS_MODE_FREEZECAM || pPlayer->GetTeamNumber() <= TEAM_SPECTATOR )
 			return false;
-		return ( steve_hud.GetBool() || pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) && CHudElement::ShouldDraw();
+		int iTeam;
+		float flFraction;
+		const bool bBars = SteveWitherBar( 0, iTeam, flFraction );	// every class sees the Withers' boss bars
+		return ( bBars || steve_hud.GetBool() || pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) && CHudElement::ShouldDraw();
 	}
 
 	virtual void OnThink() OVERRIDE
@@ -380,6 +387,10 @@ public:
 		while ( sw / ( scale + 1 ) >= 320 && sh / ( scale + 1 ) >= 240 )
 			++scale;
 		const int w = sw / scale, h = sh / scale;
+
+		DrawWitherBars( pPlayer, scale, w, h );
+		if ( !steve_hud.GetBool() && !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+			return;
 
 		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
 		// (CHudBuildingStatusContainer::RepositionObjectPanels). Rows overlap by a pixel to share a border.
@@ -534,6 +545,51 @@ public:
 	}
 
 private:
+	// BossOverlayGui.render for the Withers: a bar per live Wither under the round timer, the enemy's first, in its
+	// team's colour (bars.png: blue row 10, red row 20; the fill is 5 below). Bars are 19 apart, and as in Minecraft
+	// no more are started once the next would begin a third of the way down the screen.
+	void DrawWitherBars( C_TFPlayer *pPlayer, int scale, int w, int h )
+	{
+		if ( m_iBars == -1 )
+			return;
+		int iTeam;
+		float flFraction;
+		if ( !SteveWitherBar( 0, iTeam, flFraction ) )
+			return;
+		// Below the timer: the lowest bottom edge of the round timer panels that are showing (Minecraft's 12 if none).
+		int y = 12;
+		const char *pszTimers[] = { "ObjectiveStatusTimePanel", "HudKothTimeStatus" };
+		for ( int i = 0; i < ARRAYSIZE( pszTimers ); ++i )
+		{
+			vgui::Panel *pTimer = g_pClientMode->GetViewport()->FindChildByName( pszTimers[i], true );
+			if ( !pTimer || !pTimer->IsVisible() )
+				continue;
+			int px = 0, py = 0;
+			pTimer->LocalToScreen( px, py );
+			y = MAX( y, ( py + pTimer->GetTall() ) / scale + 9 + 3 );	// room for the name above the bar
+		}
+		// Enemies first: your own team's, then the other's (a spectator's "own" is RED).
+		const int iOwn = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? TF_TEAM_BLUE : TF_TEAM_RED;
+		for ( int pass = 0; pass < 2; ++pass )
+		{
+			for ( int n = 0; SteveWitherBar( n, iTeam, flFraction ); ++n )
+			{
+				if ( ( iTeam == iOwn ) != ( pass == 1 ) )
+					continue;
+				if ( y >= h / 3 )
+					return;
+				const int x = w / 2 - 91, v = iTeam == TF_TEAM_BLUE ? 10 : 20;
+				DrawSprite( m_iBars, scale, x, y, 0, v, 182, 5 );
+				if ( const int fill = MIN( 182, (int)( flFraction * 183.0f ) ) )
+					DrawSprite( m_iBars, scale, x, y, 0, v + 5, fill, 5 );
+				char szName[64];
+				if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + (int)steve::MobType::Wither, szName, sizeof( szName ) ) )
+					DrawMcText( szName, w / 2 - TextWidth( szName ) / 2, y - 9, 0xFFFFFF, 255, scale, true );
+				y += 19;
+			}
+		}
+	}
+
 	// ItemRenderer.renderGuiItemDecorations' cooldown over the 16x16 icon at (x, y).
 	static void DrawCooldown( int x, int y, int scale, float flFraction )
 	{
@@ -814,6 +870,8 @@ private:
 			m_iIconsBlu = LoadSheet( "vgui/steve/icons_blu" );
 		if ( m_iWidgets == -1 )
 			m_iWidgets = LoadSheet( "vgui/steve/widgets" );
+		if ( m_iBars == -1 )
+			m_iBars = LoadSheet( "vgui/steve/bars" );
 		if ( m_iFont == -1 )
 			m_iFont = LoadSheet( "vgui/steve/font_ascii" );
 		if ( !m_bWidthsLoaded )
@@ -843,7 +901,7 @@ private:
 	}
 
 	static const int kNumItems = steve::kHeldItemCount;
-	int m_iIcons, m_iIconsBlu, m_iWidgets;
+	int m_iIcons, m_iIconsBlu, m_iWidgets, m_iBars;
 	int m_iItems[kNumItems];
 	int m_iWoolTeam;
 	int m_iFont;

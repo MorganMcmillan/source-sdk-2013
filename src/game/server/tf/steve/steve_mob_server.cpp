@@ -249,7 +249,8 @@ public:
 
 	virtual void Precache( void ) OVERRIDE;
 	virtual void Spawn( void ) OVERRIDE;
-	virtual int UpdateTransmitState( void ) OVERRIDE { return SetTransmitState( FL_EDICT_PVSCHECK ); }
+	// A Wither's boss bar shows wherever it is, so it is sent to everyone, not just those who can see it.
+	virtual int UpdateTransmitState( void ) OVERRIDE { return SetTransmitState( GetMobType() == steve::MobType::Wither ? FL_EDICT_ALWAYS : FL_EDICT_PVSCHECK ); }
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info ) OVERRIDE;
 	virtual void TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator = NULL ) OVERRIDE;
 	virtual void Event_Killed( const CTakeDamageInfo &info ) OVERRIDE;
@@ -922,6 +923,7 @@ void CSteveMob::Spawn( void )
 		// WitherEntity.makeInvulnerable: a third of its health, 220 ticks of growing before the blast.
 		SetHealth( MAX( 1, iHealth / 3 ) );
 		m_flSpawnEnd = gpGlobals->curtime + steve::WitherBrain::kSpawnTicks * STEVE_TICK_INTERVAL;
+		DispatchUpdateTransmitState();
 		m_flHeadYaw[0] = m_flHeadYaw[1] = GetMinecraftYaw();
 	}
 	AddFlag( FL_NPC );
