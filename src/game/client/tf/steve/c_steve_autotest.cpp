@@ -630,4 +630,5 @@ private:
 	float m_flStart;
 	int m_iNext;
 };
+constexpr const char *CSteveAutoTest::s_pszSaved[];	// C++14 needs this definition once the array is indexed
 static CSteveAutoTest s_SteveAutoTest;
