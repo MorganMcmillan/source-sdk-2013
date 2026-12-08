@@ -328,6 +328,38 @@ bool SteveWitherBar( int n, int &iTeam, float &flFraction, bool &bOwned, char *p
 
 bool SteveMobObjectName( int iObjectType, char *pszName, int nSize );
 
+// Screen y of the lowest edge drawn by a panel's visible descendants (tall backdrops excluded).
+static int SteveDrawnBottom( vgui::Panel *p, int nMaxTall )
+{
+	int iBottom = 0;
+	for ( int i = 0; i < p->GetChildCount(); ++i )
+	{
+		vgui::Panel *pChild = p->GetChild( i );
+		if ( !pChild->IsVisible() || pChild->GetTall() <= 0 || pChild->GetTall() > nMaxTall )
+			continue;
+		int x = 0, y = 0;
+		pChild->LocalToScreen( x, y );
+		iBottom = MAX( iBottom, MAX( y + pChild->GetTall(), SteveDrawnBottom( pChild, nMaxTall ) ) );
+	}
+	return iBottom;
+}
+
+// The lowest edge of the round timer on screen, 0 if none shows. Looks at every panel named like the timer: the match
+// HUD and the tournament HUD each make one called ObjectiveStatusTimePanel, and only one is in use; the KOTH timer is
+// HudKothTimeStatus, whose own box is much taller than what it draws.
+static int SteveTimerBottom( vgui::Panel *p, int nMaxTall )
+{
+	if ( !p->IsVisible() )
+		return 0;
+	if ( !V_strcmp( p->GetName(), "ObjectiveStatusTimePanel" ) || !V_strcmp( p->GetName(), "HudKothTimeStatus" ) )
+		return SteveDrawnBottom( p, nMaxTall );
+	int iBottom = 0;
+	for ( int i = 0; i < p->GetChildCount(); ++i )
+		iBottom = MAX( iBottom, SteveTimerBottom( p->GetChild( i ), nMaxTall ) );
+	return iBottom;
+}
+
+
 class CHudSteve : public CHudElement, public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CHudSteve, vgui::Panel );
@@ -563,18 +595,10 @@ private:
 			bars.push_back( bar );
 		if ( bars.empty() )
 			return;
-		// Below the timer: the lowest bottom edge of the round timer panels that are showing (26 if none).
+		// Below the timer: the lowest bottom edge of the round timer panels that are showing (26 at least).
 		int y = 26;	// clears the timer pill with room for the name (Minecraft's own is 12)
-		const char *pszTimers[] = { "ObjectiveStatusTimePanel", "HudKothTimeStatus" };
-		for ( int i = 0; i < ARRAYSIZE( pszTimers ); ++i )
-		{
-			vgui::Panel *pTimer = g_pClientMode->GetViewport()->FindChildByName( pszTimers[i], true );
-			if ( !pTimer || !pTimer->IsVisible() )
-				continue;
-			int px = 0, py = 0;
-			pTimer->LocalToScreen( px, py );
-			y = MAX( y, ( py + pTimer->GetTall() ) / scale + 9 + 3 );	// room for the name above the bar
-		}
+		if ( const int iBottom = SteveTimerBottom( g_pClientMode->GetViewport(), ScreenHeight() / 4 ) )
+			y = MAX( y, iBottom / scale + 9 + 3 );	// room for the name above the bar
 		// Enemy team's group first, then the other's (a spectator's "own" is RED); least health first within a group.
 		const int iOwnTeam = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? TF_TEAM_BLUE : TF_TEAM_RED;
 		std::stable_sort( bars.begin(), bars.end(), [iOwnTeam]( const Bar &a, const Bar &b ) {
