@@ -324,7 +324,8 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	}
 }
 
-bool SteveWitherBar( int n, int &iTeam, float &flFraction, bool &bOwned );
+bool SteveWitherBar( int n, int &iTeam, float &flFraction, bool &bOwned, char *pszOwner, int nOwner );
+
 bool SteveMobObjectName( int iObjectType, char *pszName, int nSize );
 
 class CHudSteve : public CHudElement, public vgui::Panel
@@ -367,7 +368,8 @@ public:
 		int iTeam;
 		float flFraction;
 		bool bOwned;
-		const bool bBars = SteveWitherBar( 0, iTeam, flFraction, bOwned );	// every class sees the Withers' boss bars
+		char szOwner[2];
+		const bool bBars = SteveWitherBar( 0, iTeam, flFraction, bOwned, szOwner, sizeof( szOwner ) );	// every class sees the Withers' boss bars
 		return ( bBars || steve_hud.GetBool() || pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) && CHudElement::ShouldDraw();
 	}
 
@@ -554,15 +556,15 @@ private:
 	{
 		if ( m_iBars == -1 )
 			return;
-		struct Bar { int team; float fraction; bool owned; };
+		struct Bar { int team; float fraction; bool owned; char owner[MAX_PLAYER_NAME_LENGTH]; };
 		std::vector< Bar > bars;
 		Bar bar;
-		for ( int n = 0; SteveWitherBar( n, bar.team, bar.fraction, bar.owned ); ++n )
+		for ( int n = 0; SteveWitherBar( n, bar.team, bar.fraction, bar.owned, bar.owner, sizeof( bar.owner ) ); ++n )
 			bars.push_back( bar );
 		if ( bars.empty() )
 			return;
-		// Below the timer: the lowest bottom edge of the round timer panels that are showing (Minecraft's 12 if none).
-		int y = 12;
+		// Below the timer: the lowest bottom edge of the round timer panels that are showing (26 if none).
+		int y = 26;	// clears the timer pill with room for the name (Minecraft's own is 12)
 		const char *pszTimers[] = { "ObjectiveStatusTimePanel", "HudKothTimeStatus" };
 		for ( int i = 0; i < ARRAYSIZE( pszTimers ); ++i )
 		{
@@ -598,9 +600,13 @@ private:
 			DrawSprite( m_iBars, scale, x, y, 0, v, 182, 5 );
 			if ( const int fill = MIN( 182, (int)( bars[i].fraction * 183.0f ) ) )
 				DrawSprite( m_iBars, scale, x, y, 0, v + 5, fill, 5 );
-			char szName[64];
-			if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + (int)steve::MobType::Wither, szName, sizeof( szName ) ) )
+			char szName[64 + MAX_PLAYER_NAME_LENGTH + 4];
+			if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + (int)steve::MobType::Wither, szName, 64 ) )
+			{
+				if ( bars[i].owner[0] )
+					V_snprintf( szName + V_strlen( szName ), sizeof( szName ) - V_strlen( szName ), " (%s)", bars[i].owner );
 				DrawMcText( szName, w / 2 - TextWidth( szName ) / 2, y - 9, 0xFFFFFF, 255, scale, true );
+			}
 		}
 	}
 
