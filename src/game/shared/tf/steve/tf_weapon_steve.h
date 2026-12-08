@@ -65,8 +65,12 @@ class CTFPlayer;
 // Slots 1 and 3 fall back to the stock bow and TNT if no weapon is found (e.g. the schema didn't load).
 SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot );
 
+// Medieval mode: Steve has only the sword and wool (no ranged, secondary, mobs or lead).
+bool SteveMedieval();
+
 // The hotbar's keys in order (1 = pSlots[0]): ranged, melee, wool, the secondary, its sub-items
 // (flint and steel with TNT; up- and down-rails with rails), then the lead. Returns how many keys.
+// In Medieval mode: melee, wool.
 // pSlots needs room for STEVE_HOTBAR_COUNT.
 int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots );
 

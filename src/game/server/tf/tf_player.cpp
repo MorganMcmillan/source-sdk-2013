@@ -4497,8 +4497,13 @@ bool CTFPlayer::ItemIsAllowed( CEconItemView *pItem )
 			if ( iClass == TF_CLASS_SPY )
 				bMedievalModeAllowed = true;
 			break;
+
+		case LOADOUT_POSITION_BUILDING:	// Steve's wool (and the rest of his building slot item)
+			if ( iClass == TF_CLASS_STEVE )
+				bMedievalModeAllowed = true;
+			break;
 		}
-		
+
 		if ( !bMedievalModeAllowed )
 		{
 			static CSchemaAttributeDefHandle pAttrib_AllowedInMedievalMode( "allowed in medieval mode" );

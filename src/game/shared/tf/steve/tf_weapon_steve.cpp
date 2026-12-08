@@ -6,6 +6,7 @@
 #include "cbase.h"
 #include "steve/tf_weapon_steve.h"
 #include "steve/steve_loadout.h"
+#include "tf_gamerules.h"
 
 #ifdef CLIENT_DLL
 #include "c_tf_player.h"
@@ -106,9 +107,20 @@ SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot )
 	}
 }
 
+bool SteveMedieval()
+{
+	return TFGameRules() && TFGameRules()->IsInMedievalMode();
+}
+
 int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
 {
 	int n = 0;
+	if ( SteveMedieval() )	// no ranged weapon, TNT, rails or mobs (so no lead)
+	{
+		pSlots[n++] = STEVE_HOTBAR_MELEE;
+		pSlots[n++] = STEVE_HOTBAR_WOOL;
+		return n;
+	}
 	pSlots[n++] = STEVE_HOTBAR_RANGED;
 	pSlots[n++] = STEVE_HOTBAR_MELEE;
 	pSlots[n++] = STEVE_HOTBAR_WOOL;
@@ -138,5 +150,5 @@ int SteveHotbarResolve( CTFPlayer *pPlayer, int iSlot )
 		if ( slots[i] == iSlot )
 			return iSlot;
 	}
-	return STEVE_HOTBAR_SECONDARY;
+	return SteveMedieval() ? STEVE_HOTBAR_MELEE : STEVE_HOTBAR_SECONDARY;
 }

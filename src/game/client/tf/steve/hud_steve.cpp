@@ -433,7 +433,7 @@ public:
 		// Below the spectator GUI's top bar while it's up, as CTFSpectatorGUI::ShowPanel moves the Engineer's panels.
 		const int iTopBar = g_pSpectatorGUI && g_pSpectatorGUI->IsVisible() ? g_pSpectatorGUI->GetTopBarHeight() : 0;
 		const int gx = (int)XRES( 9 ) / scale, gy = ( iTopBar + (int)YRES( 9 ) ) / scale;
-		const int nMobs = (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;
+		const int nMobs = SteveMedieval() ? 0 : (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;	// no eggs in Medieval
 		for ( int r = 0; r < nRows; ++r )
 		{
 			DrawSprite( m_iWidgets, scale, gx, gy + 21 * r, 0, 0, 81, 22 );		// the hotbar's first four cells
