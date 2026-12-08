@@ -156,7 +156,7 @@ bool IsSteveMob( C_BaseEntity *pEnt )
 }
 
 // For hud_steve.cpp's boss bars: the n-th live Wither (any team) in the entity list, or false past the last.
-bool SteveWitherBar( int n, int &iTeam, float &flFraction )
+bool SteveWitherBar( int n, int &iTeam, float &flFraction, bool &bOwned )
 {
 	for ( C_BaseEntity *pEnt = ClientEntityList().FirstBaseEntity(); pEnt; pEnt = ClientEntityList().NextBaseEntity( pEnt ) )
 	{
@@ -166,6 +166,7 @@ bool SteveWitherBar( int n, int &iTeam, float &flFraction )
 		if ( n-- > 0 )
 			continue;
 		iTeam = pMob->GetTeamNumber();
+		bOwned = pMob->GetOwnerEntity() && pMob->GetOwnerEntity() == C_BasePlayer::GetLocalPlayer();
 		flFraction = Clamp( (float)pMob->GetHealth() / (float)pMob->GetMaxHealth(), 0.0f, 1.0f );
 		return true;
 	}

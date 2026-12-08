@@ -32,6 +32,7 @@
 #include "filesystem.h"
 #include "menu.h"
 #include "spectatorgui.h"
+#include <algorithm>
 #include <map>
 #include <vector>
 
@@ -323,7 +324,7 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	}
 }
 
-bool SteveWitherBar( int n, int &iTeam, float &flFraction );
+bool SteveWitherBar( int n, int &iTeam, float &flFraction, bool &bOwned );
 bool SteveMobObjectName( int iObjectType, char *pszName, int nSize );
 
 class CHudSteve : public CHudElement, public vgui::Panel
@@ -365,7 +366,8 @@ public:
 			return false;
 		int iTeam;
 		float flFraction;
-		const bool bBars = SteveWitherBar( 0, iTeam, flFraction );	// every class sees the Withers' boss bars
+		bool bOwned;
+		const bool bBars = SteveWitherBar( 0, iTeam, flFraction, bOwned );	// every class sees the Withers' boss bars
 		return ( bBars || steve_hud.GetBool() || pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) && CHudElement::ShouldDraw();
 	}
 
@@ -552,9 +554,12 @@ private:
 	{
 		if ( m_iBars == -1 )
 			return;
-		int iTeam;
-		float flFraction;
-		if ( !SteveWitherBar( 0, iTeam, flFraction ) )
+		struct Bar { int team; float fraction; bool owned; };
+		std::vector< Bar > bars;
+		Bar bar;
+		for ( int n = 0; SteveWitherBar( n, bar.team, bar.fraction, bar.owned ); ++n )
+			bars.push_back( bar );
+		if ( bars.empty() )
 			return;
 		// Below the timer: the lowest bottom edge of the round timer panels that are showing (Minecraft's 12 if none).
 		int y = 12;
@@ -568,25 +573,34 @@ private:
 			pTimer->LocalToScreen( px, py );
 			y = MAX( y, ( py + pTimer->GetTall() ) / scale + 9 + 3 );	// room for the name above the bar
 		}
-		// Enemies first: your own team's, then the other's (a spectator's "own" is RED).
-		const int iOwn = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? TF_TEAM_BLUE : TF_TEAM_RED;
-		for ( int pass = 0; pass < 2; ++pass )
+		// Enemy team's group first, then the other's (a spectator's "own" is RED); least health first within a group.
+		const int iOwnTeam = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? TF_TEAM_BLUE : TF_TEAM_RED;
+		std::stable_sort( bars.begin(), bars.end(), [iOwnTeam]( const Bar &a, const Bar &b ) {
+			if ( ( a.team == iOwnTeam ) != ( b.team == iOwnTeam ) )
+				return a.team != iOwnTeam;
+			return a.fraction < b.fraction;
+		} );
+		// As in Minecraft no bar starts a third of the way down the screen (the first always draws). When they don't all fit,
+		// the ones that go are taken from the bottom of the list, skipping your own Withers while any other is left.
+		const int nFit = MAX( 1, ( h / 3 - y + 18 ) / 19 );
+		while ( (int)bars.size() > nFit )
 		{
-			for ( int n = 0; SteveWitherBar( n, iTeam, flFraction ); ++n )
-			{
-				if ( ( iTeam == iOwn ) != ( pass == 1 ) )
-					continue;
-				if ( y >= h / 3 )
-					return;
-				const int x = w / 2 - 91, v = iTeam == TF_TEAM_BLUE ? 10 : 20;
-				DrawSprite( m_iBars, scale, x, y, 0, v, 182, 5 );
-				if ( const int fill = MIN( 182, (int)( flFraction * 183.0f ) ) )
-					DrawSprite( m_iBars, scale, x, y, 0, v + 5, fill, 5 );
-				char szName[64];
-				if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + (int)steve::MobType::Wither, szName, sizeof( szName ) ) )
-					DrawMcText( szName, w / 2 - TextWidth( szName ) / 2, y - 9, 0xFFFFFF, 255, scale, true );
-				y += 19;
-			}
+			int i = (int)bars.size() - 1;
+			while ( i > 0 && bars[i].owned )
+				--i;
+			if ( bars[i].owned )
+				i = (int)bars.size() - 1;	// all of them are yours
+			bars.erase( bars.begin() + i );
+		}
+		for ( size_t i = 0; i < bars.size(); ++i, y += 19 )
+		{
+			const int x = w / 2 - 91, v = bars[i].team == TF_TEAM_BLUE ? 10 : 20;
+			DrawSprite( m_iBars, scale, x, y, 0, v, 182, 5 );
+			if ( const int fill = MIN( 182, (int)( bars[i].fraction * 183.0f ) ) )
+				DrawSprite( m_iBars, scale, x, y, 0, v + 5, fill, 5 );
+			char szName[64];
+			if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + (int)steve::MobType::Wither, szName, sizeof( szName ) ) )
+				DrawMcText( szName, w / 2 - TextWidth( szName ) / 2, y - 9, 0xFFFFFF, 255, scale, true );
 		}
 	}
 
