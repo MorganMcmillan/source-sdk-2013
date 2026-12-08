@@ -42,6 +42,10 @@ static const char *s_pszManifest = "steve_assets_manifest.json";
 static const char *s_pszStatus = "minecraft_import/status.txt";
 static const char *s_pszRelaunch = "minecraft_import/relaunch.txt";
 
+// Where the importer looks for Minecraft; empty means its default (.minecraft in the user's profile). Under Proton the game's
+// own profile is a Wine prefix, so players point this at the real folder.
+static ConVar steve_minecraft_dir( "steve_minecraft_dir", "", FCVAR_ARCHIVE, "Folder holding Minecraft's versions/ (the .minecraft folder) for the first-run importer. Empty: the default." );
+
 static bool SteveAssetsImported()
 {
 	return g_pFullFileSystem->FileExists( CFmtStr( "custom/minecraft/%s", s_pszManifest ), "MOD" ) ||
@@ -75,7 +79,7 @@ public:
 		SetTitle( "tf2_steve: Minecraft assets", false );
 		SetSizeable( false );
 		SetDeleteSelfOnClose( true );
-		SetSize( 520, 230 );
+		SetSize( 520, 285 );
 
 		m_pMessage = new Label( this, "message", "" );
 		m_pMessage->SetBounds( 20, 40, 480, 80 );
@@ -85,15 +89,20 @@ public:
 		m_pDetail->SetBounds( 20, 125, 480, 20 );
 		m_pProgress = new ProgressBar( this, "progress" );
 		m_pProgress->SetBounds( 20, 150, 480, 16 );
+		m_pDirLabel = new Label( this, "dirlabel", "Minecraft folder (the one with versions/ in it; empty = default):" );
+		m_pDirLabel->SetBounds( 20, 150, 480, 20 );
+		m_pDir = new TextEntry( this, "dir" );
+		m_pDir->SetBounds( 20, 172, 480, 24 );
+		m_pDir->SetText( steve_minecraft_dir.GetString() );
 		m_pAction = new Button( this, "action", "Import", this, "import" );
-		m_pAction->SetBounds( 300, 185, 95, 28 );
+		m_pAction->SetBounds( 300, 240, 95, 28 );
 		m_pClose = new Button( this, "close", "Not now", this, "close" );
-		m_pClose->SetBounds( 405, 185, 95, 28 );
+		m_pClose->SetBounds( 405, 240, 95, 28 );
 
 		// MoveToCenterOfScreen uses the parent's size, which is still 0 here: it put the dialog off the top left.
 		int sw, sh;
 		surface()->GetScreenSize( sw, sh );
-		SetPos( ( sw - 520 ) / 2, ( sh - 230 ) / 2 );
+		SetPos( ( sw - 520 ) / 2, ( sh - 285 ) / 2 );
 		ShowPrompt();
 		SetVisible( true );
 		Activate();
@@ -156,6 +165,7 @@ private:
 							 "and the game restarts afterwards." );
 		m_pDetail->SetText( "" );
 		m_pProgress->SetVisible( false );
+		ShowDir( true );
 		m_pAction->SetVisible( true );
 		m_pAction->SetText( "Import" );
 		m_pClose->SetText( "Not now" );
@@ -163,7 +173,11 @@ private:
 
 	void StartImport()
 	{
-		char szMod[MAX_PATH], szSdk[MAX_PATH] = "";
+		char szMod[MAX_PATH], szSdk[MAX_PATH] = "", szDir[MAX_PATH];
+		m_pDir->GetText( szDir, sizeof( szDir ) );
+		V_StripTrailingWhitespace( szDir );
+		V_StripTrailingSlash( szDir );	// a trailing backslash would escape the closing quote on the Windows command line
+		steve_minecraft_dir.SetValue( szDir );
 		V_strncpy( szMod, engine->GetGameDirectory(), sizeof( szMod ) );
 		V_StripTrailingSlash( szMod );
 #ifdef _WIN32
@@ -180,10 +194,12 @@ private:
 
 		g_pFullFileSystem->RemoveFile( s_pszStatus, "MOD" );	// a stale "done" must not be read as ours
 #ifdef _WIN32
-		system()->ShellExecuteEx( "open", szExe, CFmtStr( "--mod \"%s\" --sdk \"%s\"", szMod, szSdk ) );
+		system()->ShellExecuteEx( "open", szExe, CFmtStr( "--mod \"%s\" --sdk \"%s\"%s%s%s", szMod, szSdk, *szDir ? " --minecraft-dir \"" : "", szDir, *szDir ? "\"" : "" ) );
 #else
 		chmod( szExe, 0755 );	// a zip made on Windows has no exec bit; ShellExecuteEx would hand it to xdg-open instead of running it
-		char *argv[] = { szExe, (char *)"--mod", szMod, (char *)"--sdk", szSdk, NULL };
+		char *argv[] = { szExe, (char *)"--mod", szMod, (char *)"--sdk", szSdk, (char *)"--minecraft-dir", szDir, NULL };
+		if ( !*szDir )
+			argv[5] = NULL;	// leave the importer's default
 		pid_t pid;
 		if ( posix_spawn( &pid, szExe, NULL, NULL, argv, environ ) != 0 )
 		{
@@ -196,6 +212,7 @@ private:
 		m_flStarted = Plat_FloatTime();
 		m_flNextPoll = 0.0f;
 		m_pMessage->SetText( "Starting the importer..." );
+		ShowDir( false );
 		m_pProgress->SetVisible( true );
 		m_pProgress->SetProgress( 0.0f );
 		m_pAction->SetVisible( false );
@@ -208,6 +225,7 @@ private:
 		m_pMessage->SetText( pszWhy );
 		m_pDetail->SetText( "The log is in minecraft_import/import.log." );
 		m_pProgress->SetVisible( false );
+		ShowDir( true );
 		m_pAction->SetVisible( true );
 		m_pAction->SetText( "Retry" );
 		m_pClose->SetText( "Close" );
@@ -248,7 +266,14 @@ private:
 		m_pClose->SetText( "Close" );
 	}
 
-	Label *m_pMessage, *m_pDetail;
+	void ShowDir( bool bShow )
+	{
+		m_pDirLabel->SetVisible( bShow );
+		m_pDir->SetVisible( bShow );
+	}
+
+	Label *m_pMessage, *m_pDetail, *m_pDirLabel;
+	TextEntry *m_pDir;
 	ProgressBar *m_pProgress;
 	Button *m_pAction, *m_pClose;
 	State_t m_State;
