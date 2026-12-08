@@ -146,6 +146,7 @@ struct C_SteveGrid::RenderSection_t
 };
 
 static void SteveClearBlockDamage();
+static bool s_bWasRecordingDemo = false;
 
 void C_SteveGrid::OnDataChanged( DataUpdateType_t updateType )
 {
@@ -155,6 +156,7 @@ void C_SteveGrid::OnDataChanged( DataUpdateType_t updateType )
 		SteveClearBlockDamage();
 		// The server only sends changes; ask for everything that's already built.
 		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
+		s_bWasRecordingDemo = engine->IsRecordingDemo();	// a recording already running captures the sync above
 		SetNextClientThink( CLIENT_THINK_ALWAYS );
 	}
 }
@@ -209,6 +211,13 @@ bool C_SteveGrid::HasFire( const steve::BlockPos &p ) const
 
 void C_SteveGrid::ClientThink()
 {
+	// Blocks arrive as user messages, not entity state, so a demo started mid-match has none of the
+	// existing ones unless the server sends the whole grid again once recording begins.
+	const bool bRecording = engine->IsRecordingDemo();
+	if ( bRecording && !s_bWasRecordingDemo )
+		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
+	s_bWasRecordingDemo = bRecording;
+
 	const std::vector< steve::BlockPos > dirty = Grid().takeDirtySections();
 	Grid().takeChanges();	// the client doesn't forward changes
 	if ( !dirty.empty() )
