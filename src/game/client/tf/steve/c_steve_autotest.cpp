@@ -503,6 +503,37 @@ static const AutoStep_t s_HeldSteps[] = {
 	{ 20.0f, "quit" },
 };
 
+// Mode 15: the Wither boss bars' cap and priority. You are on RED and invincible; ten BLU (enemy) and two RED (yours)
+// Withers are spawned, all of them owned by you. Only the RED ones count as yours for priority, so with room for three
+// bars the screenshots should show one BLU bar on top and both RED ones under it.
+static const AutoStep_t s_BossBarSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: boss bar mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; notarget; buddha 1" },
+	{ 9.0f, "steve_mob_test_arena" },
+	{ 10.0f, "steve_mob_test_pitch 60; steve_spawn_mob wither blue" },
+	{ 10.3f, "steve_spawn_mob wither blue" },
+	{ 10.6f, "steve_spawn_mob wither blue" },
+	{ 10.9f, "steve_spawn_mob wither blue" },
+	{ 11.2f, "steve_spawn_mob wither blue" },
+	{ 11.5f, "steve_spawn_mob wither blue" },
+	{ 11.8f, "steve_spawn_mob wither blue" },
+	{ 12.1f, "steve_spawn_mob wither blue" },
+	{ 12.4f, "steve_spawn_mob wither blue" },
+	{ 12.7f, "steve_spawn_mob wither blue" },
+	{ 13.0f, "steve_spawn_mob wither red" },
+	{ 13.3f, "steve_spawn_mob wither red" },
+	{ 14.0f, "steve_mobs" },
+	{ 15.0f, "jpeg" },
+	{ 18.0f, "jpeg" },
+	{ 19.0f, "echo STEVE_AUTOTEST: done; quit" },
+};
+
 // Mode 14: climbing a ladder. A wool wall to the north, ladders placed on it by aiming (steve_place ladder), then
 // forward while looking up, in first and third person. getpos lines in the log show the height gained.
 static const AutoStep_t s_LadderSteps[] = {
@@ -580,8 +611,8 @@ public:
 		}
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 14 ? s_LadderSteps : iMode == 13 ? s_BluTntSteps : iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 14 ? ARRAYSIZE( s_LadderSteps ) : iMode == 13 ? ARRAYSIZE( s_BluTntSteps ) : iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 15 ? s_BossBarSteps : iMode == 14 ? s_LadderSteps : iMode == 13 ? s_BluTntSteps : iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 15 ? ARRAYSIZE( s_BossBarSteps ) : iMode == 14 ? ARRAYSIZE( s_LadderSteps ) : iMode == 13 ? ARRAYSIZE( s_BluTntSteps ) : iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			if ( !V_strcmp( pSteps[ m_iNext ].pszCommand, "quit" ) )

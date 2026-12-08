@@ -168,7 +168,7 @@ bool SteveWitherBar( int n, int &iTeam, float &flFraction, bool &bOwned, char *p
 		iTeam = pMob->GetTeamNumber();
 		C_BasePlayer *pOwner = ToBasePlayer( pMob->GetOwnerEntity() );
 		V_strncpy( pszOwner, pOwner ? pOwner->GetPlayerName() : "", nOwner );
-		bOwned = pMob->GetOwnerEntity() && pMob->GetOwnerEntity() == C_BasePlayer::GetLocalPlayer();
+		bOwned = pMob->GetOwnerEntity() && pMob->GetOwnerEntity() == C_BasePlayer::GetLocalPlayer() && pMob->GetTeamNumber() == pMob->GetOwnerEntity()->GetTeamNumber();
 		flFraction = Clamp( (float)pMob->GetHealth() / (float)pMob->GetMaxHealth(), 0.0f, 1.0f );
 		return true;
 	}
