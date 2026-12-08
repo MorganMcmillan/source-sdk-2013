@@ -63,7 +63,7 @@ ConVar steve_sword_reach( "steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach i
 ConVar steve_pearl_damage_scale( "steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts)." );
 ConVar steve_pearl_cooldown( "steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks)." );
 ConVar steve_fireball_cooldown( "steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs." );
-ConVar steve_fireball_damage_scale( "steve_fireball_damage_scale", "1", FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts)." );
+ConVar steve_fireball_damage_scale( "steve_fireball_damage_scale", "2", FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts)." );
 // A Soldier rocket's TF_ROCKET_RADIUS.
 ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's)." );
 
