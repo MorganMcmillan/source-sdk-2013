@@ -251,6 +251,7 @@ public:
 	virtual void Spawn( void ) OVERRIDE;
 	virtual int UpdateTransmitState( void ) OVERRIDE { return SetTransmitState( FL_EDICT_PVSCHECK ); }
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info ) OVERRIDE;
+	virtual void TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator = NULL ) OVERRIDE;
 	virtual void Event_Killed( const CTakeDamageInfo &info ) OVERRIDE;
 	virtual void UpdateOnRemove( void ) OVERRIDE;
 	virtual Vector EyePosition( void ) OVERRIDE { return GetAbsOrigin() + Vector( 0, 0, ( m_bBaby ? steve::kBabyEyeHeight : Stats().eyeHeight ) * STEVE_BLOCK_HU ); }
@@ -902,6 +903,13 @@ void CSteveMob::Spawn( void )
 		mins *= steve::kBabyScale;
 		maxs *= steve::kBabyScale;
 	}
+	// The wither's outer heads stick out past its 0.9-block body: its hitbox is wide enough to hit them.
+	const float flReach = (float)steve::mobHeadReach( GetMobType() ) * STEVE_BLOCK_HU;
+	if ( flReach > maxs.x )
+	{
+		mins.x = mins.y = -flReach;
+		maxs.x = maxs.y = flReach;
+	}
 	SetSize( mins, maxs );
 	CollisionProp()->SetSurroundingBoundsType( USE_OBB_COLLISION_BOUNDS );
 
@@ -1274,6 +1282,27 @@ void CSteveMob::TickSounds( void )
 		m_flNextStep = m_flWalkDist + 1.0f;
 		EmitMobSound( "step" );
 	}
+}
+
+// A shot that lands in a head counts as a headshot for the weapons that care (DMG_USE_HITLOCATIONS: the
+// sniper rifle, Ambassador and the like), as CTFPlayer::TraceAttack does: a crit, which OnTakeDamage_Alive triples.
+void CSteveMob::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
+{
+	CTakeDamageInfo adjusted = info;
+	CTFPlayer *pAttacker = ToTFPlayer( info.GetAttacker() );
+	if ( ( info.GetDamageType() & DMG_USE_HITLOCATIONS ) && pAttacker && !IsDying() &&
+		 steve::mobHeadHit( GetMobType(), m_bBaby, SourceToSteve( GetAbsOrigin() ), GetMinecraftYaw(), SourceToSteve( ptr->endpos ), 0.05 ) )
+	{
+		CTFWeaponBase *pWeapon = pAttacker->GetActiveTFWeapon();
+		if ( !pWeapon || pWeapon->CanFireCriticalShot( true, this ) )
+		{
+			adjusted.AddDamageType( DMG_CRITICAL );
+			adjusted.SetDamageCustom( TF_DMG_CUSTOM_HEADSHOT );
+			if ( pWeapon )
+				pWeapon->WeaponSound( BURST );
+		}
+	}
+	BaseClass::TraceAttack( adjusted, vecDir, ptr, pAccumulator );
 }
 
 int CSteveMob::OnTakeDamage_Alive( const CTakeDamageInfo &info )
