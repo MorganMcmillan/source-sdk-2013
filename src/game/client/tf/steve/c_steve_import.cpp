@@ -25,6 +25,12 @@
 #ifdef _WIN32
 #include <windows.h>
 #undef ShellExecuteEx	// shellapi.h's macro would rename vgui::ISystem::ShellExecuteEx to ...ExA
+#define STEVE_IMPORTER "bin/minecraft_import/minecraft_import.exe"
+#else
+#include <spawn.h>
+#include <sys/stat.h>
+extern char **environ;
+#define STEVE_IMPORTER "bin/minecraft_import/minecraft_import"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -114,7 +120,7 @@ public:
 		if ( !SteveReadLines( s_pszStatus, lines ) )
 		{
 			if ( Plat_FloatTime() - m_flStarted > 15.0f )
-				Fail( "The importer did not start. Run bin/minecraft_import/minecraft_import.exe by hand." );
+				Fail( "The importer did not start. Run " STEVE_IMPORTER " by hand." );
 			return;
 		}
 		const char *pszState = "", *pszMessage = "", *pszDetail = "";
@@ -145,7 +151,7 @@ private:
 	void ShowPrompt()
 	{
 		m_State = STATE_PROMPT;
-		m_pMessage->SetText( "The Crafter's textures and sounds come from your own copy of Minecraft: Java Edition (1.12 or newer; the newest installed version that has everything is used). "
+		m_pMessage->SetText( "The Crafter's textures and sounds come from your own copy of Minecraft: Java Edition (1.14.4 or newer; the newest installed version that has everything is used). "
 							 "Nothing from Minecraft is included with this mod. Import them now? It takes about a minute, "
 							 "and the game restarts afterwards." );
 		m_pDetail->SetText( "" );
@@ -165,7 +171,7 @@ private:
 		V_StripFilename( szSdk );
 #endif
 		char szExe[MAX_PATH];
-		V_ComposeFileName( szMod, "bin/minecraft_import/minecraft_import.exe", szExe, sizeof( szExe ) );
+		V_ComposeFileName( szMod, STEVE_IMPORTER, szExe, sizeof( szExe ) );
 		if ( !g_pFullFileSystem->FileExists( szExe ) )
 		{
 			Fail( CFmtStr( "The importer is missing (%s). Use a release build of the mod.", szExe ) );
@@ -173,7 +179,18 @@ private:
 		}
 
 		g_pFullFileSystem->RemoveFile( s_pszStatus, "MOD" );	// a stale "done" must not be read as ours
+#ifdef _WIN32
 		system()->ShellExecuteEx( "open", szExe, CFmtStr( "--mod \"%s\" --sdk \"%s\"", szMod, szSdk ) );
+#else
+		chmod( szExe, 0755 );	// a zip made on Windows has no exec bit; ShellExecuteEx would hand it to xdg-open instead of running it
+		char *argv[] = { szExe, (char *)"--mod", szMod, (char *)"--sdk", szSdk, NULL };
+		pid_t pid;
+		if ( posix_spawn( &pid, szExe, NULL, NULL, argv, environ ) != 0 )
+		{
+			Fail( CFmtStr( "Could not start the importer (%s).", szExe ) );
+			return;
+		}
+#endif
 
 		m_State = STATE_RUNNING;
 		m_flStarted = Plat_FloatTime();
