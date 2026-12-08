@@ -512,3 +512,15 @@ FodyWeavers.xsd
 /game/mod_tf/materials/vgui/class_portraits/steve_*
 /game/mod_tf/scripts/steve_font_widths.txt
 /game/mod_tf/scripts/steve_sprite_masks.txt
+
+
+# Linux build products (tools/build_linux.sh in the parent repo). Valve tracks the other .a files in lib/public/linux64,
+# so only the five it doesn't ship, which the build compiles, are listed.
+game/mod_*_linux64
+src/.ninja_deps
+src/.ninja_log
+src/lib/public/linux64/mathlib.a
+src/lib/public/linux64/tier1.a
+src/lib/public/linux64/raytrace.a
+src/lib/public/linux64/vgui_controls.a
+src/lib/public/linux64/matsys_controls.a
