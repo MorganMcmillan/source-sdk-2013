@@ -1204,7 +1204,7 @@ void SteveMob_PrecacheSounds( void );	// steve_mob_server.cpp
 static const char *s_SteveSounds[] = {
 	"Steve.entity.arrow.hit", "Steve.entity.tnt.primed", "Steve.entity.generic.explode", "Steve.block.fire.extinguish",
 	"Steve.block.wool.break", "Steve.block.wool.place", "Steve.block.wood.break", "Steve.block.wood.place",
-	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
+	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.block.ladder.break", "Steve.block.ladder.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
 	"Steve.entity.ender_pearl.throw", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",
 	"Steve.item.flintandsteel.use", "Steve.entity.arrow.shoot", "Steve.entity.player.attack.strong",
 	"Steve.block.grass.break", "Steve.block.grass.place", "Steve.item.crossbow.shoot", "Steve.item.crossbow.loading_start",

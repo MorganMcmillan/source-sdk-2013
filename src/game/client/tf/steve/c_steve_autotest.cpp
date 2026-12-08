@@ -500,6 +500,55 @@ static const AutoStep_t s_HeldSteps[] = {
 	{ 20.0f, "quit" },
 };
 
+// Mode 14: climbing a ladder. A wool wall to the north, ladders placed on it by aiming (steve_place ladder), then
+// forward while looking up, in first and third person. getpos lines in the log show the height gained.
+static const AutoStep_t s_LadderSteps[] = {
+	{ 0.0f, "echo STEVE_AUTOTEST: ladder mode start" },
+	{ 1.0f, "jointeam red" },
+	{ 3.0f, "hidepanel info" },
+	{ 3.5f, "joinclass steve" },
+	{ 4.5f, "hidepanel class_red" },
+	{ 8.0f, "sv_cheats 1" },
+	{ 8.2f, "hidepanel class_red" },
+	{ 8.3f, "god; steve_ignore_nobuild 1; steve_hud 1; steve_reach 12" },
+	{ 9.0f, "steve_mob_test_arena" },
+	{ 10.0f, "echo STEVE_AUTOTEST: wall" },
+	{ 10.0f, "steve_setblock wool -1 0 -3 3" },
+	{ 10.0f, "steve_setblock wool -1 1 -3 3" },
+	{ 10.0f, "steve_setblock wool -1 2 -3 3" },
+	{ 10.0f, "steve_setblock wool -1 3 -3 3" },
+	{ 10.0f, "steve_setblock wool -1 4 -3 3" },
+	{ 10.5f, "steve_equip 60013" },
+	{ 10.9f, "steve_cl_items; steve_items" },
+	{ 11.0f, "steve_slot 4" },
+	{ 11.3f, "echo STEVE_AUTOTEST: place" },
+	{ 11.3f, "setang 35 90 0" },
+	{ 11.5f, "steve_place ladder" },
+	{ 11.7f, "setang 10 90 0" },
+	{ 11.9f, "steve_place ladder" },
+	{ 12.1f, "setang -10 90 0" },
+	{ 12.3f, "steve_place ladder" },
+	{ 12.5f, "setang -25 90 0" },
+	{ 12.7f, "steve_place ladder" },
+	{ 12.9f, "steve_status" },
+	{ 13.0f, "setang 5 90 0" },
+	{ 13.3f, "jpeg" },
+	{ 13.6f, "echo STEVE_AUTOTEST: climb" },
+	{ 13.6f, "getpos" },
+	{ 13.7f, "setang -40 90 0" },
+	{ 13.8f, "+forward" },
+	{ 14.6f, "getpos" },
+	{ 15.0f, "getpos" },
+	{ 15.4f, "jpeg" },
+	{ 15.8f, "thirdperson; cam_idealdist 90; cam_idealyaw 150; cam_idealpitch 0" },
+	{ 16.4f, "getpos" },
+	{ 16.5f, "jpeg" },
+	{ 17.5f, "-forward" },
+	{ 17.6f, "getpos" },
+	{ 18.0f, "echo STEVE_AUTOTEST: done" },
+	{ 18.5f, "quit" },
+};
+
 class CSteveAutoTest : public CAutoGameSystemPerFrame
 {
 public:
@@ -528,8 +577,8 @@ public:
 		}
 		const float t = gpGlobals->realtime - m_flStart;
 		const int iMode = steve_autotest.GetInt();
-		const AutoStep_t *pSteps = iMode == 13 ? s_BluTntSteps : iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
-		const int nSteps = iMode == 13 ? ARRAYSIZE( s_BluTntSteps ) : iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
+		const AutoStep_t *pSteps = iMode == 14 ? s_LadderSteps : iMode == 13 ? s_BluTntSteps : iMode == 12 ? s_SkinSteps : iMode == 11 ? s_SpawnMobSteps : iMode == 10 ? s_WitherSoundSteps : iMode == 9 ? s_IDSteps : iMode == 8 ? s_HeldSteps : iMode == 7 ? s_ScoreSteps : iMode == 6 ? s_HudSteps : iMode == 5 ? s_RavagerSteps : iMode == 4 ? s_MobSteps : iMode == 3 ? s_WeaponSteps : iMode == 2 ? s_ClassSteps : s_Steps;
+		const int nSteps = iMode == 14 ? ARRAYSIZE( s_LadderSteps ) : iMode == 13 ? ARRAYSIZE( s_BluTntSteps ) : iMode == 12 ? ARRAYSIZE( s_SkinSteps ) : iMode == 11 ? ARRAYSIZE( s_SpawnMobSteps ) : iMode == 10 ? ARRAYSIZE( s_WitherSoundSteps ) : iMode == 9 ? ARRAYSIZE( s_IDSteps ) : iMode == 8 ? ARRAYSIZE( s_HeldSteps ) : iMode == 7 ? ARRAYSIZE( s_ScoreSteps ) : iMode == 6 ? ARRAYSIZE( s_HudSteps ) : iMode == 5 ? ARRAYSIZE( s_RavagerSteps ) : iMode == 4 ? ARRAYSIZE( s_MobSteps ) : iMode == 3 ? ARRAYSIZE( s_WeaponSteps ) : iMode == 2 ? ARRAYSIZE( s_ClassSteps ) : ARRAYSIZE( s_Steps );
 		while ( m_iNext < nSteps && pSteps[ m_iNext ].flTime <= t )
 		{
 			if ( !V_strcmp( pSteps[ m_iNext ].pszCommand, "quit" ) )
