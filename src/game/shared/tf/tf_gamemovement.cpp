@@ -2990,10 +2990,11 @@ void CTFGameMovement::StepMove( Vector &vecDestination, trace_t &trace )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-// Only Steve climbs: his ladder blocks (steve/steve_grid.cpp) answer ladder traces with CONTENTS_LADDER.
+// Every class climbs Steve's ladder blocks (steve/steve_grid.cpp answers ladder traces with CONTENTS_LADDER).
+// TF2 has no climbing animation, so the others run in place on them.
 bool CTFGameMovement::GameHasLadders() const
 {
-	return m_pTFPlayer && m_pTFPlayer->IsPlayerClass( TF_CLASS_STEVE );
+	return true;
 }
 
 unsigned int CTFGameMovement::LadderMask( void ) const
