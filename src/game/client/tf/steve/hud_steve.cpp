@@ -1020,7 +1020,7 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 		s_bSteveLeftHeld = down != 0;
 		if ( down )
 			s_flSteveSwingStart = gpGlobals->curtime;
-		engine->ClientCmd( down ? "+steve_primary\n" : "-steve_primary\n" );
+		engine->ClientCmd_Unrestricted( down ? "+attack\n" : "-attack\n" );
 		return true;
 	}
 	if ( keynum == MOUSE_RIGHT )
@@ -1033,7 +1033,7 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 			s_flSteveSwingStart = gpGlobals->curtime;
 		if ( bDrawn )
 			s_flSteveDrawStart = down ? gpGlobals->curtime : -1.0f;
-		engine->ClientCmd( down ? "+steve_secondary\n" : "-steve_secondary\n" );
+		engine->ClientCmd_Unrestricted( down ? "+attack2\n" : "-attack2\n" );
 		return true;
 	}
 	return false;
@@ -1056,8 +1056,8 @@ public:
 		{
 			s_bSteveLeftHeld = false;
 			s_flSteveDrawStart = -1.0f;
-			engine->ClientCmd( "-steve_primary\n" );
-			engine->ClientCmd( "-steve_secondary\n" );
+			engine->ClientCmd_Unrestricted( "-attack\n" );
+			engine->ClientCmd_Unrestricted( "-attack2\n" );
 		}
 		m_bWasLive = bLive;
 	}

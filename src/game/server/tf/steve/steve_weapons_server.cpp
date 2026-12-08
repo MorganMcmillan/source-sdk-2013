@@ -7,8 +7,7 @@
 // entities, traces and TF damage.
 //
 //   steve_select <1-6>              the client tells the server which hotbar slot is held
-//   +steve_primary / -steve_primary     left click
-//   +steve_secondary / -steve_secondary right click
+//   IN_ATTACK / IN_ATTACK2 in the usercmd  left / right click (SteveServer_RunCommand, called per usercmd from CTFPlayer::PostThink)
 //
 // Controls follow Minecraft:
 //   left click   hold to break the block you're looking at (as if holding shears or an iron
@@ -40,6 +39,7 @@
 #include "igamesystem.h"
 #include "in_buttons.h"
 #include "engine/IEngineSound.h"
+#include "ilagcompensationmanager.h"
 
 #include "tier0/valve_minmax_off.h"
 #include "steve/world.h"
@@ -881,6 +881,23 @@ static void SteveSlotCooldown( CTFPlayer *pPlayer, const SteveWeaponState_t &w, 
 	}
 }
 
+// Moves other players back to where this player's client saw them, for the length of a scope. Only inside a
+// usercmd (the commands in steve_weapons_server.cpp's SteveServer_RunCommand), where there's a command to compensate for.
+struct SteveLagCompensation
+{
+	explicit SteveLagCompensation( CTFPlayer *p ) : m_pPlayer( p->GetCurrentCommand() ? p : NULL )
+	{
+		if ( m_pPlayer )
+			lagcompensation->StartLagCompensation( m_pPlayer, m_pPlayer->GetCurrentCommand() );
+	}
+	~SteveLagCompensation()
+	{
+		if ( m_pPlayer )
+			lagcompensation->FinishLagCompensation( m_pPlayer );
+	}
+	CTFPlayer *m_pPlayer;
+};
+
 static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 {
 	const int ticksSince = (int)( ( gpGlobals->curtime - w.flLastSwing ) / STEVE_TICK_INTERVAL );
@@ -892,6 +909,7 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	const Vector start = pPlayer->EyePosition();
 	const Vector end = start + fwd * steve_sword_reach.GetFloat() * STEVE_BLOCK_HU;
 	const Vector ext( 10, 10, 10 );
+	SteveLagCompensation lagComp( pPlayer );	// the hit and its damage are decided against the targets as the swinger saw them
 	trace_t tr;
 	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
 	UTIL_TraceHull( start, end, -ext, ext, MASK_SOLID, &filter, &tr );
@@ -1040,16 +1058,8 @@ static void SteveMineStep( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	}
 }
 
-static CTFPlayer *SteveWeaponPlayerFromCommand()
+static void SteveButton( CTFPlayer *pPlayer, bool bSecondary, bool bDown )
 {
-	return SteveWeaponPlayer();
-}
-
-static void SteveButton( bool bSecondary, bool bDown )
-{
-	CTFPlayer *pPlayer = SteveWeaponPlayerFromCommand();
-	if ( !pPlayer )
-		return;
 	SteveWeaponState_t &w = s_Weapon[ pPlayer->entindex() ];
 	if ( w.iSlot < 1 )
 		w.iSlot = 1;
@@ -1079,14 +1089,28 @@ static void SteveButton( bool bSecondary, bool bDown )
 	}
 }
 
-static void SteveSecondaryOn( const CCommand &args ) { SteveButton( true, true ); }
-static void SteveSecondaryOff( const CCommand &args ) { SteveButton( true, false ); }
-static void StevePrimaryOn( const CCommand &args ) { SteveButton( false, true ); }
-static void StevePrimaryOff( const CCommand &args ) { SteveButton( false, false ); }
-static ConCommand s_StevePrimaryOn( "+steve_primary", StevePrimaryOn, "Steve's left click: break blocks, or swing the sword." );
-static ConCommand s_StevePrimaryOff( "-steve_primary", StevePrimaryOff, "Steve's left click: break blocks, or swing the sword." );
-static ConCommand s_SteveSecondaryOn( "+steve_secondary", SteveSecondaryOn, "Steve's right click: place, draw the bow." );
-static ConCommand s_SteveSecondaryOff( "-steve_secondary", SteveSecondaryOff, "Steve's right click: place, draw the bow." );
+// Steve's clicks are IN_ATTACK (left) and IN_ATTACK2 (right) in the usercmd, like every other class's, so they run
+// in order with his movement at the tick the client pressed them, not whenever a console command arrives. Called
+// from CTFPlayer::PostThink, which runs once per usercmd. Held repeats (the sword's swing, placing) run here too.
+void SteveServer_RunCommand( CTFPlayer *pPlayer )
+{
+	if ( !pPlayer->GetCurrentCommand() || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		return;
+	SteveWeaponState_t &w = s_Weapon[ pPlayer->entindex() ];
+	// Right click first: a left and right click in one command place before they swing, as the console commands did.
+	const bool bSecondary = ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0;
+	const bool bPrimary = ( pPlayer->m_nButtons & IN_ATTACK ) != 0;
+	if ( bSecondary != w.bSecondary )
+		SteveButton( pPlayer, true, bSecondary );
+	if ( bPrimary != w.bPrimary )
+		SteveButton( pPlayer, false, bPrimary );
+
+	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
+	if ( w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 12.5f * STEVE_TICK_INTERVAL )
+		SteveSwordSwing( pPlayer, w );
+	if ( w.bSecondary && ( SteveHeldIsPlaced( held ) || held == STEVE_HELD_FLINT ) && gpGlobals->curtime >= w.flNextPlace )
+		StevePlaceSlot( pPlayer, w );
+}
 
 //-----------------------------------------------------------------------------
 // Precache and reset state
@@ -1194,16 +1218,8 @@ public:
 			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
 			if ( held != STEVE_HELD_LEAD )
 				SteveServer_DropLeashes( pPlayer );	// putting the lead away lets every mob go
-			if ( w.bPrimary )
-			{
-				if ( held == STEVE_HELD_SWORD )
-				{
-					if ( gpGlobals->curtime - w.flLastSwing >= 12.5f * STEVE_TICK_INTERVAL )
-						SteveSwordSwing( pPlayer, w );
-				}
-				else
-					SteveMineStep( pPlayer, w );
-			}
+			if ( w.bPrimary && held != STEVE_HELD_SWORD )	// the sword's repeat runs per usercmd (SteveServer_RunCommand)
+				SteveMineStep( pPlayer, w );
 			// CrossbowItem.onUseTick: the string creaks back at 20% of the charge and clicks at 50%.
 			if ( held == STEVE_HELD_CROSSBOW && w.flDrawStart > 0.0f && !w.bCrossbowLoaded )
 			{
@@ -1221,8 +1237,6 @@ public:
 					pPlayer->EmitSound( "Steve.item.crossbow.loading_middle" );
 				}
 			}
-			if ( w.bSecondary && ( SteveHeldIsPlaced( held ) || held == STEVE_HELD_FLINT ) && gpGlobals->curtime >= w.flNextPlace )
-				StevePlaceSlot( pPlayer, w );
 		}
 	}
 private:

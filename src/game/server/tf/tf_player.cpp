@@ -2695,9 +2695,13 @@ void CTFPlayer::CancelEurekaTeleport()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+extern void SteveServer_RunCommand( CTFPlayer *pPlayer );	// steve_weapons_server.cpp
+
 void CTFPlayer::PostThink()
 {
 	BaseClass::PostThink();
+
+	SteveServer_RunCommand( this );	// Steve's clicks, in order with this usercmd's movement
 
 	QAngle angles = GetLocalAngles();
 	angles[PITCH] = 0;
