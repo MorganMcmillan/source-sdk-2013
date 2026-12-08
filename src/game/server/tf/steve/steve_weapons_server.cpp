@@ -97,7 +97,7 @@ extern int SteveServer_CountMobs( CTFPlayer *pPlayer, int iMob );
 // What the held hotbar slot does, given this life's loadout.
 enum SteveHeld_t { STEVE_HELD_NONE, STEVE_HELD_BOW, STEVE_HELD_CROSSBOW, STEVE_HELD_SWORD,
 				   STEVE_HELD_WOOL, STEVE_HELD_TNT, STEVE_HELD_FLINT, STEVE_HELD_RAIL, STEVE_HELD_RAIL_UP, STEVE_HELD_RAIL_DOWN,
-				   STEVE_HELD_PEARL, STEVE_HELD_FIREBALL, STEVE_HELD_EGG, STEVE_HELD_LEAD };
+				   STEVE_HELD_PEARL, STEVE_HELD_FIREBALL, STEVE_HELD_EGG, STEVE_HELD_LEAD, STEVE_HELD_LADDER };
 
 // Ammo pools: the bow's arrows and the crossbow's bolts are primary and secondary ammo; ender pearls and
 // fireballs have pools of their own (steve.txt's grenade slots) so a loadout never shares one.
@@ -121,6 +121,7 @@ static SteveHeld_t SteveHeldItem( CTFPlayer *pPlayer, int iSlot )
 		case STEVE_ITEM_ENDER_PEARL:	return STEVE_HELD_PEARL;
 		case STEVE_ITEM_TNT:			return STEVE_HELD_TNT;
 		case STEVE_ITEM_RAIL:			return STEVE_HELD_RAIL;
+		case STEVE_ITEM_LADDER:			return STEVE_HELD_LADDER;
 		case STEVE_ITEM_FIRE_CHARGE:	return STEVE_HELD_FIREBALL;
 		case STEVE_ITEM_SWORD:			return STEVE_HELD_SWORD;
 		case STEVE_ITEM_SPAWN_EGG:		return STEVE_HELD_EGG;
@@ -142,7 +143,7 @@ static bool SteveHeldIsRail( SteveHeld_t held )
 
 static bool SteveHeldIsPlaced( SteveHeld_t held )
 {
-	return held == STEVE_HELD_WOOL || held == STEVE_HELD_TNT || SteveHeldIsRail( held );
+	return held == STEVE_HELD_WOOL || held == STEVE_HELD_TNT || held == STEVE_HELD_LADDER || SteveHeldIsRail( held );
 }
 
 //-----------------------------------------------------------------------------
@@ -973,6 +974,7 @@ static void StevePlaceSlot( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	{
 	case STEVE_HELD_WOOL:	SteveServer_Place( pPlayer, "wool" ); break;
 	case STEVE_HELD_TNT:	SteveServer_Place( pPlayer, "tnt" ); break;
+	case STEVE_HELD_LADDER:	SteveServer_Place( pPlayer, "ladder" ); break;
 	case STEVE_HELD_FLINT:	SteveServer_Ignite( pPlayer ); break;
 	case STEVE_HELD_RAIL:	SteveServer_Place( pPlayer, "rail" ); break;
 	case STEVE_HELD_RAIL_UP:	SteveServer_Place( pPlayer, "rail_up" ); break;

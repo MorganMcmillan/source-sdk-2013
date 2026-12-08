@@ -149,13 +149,16 @@ steve::Direction Steve_FacingDirection( CBasePlayer *pPlayer );
 // Returns the first valid cell's result (Placed), or the first attempt's failure; *pbSilent is set when
 // a failure should not be reported (a rail extension with no valid cell does nothing).
 // slope: which rail item (up-rails and down-rails extend a run one block up or down).
+// *pResolved, if given, is the state that goes in (a ladder's facing is picked by the placement).
 steve::PlaceResult Steve_FindPlacement( const steve::PlacementWorld &world, CBasePlayer *pPlayer, steve::BlockState state,
 										steve::PlacementHit &used, steve::BlockPos *pCell, bool *pbSilent,
-										steve::RailSlope slope = steve::RailSlope::Flat );
+										steve::RailSlope slope = steve::RailSlope::Flat, steve::BlockState *pResolved = NULL );
 
 // PlacementWorld checks that both sides can run with traces.
 bool Steve_IntersectsWorldGeometry( const steve::AABB &box );
 bool Steve_WorldSupportsFloor( const steve::BlockPos &cell );
+// A brush covers the face of wallCell that `face` points out of, so a ladder facing that way can hang on it.
+bool Steve_WorldSupportsWall( const steve::BlockPos &wallCell, steve::Direction face );
 bool Steve_PlayerInBox( const steve::AABB &box );
 
 #endif // STEVE_GRID_H

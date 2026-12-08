@@ -32,6 +32,7 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_TNT			= 60010,	// secondary (stock)
 	STEVE_ITEMDEF_RAIL			= 60011,
 	STEVE_ITEMDEF_FIRE_CHARGE	= 60012,
+	STEVE_ITEMDEF_LADDER		= 60013,
 
 	STEVE_ITEMDEF_EGG_ZOMBIE	= 60020,	// secondary: spawn eggs (steve/steve_mob.h), 60020 + steve::MobType
 	STEVE_ITEMDEF_EGG_SKELETON	= 60021,
@@ -62,6 +63,7 @@ enum SteveItemKind_t
 	STEVE_ITEM_SWORD,
 	STEVE_ITEM_BUILDER,
 	STEVE_ITEM_SPAWN_EGG,	// SteveItemInfo_t::iMob says which mob
+	STEVE_ITEM_LADDER,
 };
 
 struct SteveItemInfo_t

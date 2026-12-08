@@ -46,7 +46,7 @@ extern ISoundEmitterSystemBase *soundemitterbase;	// gameinterface.cpp
 ConVar steve_enabled( "steve_enabled", "1", FCVAR_NOTIFY, "Allow Steve's block building." );
 ConVar steve_allowed_class( "steve_allowed_class", "0", FCVAR_NOTIFY, "TF class index allowed to use Steve's console commands (0 = any class for steve_cart and steve_ride, only Steve for steve_place)." );
 // Costs are replicated so the HUD can show counts (steve_grid.cpp).
-extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cart_speed;
+extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cost_ladder, steve_cart_speed;
 ConVar steve_tnt_damage_scale( "steve_tnt_damage_scale", "3", FCVAR_NOTIFY, "TF damage per Minecraft explosion half-heart." );
 ConVar steve_tnt_knockback_scale( "steve_tnt_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on Minecraft explosion knockback." );
 ConVar steve_block_damage_scale( "steve_block_damage_scale", "1", FCVAR_NOTIFY, "Scale on TF damage dealt to blocks." );
@@ -122,6 +122,7 @@ static const char *BreakSound( steve::BlockState s )
 	switch ( s.type() )
 	{
 	case steve::BlockType::Rail: return "Steve.block.metal.break";
+	case steve::BlockType::Ladder: return "Steve.block.ladder.break";
 	case steve::BlockType::Tnt: return "Steve.block.grass.break";
 	default: return "Steve.block.wool.break";
 	}
@@ -132,6 +133,7 @@ static const char *PlaceSound( steve::BlockState s )
 	switch ( s.type() )
 	{
 	case steve::BlockType::Rail: return "Steve.block.metal.place";
+	case steve::BlockType::Ladder: return "Steve.block.ladder.place";
 	case steve::BlockType::Tnt: return "Steve.block.grass.place";
 	default: return "Steve.block.wool.place";
 	}
@@ -207,6 +209,11 @@ public:
 	virtual bool worldSupportsFloor( const steve::BlockPos &cell ) const OVERRIDE
 	{
 		return Steve_WorldSupportsFloor( cell );
+	}
+
+	virtual bool worldSupportsWall( const steve::BlockPos &wallCell, steve::Direction face ) const OVERRIDE
+	{
+		return Steve_WorldSupportsWall( wallCell, face );
 	}
 
 	virtual bool cellInsideWorldGeometry( const steve::BlockPos &cell ) const OVERRIDE
@@ -978,6 +985,7 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 	if ( !Q_stricmp( pszType, "wool" ) ) type = steve::BlockType::Wool;
 	else if ( !Q_stricmp( pszType, "tnt" ) ) type = steve::BlockType::Tnt;
 	else if ( !Q_stricmp( pszType, "rail" ) ) type = steve::BlockType::Rail;
+	else if ( !Q_stricmp( pszType, "ladder" ) ) type = steve::BlockType::Ladder;
 	else if ( !Q_stricmp( pszType, "rail_up" ) ) { type = steve::BlockType::Rail; slope = steve::RailSlope::Up; }
 	else if ( !Q_stricmp( pszType, "rail_down" ) ) { type = steve::BlockType::Rail; slope = steve::RailSlope::Down; }
 	else return false;
@@ -989,16 +997,17 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 	steve::PlacementHit hit;
 	bool bSilent = false;
 	pGrid->Hooks().m_pPlacer = pPlayer;
-	steve::PlaceResult result = Steve_FindPlacement( pGrid->Hooks(), pPlayer, state, hit, &placed, &bSilent, slope );
+	steve::BlockState placedState = state;
+	steve::PlaceResult result = Steve_FindPlacement( pGrid->Hooks(), pPlayer, state, hit, &placed, &bSilent, slope, &placedState );
 	if ( result == steve::PlaceResult::Placed )
-		result = pGrid->World().tryPlace( pGrid->Hooks(), hit, state, owner, &placed );
+		result = pGrid->World().tryPlace( pGrid->Hooks(), hit, placedState, owner, &placed );
 	pGrid->Hooks().m_pPlacer = NULL;
 	if ( result != steve::PlaceResult::Placed )
 	{
 		if ( bSilent )
 			return false;
 		static const char *s_Reasons[] = { "placed", "that cell is occupied", "a player is in the way", "this is a no-build zone",
-										   "that rail would be inside the map", "nothing solid to stand on", "not enough metal" };
+										   "that rail would be inside the map", "nothing solid to hang it on", "not enough metal" };
 		SteveServer_Deny( pPlayer );
 		DevMsg( "steve_place %s: %s\n", pszType, s_Reasons[ (int)result ] );
 		return false;
@@ -1285,6 +1294,7 @@ static bool SteveParseBlock( const char *pszType, steve::BlockType &type )
 	if ( !Q_stricmp( pszType, "wool" ) ) type = steve::BlockType::Wool;
 	else if ( !Q_stricmp( pszType, "tnt" ) ) type = steve::BlockType::Tnt;
 	else if ( !Q_stricmp( pszType, "rail" ) ) type = steve::BlockType::Rail;
+	else if ( !Q_stricmp( pszType, "ladder" ) ) type = steve::BlockType::Ladder;
 	else if ( !Q_stricmp( pszType, "air" ) ) type = steve::BlockType::Air;
 	else return false;
 	return true;

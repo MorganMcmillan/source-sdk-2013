@@ -71,6 +71,7 @@ ConVar steve_cart_speed( "steve_cart_speed", "0.8333", FCVAR_REPLICATED | FCVAR_
 ConVar steve_crit_airtime( "steve_crit_airtime", "0.2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Seconds Steve must be in the air before a sword swing is a crit. -1 lets him crit on the ground too." );
 ConVar steve_cost_wool( "steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block." );
 ConVar steve_cost_rail( "steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail." );
+ConVar steve_cost_ladder( "steve_cost_ladder", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ladder." );
 ConVar steve_cost_tnt( "steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT." );
 
 IMPLEMENT_NETWORKCLASS_ALIASED( SteveGrid, DT_SteveGrid )
@@ -96,6 +97,7 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color )
 	case steve::Texture::TntBottom: return color == steve::DyeColor::Blue ? "steve/blocks/tnt_bottom_blu" : "steve/blocks/tnt_bottom";
 	case steve::Texture::Rail: return "steve/blocks/rail";
 	case steve::Texture::RailCorner: return "steve/blocks/rail_corner";
+	case steve::Texture::Ladder: return "steve/blocks/ladder";
 	// Flint and steel fire is drawn in its team's colour (tools/extract_minecraft_assets.py).
 	case steve::Texture::Fire0: return color == steve::DyeColor::Blue ? "steve/blocks/fire_0_blu" : color == steve::DyeColor::Red ? "steve/blocks/fire_0_red" : "steve/blocks/fire_0";
 	case steve::Texture::Fire1: return color == steve::DyeColor::Blue ? "steve/blocks/fire_1_blu" : color == steve::DyeColor::Red ? "steve/blocks/fire_1_red" : "steve/blocks/fire_1";
@@ -166,6 +168,7 @@ class CSteveClientHooks : public steve::WorldHooks
 {
 public:
 	virtual bool worldSupportsFloor( const steve::BlockPos & ) const OVERRIDE { return false; }
+	virtual bool worldSupportsWall( const steve::BlockPos &, steve::Direction ) const OVERRIDE { return true; }	// the server decides when a ladder drops
 	virtual bool cellInsideWorldGeometry( const steve::BlockPos & ) const OVERRIDE { return false; }
 	virtual double worldCollide( steve::Axis, const steve::AABB &, double distance ) const OVERRIDE { return distance; }
 	virtual steve::Vec3d worldPushOut( const steve::AABB &, double ) const OVERRIDE { return steve::Vec3d(); }
@@ -617,6 +620,7 @@ int Steve_CostOf( steve::BlockState state )
 	{
 	case steve::BlockType::Wool: return steve_cost_wool.GetInt();
 	case steve::BlockType::Rail: return steve_cost_rail.GetInt();
+	case steve::BlockType::Ladder: return steve_cost_ladder.GetInt();
 	case steve::BlockType::Tnt: return steve_cost_tnt.GetInt();
 	default: return 0;
 	}
@@ -666,7 +670,7 @@ steve::Direction Steve_FacingDirection( CBasePlayer *pPlayer )
 
 steve::PlaceResult Steve_FindPlacement( const steve::PlacementWorld &world, CBasePlayer *pPlayer, steve::BlockState state,
 										steve::PlacementHit &used, steve::BlockPos *pCell, bool *pbSilent,
-										steve::RailSlope slope )
+										steve::RailSlope slope, steve::BlockState *pResolved )
 {
 	if ( pbSilent )
 		*pbSilent = false;
@@ -677,6 +681,7 @@ steve::PlaceResult Steve_FindPlacement( const steve::PlacementWorld &world, CBas
 			*pbSilent = true;
 		return steve::PlaceResult::CellOccupied;
 	}
+	hit.look = Steve_FacingDirection( pPlayer );	// a ladder faces back at him
 	steve::PlacementHit attempts[2];
 	const bool bCrouching = ( pPlayer->m_nButtons & IN_DUCK ) != 0;
 	const int n = steve::placementAttempts( CSteveGrid::Get()->Grid(), hit, state, Steve_FacingDirection( pPlayer ), bCrouching, attempts, slope,
@@ -684,9 +689,12 @@ steve::PlaceResult Steve_FindPlacement( const steve::PlacementWorld &world, CBas
 	steve::PlaceResult first = steve::PlaceResult::Placed;
 	for ( int i = 0; i < n; ++i )
 	{
-		const steve::PlaceResult r = steve::validatePlacement( CSteveGrid::Get()->Grid(), world, attempts[i], state, pCell );
+		steve::BlockState resolved = state;
+		const steve::PlaceResult r = steve::validatePlacement( CSteveGrid::Get()->Grid(), world, attempts[i], state, pCell, &resolved );
 		if ( r == steve::PlaceResult::Placed )
 		{
+			if ( pResolved )
+				*pResolved = resolved;
 			used = attempts[i];
 			return r;
 		}
@@ -736,6 +744,19 @@ bool Steve_WorldSupportsFloor( const steve::BlockPos &cell )
 	UTIL_TraceHull( bottom + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f + 2 ), bottom - Vector( 0, 0, 4 ), Vector( -h, -h, 0 ), Vector( h, h, 1 ),
 					MASK_PLAYERSOLID_BRUSHONLY, &filter, &tr );
 	return tr.DidHit() && !tr.startsolid && tr.plane.normal.z > 0.7f;
+}
+
+bool Steve_WorldSupportsWall( const steve::BlockPos &wallCell, steve::Direction face )
+{
+	// Like the floor test: look for the wall from inside the cell in front of it, since a map's walls are rarely on the lattice.
+	const Vector from = SteveCellCenter( wallCell.relative( face ) );
+	const Vector dir( (float)steve::stepX( face ), -(float)steve::stepZ( face ), 0 );
+	const float h = STEVE_BLOCK_HU * 0.25f;
+	const Vector ext( fabsf( dir.x ) > 0.5f ? 1.0f : h, fabsf( dir.y ) > 0.5f ? 1.0f : h, h );
+	CTraceFilterWorldAndPropsOnly filter;
+	trace_t tr;
+	UTIL_TraceHull( from, from - dir * STEVE_BLOCK_HU, -ext, ext, MASK_PLAYERSOLID_BRUSHONLY, &filter, &tr );
+	return tr.DidHit() && !tr.startsolid && tr.plane.normal.Dot( dir ) > 0.7f;
 }
 
 bool Steve_PlayerInBox( const steve::AABB &box )

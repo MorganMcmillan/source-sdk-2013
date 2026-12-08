@@ -863,6 +863,7 @@ public:
 	virtual bool isNoBuildZone( const steve::BlockPos & ) const OVERRIDE { return false; }
 	virtual bool intersectsWorldGeometry( const steve::AABB &box ) const OVERRIDE { return Steve_IntersectsWorldGeometry( box ); }
 	virtual bool worldSupportsFloor( const steve::BlockPos &cell ) const OVERRIDE { return Steve_WorldSupportsFloor( cell ); }
+	virtual bool worldSupportsWall( const steve::BlockPos &wallCell, steve::Direction face ) const OVERRIDE { return Steve_WorldSupportsWall( wallCell, face ); }
 	virtual bool canAfford( steve::BlockState state ) const OVERRIDE
 	{
 		return m_pPlayer->GetAmmoCount( TF_AMMO_METAL ) >= Steve_CostOf( state );
@@ -951,6 +952,7 @@ int C_StevePlaceGhost::DrawModel( int flags )
 	case steve::HeldItem::Wool: type = steve::BlockType::Wool; break;
 	case steve::HeldItem::Tnt: type = steve::BlockType::Tnt; break;
 	case steve::HeldItem::Rail: type = steve::BlockType::Rail; break;
+	case steve::HeldItem::Ladder: type = steve::BlockType::Ladder; break;
 	case steve::HeldItem::RailUp: type = steve::BlockType::Rail; slope = steve::RailSlope::Up; break;
 	case steve::HeldItem::RailDown: type = steve::BlockType::Rail; slope = steve::RailSlope::Down; break;
 	default: return 0;
@@ -961,11 +963,11 @@ int C_StevePlaceGhost::DrawModel( int flags )
 		 aim.layer == steve::PlacementHit::Layer::Grid && pGrid->Grid().getBlockState( aim.gridPos ).isRail() )
 		return 0;
 
-	const steve::BlockState state = steve::stateForPlacement( type, steve::DyeColor::White );
+	steve::BlockState state = steve::stateForPlacement( type, steve::DyeColor::White );
 	CSteveClientPlacement world( pPlayer );
 	steve::PlacementHit used;
 	steve::BlockPos cell;
-	if ( Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope ) != steve::PlaceResult::Placed )
+	if ( Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope, &state ) != steve::PlaceResult::Placed )
 		return 0;
 
 	std::vector< steve::Quad > block;

@@ -1,0 +1,30 @@
+// Steve's Ladders (TF2 Realms). A TF2 weapon entity so the item schema and loadout work; it
+// doesn't fire or draw. Steve's clicks are handled by steve_weapons_server.cpp, and he draws
+// his own held item. The models are only placeholders that must exist for precaching.
+WeaponData
+{
+	"printname"			"Ladders"
+	"WeaponType"		"secondary"
+	"bucket"			"1"
+	"bucket_position"	"0"
+	"weight"			"1"
+	"Damage"			"0"
+	"Range"				"0"
+	"BulletsPerShot"	"0"
+	"TimeFireDelay"		"0.5"
+	"TimeIdle"			"5.0"
+	"primary_ammo"		"None"
+	"secondary_ammo"	"None"
+	"clip_size"			"-1"
+	"default_clip"		"-1"
+	"autoswitchto"		"0"
+	"autoswitchfrom"	"0"
+	"DrawCrosshair"		"0"
+	"MeleeWeapon"		"0"
+	"viewmodel"			"models/weapons/c_models/c_engineer_arms.mdl"
+	"playermodel"		"models/weapons/c_models/c_wrench/c_wrench.mdl"
+	"anim_prefix"		"wrench"
+	SoundData
+	{
+	}
+}

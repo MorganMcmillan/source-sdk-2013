@@ -45,7 +45,7 @@
 ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotbar and hearts." );
 ConVar steve_hud_score( "steve_hud_score", "-1", FCVAR_CHEAT, "Show this number instead of the round score on the experience bar (-1 = the real score)." );
 ConVar steve_selected_slot( "steve_selected_slot", "0", FCVAR_ARCHIVE, "Selected hotbar slot (0-5)." );
-extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_crit_airtime;
+extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cost_ladder, steve_crit_airtime;
 
 // First-person swing animation (Minecraft's swingProgress), driven by the mouse buttons.
 static bool s_bSteveLeftHeld = false;
@@ -99,6 +99,7 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 		case STEVE_ITEM_ENDER_PEARL:	return steve::HeldItem::EnderPearl;
 		case STEVE_ITEM_TNT:			return steve::HeldItem::Tnt;
 		case STEVE_ITEM_RAIL:			return steve::HeldItem::Rail;
+		case STEVE_ITEM_LADDER:			return steve::HeldItem::Ladder;
 		case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
 		case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
 		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( pPlayer, iSlot ) );
@@ -181,6 +182,7 @@ static int SteveItemCost( steve::HeldItem item )
 	case steve::HeldItem::RailUp:
 	case steve::HeldItem::RailDown: return steve_cost_rail.GetInt();
 	case steve::HeldItem::Tnt: return steve_cost_tnt.GetInt();
+	case steve::HeldItem::Ladder: return steve_cost_ladder.GetInt();
 	default: return 0;
 	}
 }
@@ -256,6 +258,7 @@ CON_COMMAND( steve_use, "Place the item in Steve's selected hotbar slot." )
 	case steve::HeldItem::RailUp: engine->ClientCmd( "steve_place rail_up\n" ); break;
 	case steve::HeldItem::RailDown: engine->ClientCmd( "steve_place rail_down\n" ); break;
 	case steve::HeldItem::Tnt: engine->ClientCmd( "steve_place tnt\n" ); break;
+	case steve::HeldItem::Ladder: engine->ClientCmd( "steve_place ladder\n" ); break;
 	default: break;
 	}
 }
@@ -291,6 +294,7 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	case steve::HeldItem::FlintAndSteel: pszFixed = "Flint and Steel"; break;
 	case steve::HeldItem::Minecart:     pszFixed = "Minecart"; break;
 	case steve::HeldItem::Lead:         pszFixed = "Lead"; break;
+	case steve::HeldItem::Ladder:       pszFixed = "Ladder"; break;
 	case steve::HeldItem::Tnt:          pszToken = "#Steve_Item_TNT"; break;
 	case steve::HeldItem::Sword:        pszToken = "#Steve_Item_Sword"; break;
 	case steve::HeldItem::Bow:          pszToken = "#Steve_Item_Bow"; break;
@@ -828,7 +832,7 @@ private:
 											"vgui/steve/items/skeleton_spawn_egg", "vgui/steve/items/wither_skeleton_spawn_egg",
 											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg",
 											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon",
-											"vgui/steve/items/lead" };
+											"vgui/steve/items/lead", "vgui/steve/items/ladder" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured
