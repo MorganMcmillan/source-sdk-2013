@@ -10309,7 +10309,7 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 	vecForce.Init();
 	if ( info.GetAttacker() == this )
 	{
-		Vector vecSize = WorldAlignSize();
+		Vector vecSize = Steve_ForceSize( this );
 		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX - VEC_DUCK_HULL_MIN;
 
 		if ( vecSize == hullSizeCrouch )
@@ -10398,19 +10398,19 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 					flSentryPushMultiplier *= 0.5f;
 				}
 			}
-			vecForce = vecDir * -DamageForce( WorldAlignSize(), info.GetDamage(), flSentryPushMultiplier );
+			vecForce = vecDir * -DamageForce( Steve_ForceSize( this ), info.GetDamage(), flSentryPushMultiplier );
 		}
 		else
 		{
 			CTFWeaponBase *pWeapon = dynamic_cast<CTFWeaponBase*>(info.GetWeapon());
 			if ( pWeapon && (pWeapon->GetWeaponID() == TF_WEAPON_COMPOUND_BOW) )
 			{
-				vecForce = vecDir * -DamageForce( WorldAlignSize(), info.GetDamage(), tf_damageforcescale_other.GetFloat() );
+				vecForce = vecDir * -DamageForce( Steve_ForceSize( this ), info.GetDamage(), tf_damageforcescale_other.GetFloat() );
 				vecForce.z = 0;
 			}
 			else if ( info.GetDamageCustom() == TF_DMG_CUSTOM_PLASMA_CHARGED )
 			{
-				vecForce = vecDir * -DamageForce( WorldAlignSize(), info.GetDamage(), tf_damageforcescale_other.GetFloat() ) * 1.25f;
+				vecForce = vecDir * -DamageForce( Steve_ForceSize( this ), info.GetDamage(), tf_damageforcescale_other.GetFloat() ) * 1.25f;
 			}
 			else if ( info.GetDamageCustom() == TF_DMG_CUSTOM_FLARE_PELLET)
 			{
@@ -10420,7 +10420,7 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 				{
 					flTimeAlive = pFlare->GetTimeAlive();
 				}
-				vecForce = vecDir * -DamageForce( WorldAlignSize(), info.GetDamage(), TF_FLARE_PELLET_FORCE * RemapValClamped( flTimeAlive, 0.1f, 1.0f, 1.0f, TF_FLARE_PELLET_FORCE_DISTANCE_SCALE ) );
+				vecForce = vecDir * -DamageForce( Steve_ForceSize( this ), info.GetDamage(), TF_FLARE_PELLET_FORCE * RemapValClamped( flTimeAlive, 0.1f, 1.0f, 1.0f, TF_FLARE_PELLET_FORCE_DISTANCE_SCALE ) );
 				vecForce.z = ( ( GetPlayerClass()->GetClassIndex() == TF_CLASS_HEAVYWEAPONS ) ? ( TF_FLARE_PELLET_FORCE_UPWARD_HEAVY ) : ( TF_FLARE_PELLET_FORCE_UPWARD ) );
 			}
 			else if ( info.GetDamageCustom() == TF_DMG_CUSTOM_KART )
@@ -10429,7 +10429,7 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 			}
 			else
 			{
-				vecForce = vecDir * -DamageForce( WorldAlignSize(), info.GetDamage(), tf_damageforcescale_other.GetFloat() );
+				vecForce = vecDir * -DamageForce( Steve_ForceSize( this ), info.GetDamage(), tf_damageforcescale_other.GetFloat() );
 			}
 
 			if ( IsPlayerClass( TF_CLASS_HEAVYWEAPONS ) )
@@ -10452,7 +10452,7 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 			CALL_ATTRIB_HOOK_INT_ON_OTHER( pWeapon, iAirBlast, damage_causes_airblast );
 			if ( iAirBlast )
 			{
-				float force = -DamageForce( WorldAlignSize(), 100, 6 );
+				float force = -DamageForce( Steve_ForceSize( this ), 100, 6 );
 				ApplyGenericPushbackImpulse( force * vecDir, ToTFPlayer( info.GetAttacker() ) );
 				vecForce.Zero();
 			}
@@ -10470,7 +10470,7 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 			{
 				// In MvM, Heavies can purchase a knockback+stun effect
 				float flPushMultiplier = ( iRage + 1 ) * 24.f;
-				vecForce = vecDir * -DamageForce( WorldAlignSize(), info.GetDamage(), flPushMultiplier );
+				vecForce = vecDir * -DamageForce( Steve_ForceSize( this ), info.GetDamage(), flPushMultiplier );
 				bBigKnockback = true;
 
 				// Track for achievements
@@ -10497,7 +10497,7 @@ void CTFPlayer::ApplyPushFromDamage( const CTakeDamageInfo &info, Vector vecDir 
 
 					m_Shared.StunPlayer( 0.3f, 1.f, TF_STUN_MOVEMENT | TF_STUN_MOVEMENT_FORWARD_ONLY, pAttacker );
 					flImpactBlastForce = RemapValClamped( flDistSqr, 1000.f, flMaxPushBackDistSqr, flImpactBlastForce, ( flImpactBlastForce * 0.5f ) );
-					float flForce = -DamageForce( WorldAlignSize(), info.GetDamage() * 2, flImpactBlastForce );
+					float flForce = -DamageForce( Steve_ForceSize( this ), info.GetDamage() * 2, flImpactBlastForce );
 					ApplyGenericPushbackImpulse( flForce * vecDir, pAttacker );
 				}
 			}

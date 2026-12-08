@@ -11,6 +11,7 @@
 #include "tf_gamerules.h"
 #include "tf_weapon_rocketpack.h"
 #include "debugoverlay_shared.h"
+#include "steve/steve_hull.h"
 #include "soundenvelope.h"
 
 #if defined( CLIENT_DLL )
@@ -1781,7 +1782,7 @@ bool CTFFlameThrower::DeflectPlayer( CTFPlayer *pTarget, CTFPlayer *pOwner, Vect
 				}
 			}
 
-			float flForce = AirBurstDamageForce( pTarget->WorldAlignSize(), 60, 6.f );
+			float flForce = AirBurstDamageForce( Steve_ForceSize( pTarget ), 60, 6.f );
 
 			CALL_ATTRIB_HOOK_FLOAT( flForce, airblast_pushback_scale );
 

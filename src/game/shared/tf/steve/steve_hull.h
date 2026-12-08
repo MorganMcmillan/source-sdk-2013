@@ -21,6 +21,9 @@ bool Steve_PlayerHull( const CBaseEntity *pEnt, bool bDucked, Vector &mins, Vect
 // The engine's default hull for everyone else; Steve's for Steve.
 Vector Steve_HullMin( const CBaseEntity *pEnt, bool bDucked );
 Vector Steve_HullMax( const CBaseEntity *pEnt, bool bDucked );
+// Size for knockback formulas (they scale by 1/hull volume): the TF hull for Steve, so he's pushed like
+// every other class instead of ~2.6x harder; WorldAlignSize() for everyone else.
+Vector Steve_ForceSize( const CBaseEntity *pEnt );
 // The crouched eye offset: Steve's, or vecDefault.
 Vector Steve_DuckView( const CBaseEntity *pEnt, const Vector &vecDefault );
 

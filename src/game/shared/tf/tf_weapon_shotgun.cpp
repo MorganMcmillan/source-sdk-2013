@@ -7,6 +7,7 @@
 #include "cbase.h"
 #include "tf_weapon_shotgun.h"
 #include "decals.h"
+#include "steve/steve_hull.h"
 #include "tf_fx_shared.h"
 #include "takedamageinfo.h"
 #include "tf_gamerules.h"
@@ -334,7 +335,7 @@ void CTFScatterGun::FireBullet( CTFPlayer *pPlayer )
 
 			pOwner->m_Shared.StunPlayer( 0.3f, 1.f, TF_STUN_MOVEMENT | TF_STUN_MOVEMENT_FORWARD_ONLY );
 
-			float flForce = AirBurstDamageForce( pOwner->WorldAlignSize(), 60, 6.f );
+			float flForce = AirBurstDamageForce( Steve_ForceSize( pOwner ), 60, 6.f );
 
 			Vector vecForward;
 			AngleVectors( pOwner->EyeAngles(), &vecForward );
@@ -396,7 +397,7 @@ void CTFScatterGun::ApplyPostHitEffects( const CTakeDamageInfo &inputInfo, CTFPl
 	float flKnockbackMult = 3.0f;
 	CALL_ATTRIB_HOOK_FLOAT_ON_OTHER( this, flKnockbackMult, scattergun_knockback_mult );	
 
-	float flForce = AirBurstDamageForce( pTarget->WorldAlignSize(), flDam, flKnockbackMult );
+	float flForce = AirBurstDamageForce( Steve_ForceSize( pTarget ), flDam, flKnockbackMult );
 	Vector vecForce = vecDir * -flForce;
 	vecForce.z += JUMP_SPEED;
 

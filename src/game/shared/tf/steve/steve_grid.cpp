@@ -57,6 +57,14 @@ Vector Steve_HullMax( const CBaseEntity *pEnt, bool bDucked )
 	return bDucked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX;
 }
 
+Vector Steve_ForceSize( const CBaseEntity *pEnt )
+{
+	Vector mins, maxs;
+	if ( !Steve_PlayerHull( pEnt, false, mins, maxs ) )
+		return pEnt->WorldAlignSize();
+	return ( pEnt->GetFlags() & FL_DUCKING ) ? VEC_DUCK_HULL_MAX - VEC_DUCK_HULL_MIN : VEC_HULL_MAX - VEC_HULL_MIN;
+}
+
 Vector Steve_DuckView( const CBaseEntity *pEnt, const Vector &vecDefault )
 {
 	Vector mins, maxs;
