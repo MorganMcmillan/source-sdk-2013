@@ -1386,7 +1386,25 @@ int CSteveMob::OnTakeDamage_Alive(const CTakeDamageInfo &info)
 		if (GetHealth() > adjusted.GetDamage())
 			EmitMobSound("hurt");
 	}
-	return BaseClass::OnTakeDamage_Alive(adjusted);
+	const int nHealthBefore = GetHealth();
+	const int nTaken = BaseClass::OnTakeDamage_Alive(adjusted);
+	// The HUD's damage numbers listen for npc_hurt, as fired for Engineer's buildings (CBaseObject::OnTakeDamage).
+	const int nDamage = nHealthBefore - GetHealth(); // the base returns 1/0, not the amount
+	if (nDamage > 0)
+	{
+		if (IGameEvent *event = gameeventmanager->CreateEvent("npc_hurt"))
+		{
+			CTFPlayer *pTFAttacker = ToTFPlayer(info.GetAttacker());
+			event->SetInt("entindex", entindex());
+			event->SetInt("health", MAX(0, GetHealth()));
+			event->SetInt("damageamount", nDamage);
+			event->SetBool("crit", (info.GetDamageType() & DMG_CRITICAL) ? true : false);
+			event->SetInt("attacker_player", pTFAttacker ? pTFAttacker->GetUserID() : 0);
+			event->SetInt("weaponid", pTFAttacker && pTFAttacker->GetActiveTFWeapon() ? pTFAttacker->GetActiveTFWeapon()->GetWeaponID() : 0);
+			gameeventmanager->FireEvent(event);
+		}
+	}
+	return nTaken;
 }
 
 void CSteveMob::Leash(CTFPlayer *pHolder)
