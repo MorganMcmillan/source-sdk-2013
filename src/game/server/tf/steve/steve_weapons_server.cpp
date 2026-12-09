@@ -60,7 +60,7 @@ ConVar steve_arrow_damage_scale("steve_arrow_damage_scale", "1", FCVAR_NOTIFY, "
 ConVar steve_sword_damage_scale("steve_sword_damage_scale", "1", FCVAR_NOTIFY, "Scale on the sword's damage at full swing (the iron sword's 6 half-hearts, scaled like Steve's hearts).");
 extern ConVar steve_crit_airtime; // steve_grid.cpp: shared, so the client's crit indicator agrees
 ConVar steve_pickaxe_boost_time("steve_pickaxe_boost_time", "3", FCVAR_NOTIFY, "Seconds of TF2 speed boost a diamond pickaxe kill grants.");
-ConVar steve_hoe_heal_fraction("steve_hoe_heal_fraction", "0.1", FCVAR_NOTIFY, "Fraction of his maximum health a charged netherite hoe hit heals.");
+ConVar steve_hoe_heal_fraction("steve_hoe_heal_fraction", "0.2", FCVAR_NOTIFY, "Fraction of his maximum health a charged netherite hoe hit heals.");
 ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks.");
 ConVar steve_wind_charge_cooldown("steve_wind_charge_cooldown", "0.5", FCVAR_NOTIFY, "Seconds between wind charge throws (Minecraft: 10 ticks).");
 ConVar steve_wind_speed("steve_wind_speed", "500", FCVAR_NOTIFY, "Hammer units per second of push for each block per tick of Minecraft knockback (wind charges, the mace's wind burst and smash). Minecraft's own is 960; TF2's gravity is weaker.");
