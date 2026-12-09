@@ -104,6 +104,9 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 		case STEVE_ITEM_LADDER:			return steve::HeldItem::Ladder;
 		case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
 		case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
+		case STEVE_ITEM_AXE:			return steve::HeldItem::DiamondAxe;
+		case STEVE_ITEM_PICKAXE:		return steve::HeldItem::DiamondPickaxe;
+		case STEVE_ITEM_HOE:			return steve::HeldItem::NetheriteHoe;
 		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( pPlayer, iSlot ) );
 		case STEVE_ITEM_BOW:
 		default:						return steve::HeldItem::Bow;
@@ -299,6 +302,9 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	case steve::HeldItem::Ladder:       pszFixed = "Ladder"; break;
 	case steve::HeldItem::Tnt:          pszToken = "#Steve_Item_TNT"; break;
 	case steve::HeldItem::Sword:        pszToken = "#Steve_Item_Sword"; break;
+	case steve::HeldItem::DiamondAxe:   pszToken = "#Steve_Item_Axe"; break;
+	case steve::HeldItem::DiamondPickaxe: pszToken = "#Steve_Item_Pickaxe"; break;
+	case steve::HeldItem::NetheriteHoe: pszToken = "#Steve_Item_Hoe"; break;
 	case steve::HeldItem::Bow:          pszToken = "#Steve_Item_Bow"; break;
 	case steve::HeldItem::Crossbow:     pszToken = "#Steve_Item_Crossbow"; break;
 	case steve::HeldItem::EnderPearl:   pszToken = "#Steve_Item_EnderPearl"; break;
@@ -510,7 +516,7 @@ public:
 					vgui::surface()->DrawTexturedRect( slot.x * scale, slot.y * scale, ( slot.x + 16 ) * scale, ( slot.y + 16 ) * scale );
 			}
 			// ItemRenderer.renderGuiItemDecorations: the item cooldown (pearls, the rod, fire charges, spawn eggs).
-			if ( s < 3 && item != steve::HeldItem::Sword )	// the sword's recharge is the crosshair's indicator
+			if ( s < 3 && !steve::isMeleeHeld( item ) )	// a melee item's recharge is the crosshair's indicator
 				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( s ) );
 			// ItemRenderer.renderGuiItemDecorations: count at the bottom right, with a shadow.
 			// The bow, crossbow, ender pearls and fireballs carry their own ammo; the sword and rod have no count;
@@ -652,8 +658,11 @@ private:
 	void DrawAttackIndicator( C_TFPlayer *pPlayer, int scale, int w, int h )
 	{
 		const int iSlot = SteveHeldSlot();
-		if ( SteveHotbarItem( iSlot ) != steve::HeldItem::Sword || iSlot >= 3 )
+		const steve::HeldItem heldItem = SteveHotbarItem( iSlot );
+		if ( !steve::isMeleeHeld( heldItem ) || iSlot >= 3 )
 			return;
+		const steve::MeleeTool *pTool = SteveMeleeTool( SteveHotbarKind( pPlayer, iSlot ) );
+		const float flRecharge = steve::hud::meleeRechargeTicks( pTool ? pTool->attackSpeed : steve::kSword.attackSpeed );
 		Vector vecForward;
 		AngleVectors( pPlayer->EyeAngles(), &vecForward );
 		const Vector vecStart = pPlayer->EyePosition();
@@ -668,7 +677,7 @@ private:
 			m_flLastGrounded = gpGlobals->curtime;
 		const float flAirtime = steve_crit_airtime.GetFloat();
 		const bool bCrit = flAirtime < 0.0f || ( pPlayer->GetGroundEntity() == NULL && gpGlobals->curtime - m_flLastGrounded >= flAirtime );
-		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, pPlayer->GetSteveCooldownFraction( iSlot ), bTarget, bCrit );
+		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, pPlayer->GetSteveCooldownFraction( iSlot ), bTarget, bCrit, flRecharge );
 		if ( ind.kind == steve::hud::AttackIndicator::Kind::Charging )
 		{
 			DrawSprite( m_iIcons, scale, ind.x, ind.y, 36, 94, 16, 4 );
@@ -934,7 +943,8 @@ private:
 											"vgui/steve/items/skeleton_spawn_egg", "vgui/steve/items/wither_skeleton_spawn_egg",
 											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg",
 											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon",
-											"vgui/steve/items/lead", "vgui/steve/items/ladder" };
+											"vgui/steve/items/lead", "vgui/steve/items/ladder",
+											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured

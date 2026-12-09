@@ -769,6 +769,147 @@
 			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
 			"drop_sound"	"ui/item_metal_weapon_drop.wav"
 		}
+		"60031"
+		{
+			"name"	"Steve Diamond Axe"
+			"item_class"	"tf_weapon_steve_axe"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Axe"
+			"item_name"	"#Steve_Item_Axe"
+			"item_description"	"#Steve_Item_Axe_Desc"
+			"item_slot"	"melee"
+			"item_quality"	"unique"
+						"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/diamond_axe"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60032"
+		{
+			"name"	"Steve Diamond Pickaxe"
+			"item_class"	"tf_weapon_steve_pickaxe"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Pickaxe"
+			"item_name"	"#Steve_Item_Pickaxe"
+			"item_description"	"#Steve_Item_Pickaxe_Desc"
+			"item_slot"	"melee"
+			"item_quality"	"unique"
+						"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/diamond_pickaxe"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60033"
+		{
+			"name"	"Steve Netherite Hoe"
+			"item_class"	"tf_weapon_steve_hoe"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Hoe"
+			"item_name"	"#Steve_Item_Hoe"
+			"item_description"	"#Steve_Item_Hoe_Desc"
+			"item_slot"	"melee"
+			"item_quality"	"unique"
+						"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/netherite_hoe"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
 		"60040"
 		{
 			"name"	"Steve Building Blocks"

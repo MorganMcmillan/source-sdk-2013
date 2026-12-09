@@ -6,6 +6,9 @@
 //=============================================================================
 #include "cbase.h"
 #include "steve/steve_items.h"
+#include "tier0/valve_minmax_off.h"
+#include "steve/weapons.h"
+#include "tier0/valve_minmax_on.h"
 #include "tf_shareddefs.h"
 #include "econ_item_system.h"
 #include "econ_item_schema.h"
@@ -42,8 +45,23 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_EGG_GHAST,	STEVE_ITEM_SPAWN_EGG,	6 },	false },	// steve::MobType::Ghast
 	{ { STEVE_ITEMDEF_SUMMON_WITHER, STEVE_ITEM_SPAWN_EGG,	7 },	false },	// steve::MobType::Wither (used like an egg)
 	{ { STEVE_ITEMDEF_SWORD,		STEVE_ITEM_SWORD,		-1 },	true },
+	{ { STEVE_ITEMDEF_DIAMOND_AXE,	STEVE_ITEM_AXE,			-1 },	false },
+	{ { STEVE_ITEMDEF_DIAMOND_PICKAXE, STEVE_ITEM_PICKAXE,	-1 },	false },
+	{ { STEVE_ITEMDEF_NETHERITE_HOE, STEVE_ITEM_HOE,		-1 },	false },
 	{ { STEVE_ITEMDEF_BUILDER,		STEVE_ITEM_BUILDER,		-1 },	true },
 };
+
+const steve::MeleeTool *SteveMeleeTool( SteveItemKind_t eKind )
+{
+	switch ( eKind )
+	{
+	case STEVE_ITEM_SWORD:	return &steve::kSword;
+	case STEVE_ITEM_AXE:	return &steve::kDiamondAxe;
+	case STEVE_ITEM_PICKAXE: return &steve::kDiamondPickaxe;
+	case STEVE_ITEM_HOE:	return &steve::kNetheriteHoe;
+	default:				return NULL;
+	}
+}
 
 const SteveItemInfo_t *SteveFindItem( int iDefIndex )
 {

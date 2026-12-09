@@ -197,6 +197,12 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return "steve/items/stone_sword";
 	case steve::Texture::ItemIronAxe:
 		return "steve/items/iron_axe";
+	case steve::Texture::ItemDiamondAxe:
+		return "steve/items/diamond_axe";
+	case steve::Texture::ItemDiamondPickaxe:
+		return "steve/items/diamond_pickaxe";
+	case steve::Texture::ItemNetheriteHoe:
+		return "steve/items/netherite_hoe";
 	case steve::Texture::Ghast:
 		return color == steve::DyeColor::Blue ? "steve/mobs/ghast_blu" : "steve/mobs/ghast_red";
 	case steve::Texture::GhastShooting:

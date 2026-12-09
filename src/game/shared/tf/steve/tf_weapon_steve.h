@@ -5,7 +5,7 @@
 //   tf_weapon_steve_bow, _crossbow, _pearl       primary
 //   tf_weapon_steve_tnt, _rail, _rod, _fireball   secondary
 //   tf_weapon_steve_spawn_egg                     secondary: every mob's egg (the item says which mob)
-//   tf_weapon_steve_sword                         melee
+//   tf_weapon_steve_sword, _axe, _pickaxe, _hoe   melee
 //   tf_weapon_steve_builder                       building slot: wool, flint and steel, up/down rails and the lead
 //
 // They exist so Steve's loadout is TF2's own (item schema, loadout screen,

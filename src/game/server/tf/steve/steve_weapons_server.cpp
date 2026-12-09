@@ -59,6 +59,8 @@ extern bool SteveHullFits(CBasePlayer *pPlayer, const Vector &pos);
 ConVar steve_arrow_damage_scale("steve_arrow_damage_scale", "1", FCVAR_NOTIFY, "Scale on Steve's arrow damage (Minecraft's half-hearts, scaled like Steve's hearts).");
 ConVar steve_sword_damage_scale("steve_sword_damage_scale", "1", FCVAR_NOTIFY, "Scale on the sword's damage at full swing (the iron sword's 6 half-hearts, scaled like Steve's hearts).");
 extern ConVar steve_crit_airtime; // steve_grid.cpp: shared, so the client's crit indicator agrees
+ConVar steve_pickaxe_boost_time("steve_pickaxe_boost_time", "3", FCVAR_NOTIFY, "Seconds of TF2 speed boost a diamond pickaxe kill grants.");
+ConVar steve_hoe_heal_fraction("steve_hoe_heal_fraction", "0.1", FCVAR_NOTIFY, "Fraction of his maximum health a charged netherite hoe hit heals.");
 ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks.");
 ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
 ConVar steve_pearl_cooldown("steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks).");
@@ -153,7 +155,10 @@ static SteveHeld_t SteveHeldItem(CTFPlayer *pPlayer, int iSlot)
 		case STEVE_ITEM_FIRE_CHARGE:
 			return STEVE_HELD_FIREBALL;
 		case STEVE_ITEM_SWORD:
-			return STEVE_HELD_SWORD;
+		case STEVE_ITEM_AXE:
+		case STEVE_ITEM_PICKAXE:
+		case STEVE_ITEM_HOE:
+			return STEVE_HELD_SWORD; // every melee item swings (SteveSwordSwing) with its own SteveMeleeTool
 		case STEVE_ITEM_SPAWN_EGG:
 			return STEVE_HELD_EGG;
 		default:
@@ -906,7 +911,10 @@ static void SteveSlotCooldown(CTFPlayer *pPlayer, const SteveWeaponState_t &w, i
 		break;
 	// The sword's recharge, for the crosshair's attack indicator (the hotbar doesn't draw it on the sword).
 	case STEVE_ITEM_SWORD:
-		flLength = steve::hud::kSwordRechargeTicks * STEVE_TICK_INTERVAL;
+	case STEVE_ITEM_AXE:
+	case STEVE_ITEM_PICKAXE:
+	case STEVE_ITEM_HOE:
+		flLength = steve::hud::meleeRechargeTicks(SteveMeleeTool(SteveHotbarKind(pPlayer, iSlot))->attackSpeed) * STEVE_TICK_INTERVAL;
 		flEnd = w.flLastSwing + flLength;
 		break;
 	case STEVE_ITEM_FIRE_CHARGE:
@@ -945,10 +953,19 @@ struct SteveLagCompensation
 	CTFPlayer *m_pPlayer;
 };
 
+// The melee item in the held slot (the sword if it somehow holds none).
+static const steve::MeleeTool &SteveHeldMeleeTool(CTFPlayer *pPlayer, const SteveWeaponState_t &w)
+{
+	const steve::MeleeTool *pTool = SteveMeleeTool(SteveHotbarKind(pPlayer, SteveHotbarResolve(pPlayer, w.iSlot - 1)));
+	return pTool ? *pTool : steve::kSword;
+}
+
 static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
+	const steve::MeleeTool &tool = SteveHeldMeleeTool(pPlayer, w);
+	const SteveItemKind_t eKind = SteveHotbarKind(pPlayer, SteveHotbarResolve(pPlayer, w.iSlot - 1));
 	const int ticksSince = (int)((gpGlobals->curtime - w.flLastSwing) / STEVE_TICK_INTERVAL);
-	const float strength = steve::attackStrengthScale(ticksSince);
+	const float strength = steve::attackStrengthScale(ticksSince, tool.attackSpeed);
 	w.flLastSwing = gpGlobals->curtime;
 
 	Vector fwd;
@@ -970,7 +987,7 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	ms.onGround = !bAir;
 	ms.airSeconds = gpGlobals->curtime - w.flLastGrounded;
 	const bool bJumpCrit = steve::isMeleeJumpCrit(ms, steve_crit_airtime.GetFloat());
-	float flDamage = steve::kSwordDamage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier(strength);
+	float flDamage = tool.damage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier(strength);
 
 	CTakeDamageInfo info(pPlayer, pPlayer, flDamage, DMG_CLUB, TF_DMG_CUSTOM_NONE);
 	CalculateMeleeDamageForce(&info, fwd, tr.endpos, 1.0f);
@@ -984,8 +1001,17 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	}
 	if (tr.m_pEnt->IsPlayer() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber())
 		return;
+	CBaseCombatCharacter *pVictim = tr.m_pEnt->MyCombatCharacterPointer();
+	const bool bWasAlive = pVictim && pVictim->IsAlive();
 	tr.m_pEnt->DispatchTraceAttack(info, fwd, &tr);
 	ApplyMultiDamage();
+	if (!pVictim)
+		return;
+	// Diamond pickaxe: a kill grants a speed boost. Netherite hoe: a charged hit heals a fraction of his health.
+	if (eKind == STEVE_ITEM_PICKAXE && bWasAlive && !pVictim->IsAlive())
+		pPlayer->m_Shared.AddCond(TF_COND_SPEED_BOOST, steve_pickaxe_boost_time.GetFloat());
+	else if (eKind == STEVE_ITEM_HOE && strength >= 1.0f)
+		pPlayer->TakeHealth(pPlayer->GetMaxHealth() * steve_hoe_heal_fraction.GetFloat(), DMG_GENERIC);
 }
 
 static void SteveBowDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
@@ -1169,7 +1195,7 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 		SteveButton(pPlayer, false, bPrimary);
 
 	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
-	if (w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 12.5f * STEVE_TICK_INTERVAL)
+	if (w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 20.0f / SteveHeldMeleeTool(pPlayer, w).attackSpeed * STEVE_TICK_INTERVAL)
 		SteveSwordSwing(pPlayer, w);
 	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= w.flNextPlace)
 		StevePlaceSlot(pPlayer, w);

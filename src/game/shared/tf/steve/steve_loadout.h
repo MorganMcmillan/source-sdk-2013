@@ -4,7 +4,7 @@
 //
 // The keys follow the Engineer's slots ("Steve's Loadout.md"):
 //   1 primary     bow, crossbow or ender pearls
-//   2 melee       sword
+//   2 melee       sword, diamond axe, diamond pickaxe or netherite hoe
 //   3 wool
 //   4 secondary   TNT, rails, fire charges or a spawn egg
 //   then the secondary's sub-items: flint and steel with TNT, up-rails and down-rails with rails

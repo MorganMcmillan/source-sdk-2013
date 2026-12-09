@@ -44,6 +44,9 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_SUMMON_WITHER	= 60027,	// not an egg: the soul sand and skulls that summon it
 
 	STEVE_ITEMDEF_SWORD			= 60030,	// melee (stock)
+	STEVE_ITEMDEF_DIAMOND_AXE	= 60031,	// melee alternates
+	STEVE_ITEMDEF_DIAMOND_PICKAXE = 60032,
+	STEVE_ITEMDEF_NETHERITE_HOE	= 60033,
 
 	STEVE_ITEMDEF_BUILDER		= 60040,	// wool, flint and steel, up/down rails and the lead (building slot, not in the loadout screen)
 
@@ -61,6 +64,9 @@ enum SteveItemKind_t
 	STEVE_ITEM_FIRE_CHARGE,
 	STEVE_ITEM_RAIL,
 	STEVE_ITEM_SWORD,
+	STEVE_ITEM_AXE,		// the melee alternates swing like the sword (SteveMeleeTool)
+	STEVE_ITEM_PICKAXE,
+	STEVE_ITEM_HOE,
 	STEVE_ITEM_BUILDER,
 	STEVE_ITEM_SPAWN_EGG,	// SteveItemInfo_t::iMob says which mob
 	STEVE_ITEM_LADDER,
@@ -72,6 +78,10 @@ struct SteveItemInfo_t
 	SteveItemKind_t	eKind;
 	int				iMob;		// steve::MobType for a spawn egg, or -1
 };
+
+namespace steve { struct MeleeTool; }
+// The damage and attack speed of a melee item (the sword, axe, pickaxe or hoe), or NULL for any other item.
+const steve::MeleeTool *SteveMeleeTool( SteveItemKind_t eKind );
 
 // The Steve item with this definition index, or NULL.
 const SteveItemInfo_t *SteveFindItem( int iDefIndex );
