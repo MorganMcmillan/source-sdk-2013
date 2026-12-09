@@ -263,6 +263,8 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return color == steve::DyeColor::Blue ? "steve/armor/leather_2_blu" : "steve/armor/leather_2_red";
 	case steve::Texture::ArmorLeather2Overlay:
 		return "steve/armor/leather_2_overlay";
+	case steve::Texture::CriticalHit:
+		return "steve/items/critical_hit";
 	default:
 		break;
 	}

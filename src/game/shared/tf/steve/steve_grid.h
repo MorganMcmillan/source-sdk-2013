@@ -156,6 +156,7 @@ int Steve_CostOf( steve::BlockState state );
 // (How Placement Works.md, step 1), within steve_reach.
 bool Steve_PointedAt( CBasePlayer *pPlayer, steve::PlacementHit &hit );
 // Minecraft's explosion particles at a blast; large (radius >= 2) is the 48-sprite burst, else one sprite.
+void Steve_SendHit( CBaseEntity *pVictim, bool bCrit );	// his weapon hit it: everyone flashes it red, and a crit bursts particles
 void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust = false, CBasePlayer *pExclude = NULL );	// pExclude: not sent to him
 // The horizontal direction the player faces (for extending a rail).
 steve::Direction Steve_FacingDirection( CBasePlayer *pPlayer );

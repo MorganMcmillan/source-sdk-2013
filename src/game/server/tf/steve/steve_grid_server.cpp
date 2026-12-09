@@ -516,6 +516,15 @@ static void SteveSend( IRecipientFilter &filter, const std::vector< uint8_t > &b
 	} while ( off < bytes.size() );
 }
 
+void Steve_SendHit( CBaseEntity *pVictim, bool bCrit )
+{
+	CReliableBroadcastRecipientFilter filter;
+	UserMessageBegin( filter, "SteveHit" );
+		WRITE_SHORT( pVictim->entindex() );
+		WRITE_BYTE( bCrit );
+	MessageEnd();
+}
+
 void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust, CBasePlayer *pExclude )
 {
 	CReliableBroadcastRecipientFilter filter;

@@ -361,6 +361,7 @@ void CSteveArrowEntity::ArrowThink()
 			if (state.crit)
 				info.SetCritType(CTakeDamageInfo::CRIT_MINI);
 			pVictim->TakeDamage(info);
+			Steve_SendHit(pVictim, false);
 			if (pVictim->IsPlayer())
 				EmitSound("Steve.entity.arrow.hit");
 		}
@@ -1330,6 +1331,8 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	const bool bWasAlive = pVictim && pVictim->IsAlive();
 	tr.m_pEnt->DispatchTraceAttack(info, fwd, &tr);
 	ApplyMultiDamage();
+	if (pVictim)
+		Steve_SendHit(pVictim, bJumpCrit);
 	if (bSmash)
 		SteveMaceSmash(pPlayer, w, tr.m_pEnt, flFall);
 	if (!pVictim)

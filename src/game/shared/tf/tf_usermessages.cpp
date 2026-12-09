@@ -129,6 +129,7 @@ void RegisterUserMessages()
 
 	usermessages->Register( "BuiltObject", 3 ); // object type, object mode (entrance vs. exit), index
 	usermessages->Register( "SteveExplosion", -1 ); // Steve: an explosion's particles (position, large)
+	usermessages->Register( "SteveHit", -1 ); // Steve: a weapon hit an entity (entindex, crit), for its red flash and crit particles
 	usermessages->Register( "SteveDamage", -1 ); // Steve: damage dealt to blocks, for the crack overlay
 	usermessages->Register( "SteveSelfEffect", -1 ); // Steve: a burst of his own shot, for his client to apply in its run of the command it lands at
 	usermessages->Register( "SteveGrid", -1 ); // Steve: fragmented steve::net block messages

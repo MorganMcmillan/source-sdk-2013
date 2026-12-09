@@ -434,6 +434,9 @@ void C_SteveGrid::RebuildFireQuads()
 static void SteveDrawRideGhost( C_SteveGrid *pGrid );
 static void SteveDrawMiningCracks( C_SteveGrid *pGrid );
 static void SteveDrawExplosions();
+static void SteveDrawHits();
+static void SteveHitBounds( Vector &mins, Vector &maxs );
+static bool SteveHasHits();
 
 int C_SteveGrid::DrawModel( int flags )
 {
@@ -470,6 +473,7 @@ int C_SteveGrid::DrawModel( int flags )
 	SteveDrawRideGhost( this );
 	SteveDrawMiningCracks( this );
 	SteveDrawExplosions();
+	SteveDrawHits();
 	return 1;
 }
 
@@ -495,6 +499,7 @@ void C_SteveGrid::GetRenderBounds( Vector &mins, Vector &maxs )
 		maxs = maxs.Max( b );
 	}
 	SteveExplosionBounds( mins, maxs );
+	SteveHitBounds( mins, maxs );
 	if ( mins.x > maxs.x )
 	{
 		mins.Init( -1, -1, -1 );
@@ -714,7 +719,7 @@ static void SteveAppendSprite( const Vector &vecOrigin, float flSize, steve::Tex
 
 static bool SteveHasExplosions()
 {
-	return s_ExplosionEmitters.Count() || s_ExplosionParticles.Count();
+	return s_ExplosionEmitters.Count() || s_ExplosionParticles.Count() || SteveHasHits();
 }
 
 static void SteveExplosionBounds( Vector &mins, Vector &maxs )
@@ -777,6 +782,131 @@ static void SteveDrawExplosions()
 		SteveDrawQuad_t dq;
 		dq.quad = quads[0];
 		dq.color.r = dq.color.g = dq.color.b = (byte)( p.flGrey * 255.0f );
+		dq.color.a = 255;
+		CMatRenderContextPtr pRenderContext( materials );
+		SteveDrawBatch( pRenderContext, SteveMaterial( dq.quad.texture, dq.quad.color ), &dq, 1 );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// A weapon hit: the victim is tinted red for kMobHurtTicks (LivingRenderer's hurt overlay), and a crit runs
+// TrackingEmitter (16 tries a tick for 3 ticks, inside a quarter-size box of the victim) of CritParticle.
+//-----------------------------------------------------------------------------
+struct SteveFlash_t { EHANDLE hEnt; float flStart; };
+struct SteveCritEmitter_t { EHANDLE hEnt; float flBorn; int nTicks; };
+struct SteveCritParticle_t { Vector pos, vel; float flBorn; int nAge, nLife; float flSize, flCol, flG, flB; };	// vel in HU per tick
+static CUtlVector< SteveFlash_t > s_Flashes;
+static CUtlVector< SteveCritEmitter_t > s_CritEmitters;
+static CUtlVector< SteveCritParticle_t > s_CritParticles;
+
+void __MsgFunc_SteveHit( bf_read &msg )
+{
+	C_BaseEntity *pEnt = ClientEntityList().GetEnt( msg.ReadShort() );
+	const bool bCrit = msg.ReadByte() != 0;
+	if ( !pEnt )
+		return;
+	SteveFlash_t f;
+	f.hEnt = pEnt;
+	f.flStart = gpGlobals->curtime;
+	s_Flashes.AddToTail( f );
+	if ( bCrit )
+		s_CritEmitters.AddToTail( SteveCritEmitter_t{ pEnt, gpGlobals->curtime, 0 } );
+}
+USER_MESSAGE_REGISTER( SteveHit );
+
+static bool SteveHasHits()
+{
+	return s_CritEmitters.Count() || s_CritParticles.Count();
+}
+
+static void SteveHitBounds( Vector &mins, Vector &maxs )
+{
+	// Particles live ~10 ticks at up to ~0.5 block a tick; and a flash needs the grid drawn to be undone.
+	const Vector vecPad( 3.0f * STEVE_BLOCK_HU, 3.0f * STEVE_BLOCK_HU, 3.0f * STEVE_BLOCK_HU );
+	for ( int i = 0; i < s_CritParticles.Count(); ++i )
+	{
+		mins = mins.Min( s_CritParticles[i].pos - vecPad );
+		maxs = maxs.Max( s_CritParticles[i].pos + vecPad );
+	}
+}
+
+static void SteveDrawHits()
+{
+	const float now = gpGlobals->curtime;
+	for ( int i = s_Flashes.Count() - 1; i >= 0; --i )
+	{
+		C_BaseEntity *pEnt = s_Flashes[i].hEnt;
+		const bool bOn = pEnt && now >= s_Flashes[i].flStart && now - s_Flashes[i].flStart < steve::kMobHurtTicks * STEVE_TICK_INTERVAL;
+		if ( pEnt )
+			pEnt->SetRenderColor( 255, bOn ? 140 : 255, bOn ? 140 : 255 );	// the same 55% green and blue as the mobs' tint
+		if ( !bOn )
+			s_Flashes.FastRemove( i );
+	}
+
+	for ( int i = s_CritEmitters.Count() - 1; i >= 0; --i )
+	{
+		SteveCritEmitter_t &e = s_CritEmitters[i];
+		C_BaseEntity *pEnt = e.hEnt;
+		const int nAge = (int)( ( now - e.flBorn ) / kExplosionTick );
+		for ( ; pEnt && e.nTicks < MIN( nAge + 1, 3 ); ++e.nTicks )
+		{
+			Vector mins = pEnt->CollisionProp()->OBBMins(), maxs = pEnt->CollisionProp()->OBBMaxs();
+			for ( int n = 0; n < 16; ++n )
+			{
+				const float xa = RandomFloat( -1, 1 ), ya = RandomFloat( -1, 1 ), za = RandomFloat( -1, 1 );
+				if ( xa * xa + ya * ya + za * za > 1.0f )
+					continue;
+				SteveCritParticle_t &p = s_CritParticles[ s_CritParticles.AddToTail() ];
+				p.pos = pEnt->GetAbsOrigin() + Vector( xa / 4 * ( maxs.x - mins.x ), za / 4 * ( maxs.y - mins.y ), ( 0.5f + ya / 4 ) * ( maxs.z - mins.z ) );
+				// Particle's constructor: a random direction at (r+r+1)*0.15*0.4 speed, 0.1 of it kept, plus 0.4 of the emitter's (xa, ya + 0.2, za).
+				Vector d( RandomFloat( -0.4f, 0.4f ), RandomFloat( -0.4f, 0.4f ), RandomFloat( -0.4f, 0.4f ) );	// x, z, y in Minecraft's terms
+				const float flSpeed = ( RandomFloat( 0, 1 ) + RandomFloat( 0, 1 ) + 1.0f ) * 0.15f * 0.4f / MAX( d.Length(), 0.0001f );
+				p.vel.x = ( d.x * flSpeed * 0.1f + xa * 0.4f ) * STEVE_BLOCK_HU;
+				p.vel.y = ( d.y * flSpeed * 0.1f + za * 0.4f ) * STEVE_BLOCK_HU;
+				p.vel.z = ( d.z * flSpeed * 0.1f + 0.1f * 0.1f + ( ya + 0.2f ) * 0.4f ) * STEVE_BLOCK_HU;
+				p.flBorn = e.flBorn + e.nTicks * kExplosionTick;
+				p.nAge = 0;
+				p.nLife = MAX( (int)( 6.0f / ( RandomFloat( 0, 1 ) * 0.8f + 0.6f ) ), 1 );
+				p.flSize = 0.1f * ( RandomFloat( 0, 1 ) * 0.5f + 0.5f ) * 2.0f * 0.75f * 2.0f;	// quadSize 0.75x, drawn as the full width
+				p.flCol = RandomFloat( 0, 1 ) * 0.3f + 0.6f;
+				p.flG = p.flB = 1.0f;
+			}
+		}
+		if ( !pEnt || e.nTicks >= 3 )
+			s_CritEmitters.FastRemove( i );
+	}
+
+	for ( int i = s_CritParticles.Count() - 1; i >= 0; --i )
+	{
+		SteveCritParticle_t &p = s_CritParticles[i];
+		if ( now < p.flBorn - 0.5f )	// a new map or a demo seek
+		{
+			s_CritParticles.FastRemove( i );
+			continue;
+		}
+		// CritParticle.tick: friction 0.7, gravity 0.5, colour fading to red; no collision.
+		const int nAge = (int)( ( now - p.flBorn ) / kExplosionTick );
+		for ( ; p.nAge < nAge && p.nAge < p.nLife; ++p.nAge )
+		{
+			p.pos += p.vel;
+			p.vel.z -= 0.04f * 0.5f * STEVE_BLOCK_HU;
+			p.vel *= 0.7f;
+			p.flG *= 0.96f;
+			p.flB *= 0.9f;
+		}
+		if ( p.nAge >= p.nLife )
+		{
+			s_CritParticles.FastRemove( i );
+			continue;
+		}
+		const float flGrow = clamp( ( ( now - p.flBorn ) / kExplosionTick ) / p.nLife * 32.0f, 0.0f, 1.0f );
+		std::vector< steve::Quad > quads;
+		SteveAppendSprite( p.pos, p.flSize * flGrow, steve::Texture::CriticalHit, quads );
+		SteveDrawQuad_t dq;
+		dq.quad = quads[0];
+		dq.color.r = (byte)( p.flCol * 255.0f );
+		dq.color.g = (byte)( p.flCol * p.flG * 255.0f );
+		dq.color.b = (byte)( p.flCol * p.flB * 255.0f );
 		dq.color.a = 255;
 		CMatRenderContextPtr pRenderContext( materials );
 		SteveDrawBatch( pRenderContext, SteveMaterial( dq.quad.texture, dq.quad.color ), &dq, 1 );
