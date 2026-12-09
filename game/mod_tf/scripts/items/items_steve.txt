@@ -152,6 +152,11 @@
 					"attribute_class"	"cannot_trade"
 					"value"	"1"
 				}
+				"cannot pick up intelligence"
+				{
+					"attribute_class"	"cannot_pick_up_intelligence"
+					"value"	"1"
+				}
 				"never craftable"
 				{
 					"attribute_class"	"never_craftable"
