@@ -29,6 +29,7 @@
 #include "tier0/memdbgon.h"
 
 extern int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire );
+extern void SteveMobArrived( C_BaseEntity *pMob, int iType );	// c_steve_grid.cpp: the Crafter's own predicted mob can go
 
 class C_SteveMob : public C_NextBotCombatCharacter
 {
@@ -42,6 +43,7 @@ public:
 	virtual bool ShouldInterpolate( void ) OVERRIDE { return true; }
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
+	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup( void ) OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
 	virtual ShadowType_t ShadowCastType( void ) OVERRIDE { return SHADOWS_NONE; }
 	virtual void UpdateClientSideAnimation( void ) OVERRIDE {}
@@ -246,6 +248,13 @@ public:
 	}
 };
 static CSteveMobKillIcons s_SteveMobKillIcons;
+
+void C_SteveMob::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	if ( updateType == DATA_UPDATE_CREATED )
+		SteveMobArrived( this, m_nMobType );
+}
 
 void C_SteveMob::GetRenderBounds( Vector &mins, Vector &maxs )
 {

@@ -29,6 +29,7 @@
 #include "tf_gamerules.h"
 #include "steve/steve_items.h"
 #include "steve/steve_shots.h"
+#include "model_types.h"
 #include "steve/tf_weapon_steve.h"
 #include "GameEventListener.h"
 #include "view.h"
@@ -1701,6 +1702,97 @@ int C_StevePlaceGhost::DrawModel( int flags )
 static C_StevePlaceGhost *s_pStevePlaceGhost = NULL;
 
 //-----------------------------------------------------------------------------
+// Predicted mobs. A spawn egg shows its mob at the spot the server will put it (steve_shots.h SteveMobSpawnSite) the
+// moment it's used, standing there until the server's own mob arrives, which takes its place, or the server refuses
+// (no nav mesh, a no-build zone) and it goes.
+//-----------------------------------------------------------------------------
+int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire );
+
+class C_SteveMobGhost : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_SteveMobGhost, C_BaseEntity );
+
+	C_SteveMobGhost() : m_Type( steve::MobType::Zombie ), m_flYaw( 0.0f ), m_flMadeAt( 0.0 ) {}
+	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
+	virtual ShadowType_t ShadowCastType() OVERRIDE { return SHADOWS_NONE; }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
+	{
+		SteveMobBounds( m_Type, mins, maxs );
+		const float flReach = MAX( maxs.z, STEVE_BLOCK_HU );	// as the mob's own
+		mins.x = mins.y = -flReach;
+		maxs.x = maxs.y = flReach;
+		mins.z = m_Type == steve::MobType::Ghast ? -maxs.z : mins.z;
+	}
+	virtual int DrawModel( int flags ) OVERRIDE
+	{
+		if ( !( flags & STUDIO_RENDER ) && !( flags & STUDIO_TRANSPARENCY ) )
+			return 0;
+		steve::MobPose pose;
+		pose.position = SourceToSteve( GetAbsOrigin() );
+		pose.bodyYaw = -90.0f - m_flYaw;	// Source yaw to Minecraft yaw
+		pose.ageInTicks = gpGlobals->curtime / STEVE_TICK_INTERVAL;
+		pose.team = SteveTeamColor( GetTeamNumber() );
+		const steve::MobStats &stats = steve::mobStats( m_Type );
+		return SteveDrawMob( m_Type, pose, GetAbsOrigin() + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), false, false );
+	}
+	virtual void ClientThink() OVERRIDE
+	{
+		INetChannelInfo *pNet = engine->GetNetChannelInfo();
+		const float flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0f;
+		if ( Plat_FloatTime() - m_flMadeAt > flRoundTrip + 0.8 )
+			Release();	// the server didn't make one
+	}
+
+	steve::MobType m_Type;
+	float m_flYaw;
+	double m_flMadeAt;
+};
+static CUtlVector< EHANDLE > s_MobGhosts;
+
+static void SteveSpawnMobGhost( C_TFPlayer *pOwner, steve::MobType type, const Vector &vecPos )
+{
+	C_SteveMobGhost *pGhost = new C_SteveMobGhost;
+	if ( !pGhost->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+	{
+		pGhost->Release();
+		return;
+	}
+	pGhost->m_Type = type;
+	pGhost->m_flYaw = pOwner->EyeAngles().y;	// mobs from an egg face the way he does, as in Minecraft
+	pGhost->m_flMadeAt = Plat_FloatTime();
+	pGhost->ChangeTeam( pOwner->GetTeamNumber() );
+	pGhost->SetOwnerEntity( pOwner );
+	pGhost->SetAbsOrigin( vecPos );
+	pGhost->SetAbsAngles( QAngle( 0, pGhost->m_flYaw, 0 ) );
+	pGhost->SetNextClientThink( CLIENT_THINK_ALWAYS );
+	s_MobGhosts.AddToTail( EHANDLE( pGhost ) );
+}
+
+// One of Steve's mobs has arrived from the server: if it's one this client showed at once, that one's job is done.
+void SteveMobArrived( C_BaseEntity *pMob, int iType )
+{
+	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+	if ( !pLocal || pMob->GetOwnerEntity() != pLocal )
+		return;
+	for ( int i = 0; i < s_MobGhosts.Count(); ++i )
+	{
+		C_SteveMobGhost *pGhost = static_cast< C_SteveMobGhost * >( s_MobGhosts[i].Get() );
+		if ( !pGhost )
+		{
+			s_MobGhosts.Remove( i-- );
+			continue;
+		}
+		if ( (int)pGhost->m_Type != iType || ( pGhost->GetAbsOrigin() - pMob->GetNetworkOrigin() ).Length() > 4.0f * STEVE_BLOCK_HU )
+			continue;
+		pGhost->Release();
+		s_MobGhosts.Remove( i );
+		return;
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Prediction of Steve's clicks. His clicks are IN_ATTACK and IN_ATTACK2 in the usercmd, and the server runs them
 // in SteveServer_RunCommand (steve_weapons_server.cpp) once per command; this runs the same rules once per
 // predicted command (C_TFPlayer::PostThink), so what a click does shows and sounds at once and the server's
@@ -1716,6 +1808,7 @@ struct SteveClientCmd_t
 	float flDrawStart;			// bow / crossbow draw start, 0 when not drawing
 	bool bCrossbowSpent;		// the loaded crossbow was fired here and the server hasn't said so yet
 	float flNextThrow;			// pearls, fireballs and wind charges have a cooldown
+	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own
 	bool bMining;
 	steve::BlockPos mineCell;
 	steve::BlockState mineState;
@@ -1811,6 +1904,21 @@ static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, S
 {
 	if ( SteveClientAimsRail( pPlayer, pGrid ) )
 		return;
+	if ( SteveHotbarKind( pPlayer, SteveHeldSlot() ) == STEVE_ITEM_SPAWN_EGG )
+	{
+		// SteveEggUse: the mob shows where the server will put it. Each mob's egg has its own cooldown.
+		const int iMob = SteveHotbarMob( pPlayer, SteveHeldSlot() );
+		if ( iMob < 0 || iMob >= (int)steve::MobType::Count || gpGlobals->curtime < c.flNextEgg[iMob] || pPlayer->GetSteveCooldownFraction( 3 + iMob ) > 0.0f )
+			return;
+		Vector vecPos;
+		char szFail[200];
+		if ( !SteveMobSpawnSite( pPlayer, (steve::MobType)iMob, steve_mob_spawn_reach.GetFloat(), vecPos, szFail, sizeof( szFail ) ) )
+			return;
+		const float flLength = pPlayer->GetSteveCooldownLength( 3 + iMob );
+		c.flNextEgg[iMob] = gpGlobals->curtime + ( flLength > 0.0f ? flLength : 3.0f );
+		SteveSpawnMobGhost( pPlayer, (steve::MobType)iMob, vecPos );
+		return;
+	}
 	const Vector eye = pPlayer->EyePosition();
 	const char *pszThrow = NULL;
 	int iAmmo = 0;
