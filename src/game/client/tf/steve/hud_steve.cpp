@@ -268,6 +268,22 @@ CON_COMMAND( steve_use, "Place the item in Steve's selected hotbar slot." )
 	}
 }
 
+static bool SteveHudMinMode()
+{
+	static ConVarRef cl_hud_minmode( "cl_hud_minmode", true );
+	return cl_hud_minmode.IsValid() && cl_hud_minmode.GetBool();
+}
+
+// Minecraft's automatic GUI scale (Window.calculateScale), one step smaller under TF2's minimal HUD.
+static int SteveGuiScale()
+{
+	const int sw = ScreenWidth(), sh = ScreenHeight();
+	int scale = 1;
+	while ( sw / ( scale + 1 ) >= 320 && sh / ( scale + 1 ) >= 240 )
+		++scale;
+	return SteveHudMinMode() ? MAX( 1, scale - 1 ) : scale;
+}
+
 // How far up (in screen pixels) the bottom-of-screen objective UI must move to clear Steve's hotbar and
 // hearts, or 0 when the local player isn't Steve. Uses the hotbar's Minecraft GUI scale (see Paint).
 int SteveHudObjectiveOffset()
@@ -276,13 +292,8 @@ int SteveHudObjectiveOffset()
 	if ( !steve_hud.GetBool() && !( pPlayer && pPlayer->IsPlayerClass( TF_CLASS_STEVE ) ) )
 		return 0;
 
-	const int sw = ScreenWidth(), sh = ScreenHeight();
-	int scale = 1;
-	while ( sw / ( scale + 1 ) >= 320 && sh / ( scale + 1 ) >= 240 )
-		++scale;
-
 	// The hotbar is 22 px tall, the hearts' first row tops out 39 px up, and overheal adds a second row.
-	return 50 * scale;
+	return 50 * SteveGuiScale();
 }
 
 // Minecraft's name for the item in hand (IngameGui.renderSelectedItemName). The weapons' names come from the
@@ -423,12 +434,8 @@ public:
 			return;
 		LoadTextures( pPlayer );
 
-		// Minecraft's automatic GUI scale (Window.calculateScale).
-		const int sw = ScreenWidth(), sh = ScreenHeight();
-		int scale = 1;
-		while ( sw / ( scale + 1 ) >= 320 && sh / ( scale + 1 ) >= 240 )
-			++scale;
-		const int w = sw / scale, h = sh / scale;
+		const int scale = SteveGuiScale();
+		const int w = ScreenWidth() / scale, h = ScreenHeight() / scale;
 
 		DrawWitherBars( pPlayer, scale, w, h );
 		if ( !steve_hud.GetBool() && !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
@@ -542,6 +549,25 @@ public:
 			DrawMcText( text, slot.x + 19 - 2 - TextWidth( text ), slot.y + 6 + 3, count > 0 ? 0xFFFFFF : 0xFF5555, 255, scale, true );
 		}
 
+		// The minimal HUD drops the experience bar and the item name.
+		if ( !SteveHudMinMode() )
+			DrawExpBarAndItemName( pPlayer, scale, w, h );
+
+		// Hearts, with overheal as golden absorption hearts.
+		steve::hud::HealthState state;
+		state.current = steve::hud::fromTf2Health( pPlayer->GetHealth(), pPlayer->GetMaxHealth() );
+		state.tickCount = (int)( gpGlobals->curtime / STEVE_TICK_INTERVAL );
+		UpdateBlink( state );
+		const std::vector< steve::hud::HeartIcon > hearts = steve::hud::layoutHealth( w, h, state );
+		// Minecraft overlaps hearts by a pixel (8 px steps for 9 px sprites), so the neighbours share an outline.
+		const int iHeartSheet = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? m_iIconsBlu : m_iIcons;
+		for ( size_t i = 0; i < hearts.size(); ++i )
+			DrawSprite( iHeartSheet, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
+	}
+
+private:
+	void DrawExpBarAndItemName( C_TFPlayer *pPlayer, int scale, int w, int h )
+	{
 		// Experience bar (IngameGui.renderExpBar): the round score stands in for the level, over an empty bar.
 		const int iScore = steve_hud_score.GetInt() >= 0 ? steve_hud_score.GetInt() : pPlayer->m_Shared.GetRoundScoringData()->m_iPoints;
 		char szScore[16];
@@ -573,20 +599,8 @@ public:
 			const steve::hud::ItemNameLayout nm = steve::hud::layoutItemName( w, h, TextWidth( szName ) );
 			DrawMcText( szName, nm.x, nm.y, 0xFFFFFF, iAlpha, scale, true );
 		}
-
-		// Hearts, with overheal as golden absorption hearts.
-		steve::hud::HealthState state;
-		state.current = steve::hud::fromTf2Health( pPlayer->GetHealth(), pPlayer->GetMaxHealth() );
-		state.tickCount = (int)( gpGlobals->curtime / STEVE_TICK_INTERVAL );
-		UpdateBlink( state );
-		const std::vector< steve::hud::HeartIcon > hearts = steve::hud::layoutHealth( w, h, state );
-		// Minecraft overlaps hearts by a pixel (8 px steps for 9 px sprites), so the neighbours share an outline.
-		const int iHeartSheet = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? m_iIconsBlu : m_iIcons;
-		for ( size_t i = 0; i < hearts.size(); ++i )
-			DrawSprite( iHeartSheet, scale, hearts[i].x, hearts[i].y, hearts[i].u, hearts[i].v, 9, 9 );
 	}
 
-private:
 	// BossOverlayGui.render for the Withers: a bar per live Wither under the round timer, the enemy's first, in its
 	// team's colour (bars.png: blue row 10, red row 20; the fill is 5 below). Bars are 19 apart, and as in Minecraft
 	// no more are started once the next would begin a third of the way down the screen.
