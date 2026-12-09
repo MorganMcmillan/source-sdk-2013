@@ -113,7 +113,13 @@ public:
 	bool m_bHiddenTwin;		/* the server's copy of a shot this client predicted: not drawn */ \
 	bool m_bHadTwin;		/* a predicted shot whose server copy has arrived */ \
 	double m_flPredictedAt;	/* Plat_FloatTime() when it was predicted */ \
-	EHANDLE m_hTwin;
+	EHANDLE m_hTwin; \
+	int m_nShotCmd = 0;		/* the command that fired a predicted shot */ \
+	Vector m_vecShotStart = vec3_origin;	/* and where it started, in Source units */ \
+	bool m_bBurstRegistered = false;	/* its burst on its shooter has been worked out */ \
+	float m_flBurstAt = -1.0f;	/* seconds after it was fired that its burst is seen, or -1 */ \
+	int m_iBurstKind = 0;		/* SteveEffectKind_t */ \
+	Vector m_vecBurstA = vec3_origin;	/* where it bursts (the effect's vecA) */
 #endif
 
 // AbstractArrowEntity: the server steps it with steve::SteveWorld::tickArrow (steve_weapons_server.cpp);

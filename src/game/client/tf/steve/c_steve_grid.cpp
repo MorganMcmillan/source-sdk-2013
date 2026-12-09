@@ -845,6 +845,9 @@ struct SteveProjState_t
 	steve::Vec3d pos, delta, power;
 	float inertia;
 	bool inGround;
+	// The tick that last ran: what it hit, and the motion it started with.
+	steve::ProjectileTickResult hit;
+	steve::Vec3d deltaBefore;
 	SteveProjState_t() : inertia( 0.95f ), inGround( false ) {}
 };
 
@@ -862,6 +865,7 @@ static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjSt
 {
 	steve::SteveWorld &world = pGrid->ClientWorld();
 	steve::ProjectileTickResult result;
+	s.deltaBefore = s.delta;
 	switch ( type )
 	{
 	case STEVE_PROJ_ARROW:
@@ -899,6 +903,7 @@ static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjSt
 		break;
 	}
 	}
+	s.hit = result;
 	return result.kind == steve::ProjectileTickResult::Kind::Flying && !s.inGround;
 }
 
@@ -947,6 +952,118 @@ static SteveProjState_t SteveProjNetState( const Vector &pos, const Vector &delt
 	s.power = steve::Vec3d{ power.x, power.y, power.z };
 	s.inertia = flInertia;
 	return s;
+}
+
+//-----------------------------------------------------------------------------
+// The bursts of Steve's own shots on himself (steve_shots.h SteveSelfEffect_t). A predicted shot that hits a block or
+// the map works out its burst as the server will, and the effect (a push, a pearl's teleport) is applied in this
+// client's run of the command it lands at (SteveClientApplyEffects, every time that command is predicted, so it
+// stays until the server's state has it). The server confirms it with the command it actually applied it at.
+//-----------------------------------------------------------------------------
+static void SteveClientSound( const char *pszSound, const Vector &vecOrigin, float flPitch = 0.0f );
+
+struct SteveClientEffect_t
+{
+	SteveSelfEffect_t e;
+	double flAdded;
+};
+static CUtlVector< SteveClientEffect_t > s_ClientEffects;
+
+static void SteveAddClientEffect( const SteveSelfEffect_t &e )
+{
+	for ( int i = 0; i < s_ClientEffects.Count(); ++i )
+	{
+		if ( s_ClientEffects[i].e.id == e.id )
+		{
+			s_ClientEffects[i].e = e;
+			return;
+		}
+	}
+	SteveClientEffect_t c;
+	c.e = e;
+	c.flAdded = Plat_FloatTime();
+	s_ClientEffects.AddToTail( c );
+}
+
+void __MsgFunc_SteveSelfEffect( bf_read &msg )
+{
+	SteveSelfEffect_t e;
+	e.id = msg.ReadLong();
+	e.applyCmd = msg.ReadLong();
+	e.kind = msg.ReadByte();
+	e.vecA.x = msg.ReadFloat();
+	e.vecA.y = msg.ReadFloat();
+	e.vecA.z = msg.ReadFloat();
+	e.vecB.x = msg.ReadFloat();
+	e.vecB.y = msg.ReadFloat();
+	e.vecB.z = msg.ReadFloat();
+	SteveAddClientEffect( e );
+}
+USER_MESSAGE_REGISTER( SteveSelfEffect );
+
+// The burst's sound and particles, which the server leaves the shooter out of when his client predicts the burst.
+static void SteveClientBurstVisuals( int iKind, const Vector &vecAt )
+{
+	if ( iKind == STEVE_EFFECT_WIND )
+	{
+		SteveClientSound( "Steve.entity.wind_charge.wind_burst", vecAt );
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ vecAt, gpGlobals->curtime, 0, true, false } );	// Steve_SendExplosion's gust, small
+	}
+	else if ( iKind == STEVE_EFFECT_FIREBALL )
+	{
+		SteveClientSound( "Steve.entity.generic.explode", vecAt );
+		SteveAddExplosionParticle( vecAt, gpGlobals->curtime, 0.0f );	// and its small explosion
+	}
+}
+
+// A predicted shot has hit a block or the map: work out its burst, and show it when the shot is seen to land.
+template < class T >
+static void SteveProjCheckBurst( T *pShot, SteveProjType_t type, int iKind, float flElapsed )
+{
+	SteveClientSim_t *pSim = pShot->m_pClientSim;
+	if ( !pSim || type == STEVE_PROJ_ARROW || !pShot->m_nShotCmd )
+		return;
+	if ( !pShot->m_bBurstRegistered && pSim->bDone )
+	{
+		pShot->m_bBurstRegistered = true;
+		const SteveProjState_t &b = pSim->b;
+		const steve::ProjectileTickResult &r = b.hit;
+		if ( r.kind != steve::ProjectileTickResult::Kind::HitBlock && r.kind != steve::ProjectileTickResult::Kind::HitWorld )
+			return;
+		SteveSelfEffect_t e;
+		e.id = pShot->m_nShotCmd;
+		e.applyCmd = SteveBurstCommand( pShot->m_nShotCmd, pSim->nTicks + 1 );
+		if ( type == STEVE_PROJ_PEARL )
+		{
+			e.kind = STEVE_EFFECT_PEARL;
+			e.vecA = SteveToSource( r.location );
+			e.vecB = SteveDeltaToSourceShared( b.deltaBefore );
+		}
+		else if ( iKind == STEVE_FIREBALL_WIND_CHARGE )
+		{
+			e.kind = STEVE_EFFECT_WIND;
+			SteveWindBurstSite( b.pos, b.delta, r, e.vecA, e.vecB );
+		}
+		else if ( iKind == STEVE_FIREBALL_STEVE )
+		{
+			e.kind = STEVE_EFFECT_FIREBALL;
+			e.vecA = SteveFireballBlastSite( b.delta, r );
+		}
+		else
+			return;
+		if ( !SteveBurstIsPredicted( e.kind, pShot->m_vecShotStart, e.vecA ) )
+			return;	// the server's will be drawn and heard as usual
+		SteveAddClientEffect( e );
+		pShot->m_iBurstKind = e.kind;
+		pShot->m_vecBurstA = e.vecA;
+		pShot->m_flBurstAt = ( pSim->nTicks + 1 ) * STEVE_TICK_INTERVAL;
+	}
+	if ( pShot->m_flBurstAt >= 0.0f && flElapsed >= pShot->m_flBurstAt )
+	{
+		SteveClientBurstVisuals( pShot->m_iBurstKind, pShot->m_vecBurstA );
+		pShot->m_flBurstAt = -1.0f;
+		pShot->m_bHiddenTwin = true;	// it has landed: not drawn while its server copy's removal is on its way
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1006,6 +1123,23 @@ static C_BaseEntity *SteveSpawnPredictedShot( C_TFPlayer *pOwner, SteveProjType_
 	}
 	pShot->ChangeTeam( pOwner->GetTeamNumber() );
 	pShot->SetOwnerEntity( pOwner );
+	// What the burst needs (SteveProjCheckBurst): the command that fired it, and where it started.
+	if ( type == STEVE_PROJ_ARROW )
+	{
+		static_cast< C_SteveArrowEntity * >( pShot )->m_nShotCmd = pOwner->CurrentCommandNumber();
+	}
+	else if ( type == STEVE_PROJ_PEARL )
+	{
+		C_SteveEnderPearlEntity *p = static_cast< C_SteveEnderPearlEntity * >( pShot );
+		p->m_nShotCmd = pOwner->CurrentCommandNumber();
+		p->m_vecShotStart = SteveToSource( st.pos );
+	}
+	else
+	{
+		C_SteveFireballEntity *p = static_cast< C_SteveFireballEntity * >( pShot );
+		p->m_nShotCmd = pOwner->CurrentCommandNumber();
+		p->m_vecShotStart = SteveToSource( st.pos );
+	}
 	pShot->SetAbsOrigin( SteveToSource( st.pos ) );
 	pShot->SetNextClientThink( CLIENT_THINK_ALWAYS );
 	StevePredictedShot_t &entry = s_PredictedShots[ s_PredictedShots.AddToTail() ];
@@ -1053,7 +1187,7 @@ static bool SteveProjPredictedEnds( C_BaseEntity *pShot, double flPredictedAt, b
 }
 
 template < class T >
-static void SteveProjClientThink( T *pShot, SteveProjType_t type, const SteveProjState_t &net )
+static void SteveProjClientThink( T *pShot, SteveProjType_t type, int iKind, const SteveProjState_t &net )
 {
 	float flElapsed = -1.0f;
 	if ( pShot->m_bPredicted )
@@ -1070,6 +1204,8 @@ static void SteveProjClientThink( T *pShot, SteveProjType_t type, const StevePro
 	Vector vecOrigin;
 	if ( SteveProjOrigin( type, pShot->m_pClientSim, net, pShot->m_flSimTime, pShot->m_bSimStopped, flElapsed, vecOrigin ) )
 		pShot->SetAbsOrigin( vecOrigin );
+	if ( pShot->m_bPredicted )
+		SteveProjCheckBurst( pShot, type, iKind, flElapsed );
 }
 
 // The server's copy has arrived: hide it if its shooter flew his own.
@@ -1099,7 +1235,7 @@ void C_SteveArrowEntity::OnDataChanged( DataUpdateType_t updateType )
 
 void C_SteveArrowEntity::ClientThink()
 {
-	SteveProjClientThink( this, STEVE_PROJ_ARROW, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
+	SteveProjClientThink( this, STEVE_PROJ_ARROW, 0, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
 	if ( m_bPredicted && m_pClientSim )
 	{
 		// ArrowRenderer's yaw and pitch from its motion (a networked arrow's come from the server).
@@ -1118,7 +1254,7 @@ void C_SteveEnderPearlEntity::OnDataChanged( DataUpdateType_t updateType )
 
 void C_SteveEnderPearlEntity::ClientThink()
 {
-	SteveProjClientThink( this, STEVE_PROJ_PEARL, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
+	SteveProjClientThink( this, STEVE_PROJ_PEARL, 0, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
 }
 
 void C_SteveFireballEntity::OnDataChanged( DataUpdateType_t updateType )
@@ -1130,7 +1266,7 @@ void C_SteveFireballEntity::OnDataChanged( DataUpdateType_t updateType )
 
 void C_SteveFireballEntity::ClientThink()
 {
-	SteveProjClientThink( this, STEVE_PROJ_FIREBALL, SteveProjNetState( m_vecSimPos, m_vecSimDelta, m_vecSimPower, m_flSimInertia ) );
+	SteveProjClientThink( this, STEVE_PROJ_FIREBALL, m_iKind, SteveProjNetState( m_vecSimPos, m_vecSimDelta, m_vecSimPower, m_flSimInertia ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -1590,7 +1726,7 @@ struct SteveClientCmd_t
 static SteveClientCmd_t s_SteveCmd;
 
 // flPitch: 1 as recorded, 0 the soundscript's own.
-static void SteveClientSound( const char *pszSound, const Vector &vecOrigin, float flPitch = 0.0f )
+static void SteveClientSound( const char *pszSound, const Vector &vecOrigin, float flPitch )
 {
 	CLocalPlayerFilter filter;
 	EmitSound_t params;
@@ -1779,7 +1915,7 @@ static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClien
 		s_BlockDamage[ aim.gridPos ] = MAX( s_BlockDamage[ aim.gridPos ], c.flMineProgress );
 }
 
-void SteveClient_RunCommand( C_TFPlayer *pPlayer )
+static void SteveClientClicks( C_TFPlayer *pPlayer )
 {
 	static ConVarRef cl_predictweapons( "cl_predictweapons" );
 	if ( !pPlayer->IsLocalPlayer() || !prediction->IsFirstTimePredicted() )
@@ -1828,6 +1964,41 @@ void SteveClient_RunCommand( C_TFPlayer *pPlayer )
 	c.bPrimary = bPrimary;
 	s_bSteveMining = c.bMining;
 	s_SteveMineCell = c.mineCell;
+}
+
+// The effects of his shots' bursts that land at the end of this command. Every time it's predicted, not only the
+// first: prediction re-runs the commands the server hasn't acknowledged, from the state it last sent, which has
+// the effect only once the server has applied it.
+static void SteveClientApplyEffects( C_TFPlayer *pPlayer )
+{
+	if ( !s_ClientEffects.Count() )
+		return;
+	if ( !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		s_ClientEffects.RemoveAll();
+		return;
+	}
+	const int iCmd = pPlayer->CurrentCommandNumber();
+	for ( int i = 0; i < s_ClientEffects.Count(); )
+	{
+		const SteveClientEffect_t &c = s_ClientEffects[i];
+		if ( Plat_FloatTime() - c.flAdded > 4.0 )
+		{
+			s_ClientEffects.Remove( i );
+			continue;
+		}
+		if ( c.e.applyCmd == iCmd && SteveApplySelfEffect( pPlayer, c.e ) && c.e.kind == STEVE_EFFECT_PEARL && prediction->IsFirstTimePredicted() )
+			SteveClientSound( "Steve.entity.enderman.teleport", pPlayer->GetAbsOrigin() );
+		++i;
+	}
+}
+
+void SteveClient_RunCommand( C_TFPlayer *pPlayer )
+{
+	if ( !pPlayer->IsLocalPlayer() )
+		return;
+	SteveClientClicks( pPlayer );
+	SteveClientApplyEffects( pPlayer );
 }
 
 static C_SteveHandEntity *s_pSteveHand = NULL;

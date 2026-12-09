@@ -66,22 +66,54 @@ ConVar steve_hoe_heal_fraction("steve_hoe_heal_fraction", "0.2", FCVAR_NOTIFY, "
 ConVar steve_hoe_charged_heal_fraction("steve_hoe_charged_heal_fraction", "0.1", FCVAR_NOTIFY, "Fraction of his maximum health a netherite hoe hit with a full attack meter (but no crit) heals.");
 ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks.");
 ConVar steve_wind_charge_cooldown("steve_wind_charge_cooldown", "0.5", FCVAR_NOTIFY, "Seconds between wind charge throws (Minecraft: 10 ticks).");
-ConVar steve_wind_speed("steve_wind_speed", "500", FCVAR_NOTIFY, "Hammer units per second of push for each block per tick of Minecraft knockback (wind charges, the mace's wind burst and smash). Minecraft's own is 960; TF2's gravity is weaker.");
-ConVar steve_wind_charge_knockback_scale("steve_wind_charge_knockback_scale", "1", FCVAR_NOTIFY, "Scale on the push a wind charge's burst gives Steve and his enemies.");
+extern ConVar steve_wind_speed, steve_wind_charge_knockback_scale, steve_fireball_damage_scale, steve_fireball_radius; // steve_grid.cpp: shared, so the client can work out the shooter's push
 ConVar steve_mace_smash_scale("steve_mace_smash_scale", "1", FCVAR_NOTIFY, "Scale on the mace's fall-distance bonus damage (Minecraft's half-hearts, scaled like Steve's hearts).");
 ConVar steve_mace_knockback_scale("steve_mace_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the push a mace smash gives enemies near the one it hits.");
 ConVar steve_mace_wind_burst_level("steve_mace_wind_burst_level", "1", FCVAR_NOTIFY, "The wind burst a mace smash sets off at Steve's feet, bouncing him up and pushing enemies away: level 1-3 (Minecraft's enchantment), 0 for none.");
 ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
 ConVar steve_pearl_cooldown("steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks).");
 ConVar steve_fireball_cooldown("steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs.");
-ConVar steve_fireball_damage_scale("steve_fireball_damage_scale", "2", FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts).");
-// A Soldier rocket's TF_ROCKET_RADIUS.
-ConVar steve_fireball_radius("steve_fireball_radius", "146", FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's).");
 
 // Minecraft half-hearts to TF2 damage, like Steve's hearts and the mobs (mobs.h mobTf2Scale).
 static float SteveTfScale(void)
 {
 	return steve::mobTf2Scale(GetPlayerClassData(TF_CLASS_STEVE)->m_nMaxHealth);
+}
+
+//-----------------------------------------------------------------------------
+// A shot's burst on its own shooter (steve_shots.h SteveSelfEffect_t). When the shooter's client predicts his shots, it
+// has flown this one and worked out the same burst, so the effect (a push, a pearl's teleport) waits for the command at
+// whose end the client applies it, and is applied there; the client is told which command that is, in case the server
+// is late (the burst can come after that command ran). Without prediction it's applied at once, as it always was.
+//-----------------------------------------------------------------------------
+static CUtlVector<SteveSelfEffect_t> s_SelfEffects[MAX_PLAYERS + 1];
+
+static bool SteveScheduleSelfEffect(CBasePlayer *pOwner, int nShotCmd, int nTicks, int iKind, const Vector &vecStart, const Vector &vecA, const Vector &vecB)
+{
+	if (!pOwner || !nShotCmd || !pOwner->IsPredictingWeapons() || !SteveBurstIsPredicted(iKind, vecStart, vecA))
+		return false;
+	SteveSelfEffect_t e;
+	e.id = nShotCmd;
+	e.kind = iKind;
+	e.vecA = vecA;
+	e.vecB = vecB;
+	e.applyCmd = MAX(SteveBurstCommand(nShotCmd, nTicks), pOwner->GetLastUserCommand()->command_number + 1);
+	s_SelfEffects[pOwner->entindex()].AddToTail(e);
+
+	CSingleUserRecipientFilter filter(pOwner);
+	filter.MakeReliable();
+	UserMessageBegin(filter, "SteveSelfEffect");
+	WRITE_LONG(e.id);
+	WRITE_LONG(e.applyCmd);
+	WRITE_BYTE(e.kind);
+	WRITE_FLOAT(e.vecA.x);
+	WRITE_FLOAT(e.vecA.y);
+	WRITE_FLOAT(e.vecA.z);
+	WRITE_FLOAT(e.vecB.x);
+	WRITE_FLOAT(e.vecB.y);
+	WRITE_FLOAT(e.vecB.z);
+	MessageEnd();
+	return true;
 }
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
@@ -404,6 +436,11 @@ struct StevePearlSim_t
 	float flBornTime;
 	steve::Vec3d prevPos;
 	float flAcc;
+	// What the thrower's client needs to land with it (see SteveScheduleSelfEffect): the command that threw it, its
+	// sim ticks so far and where it started. Zero command: nobody predicts it.
+	int nShotCmd = 0;
+	int nTicks = 0;
+	Vector vecStart = vec3_origin;
 };
 
 CSteveEnderPearlEntity::~CSteveEnderPearlEntity()
@@ -425,6 +462,9 @@ CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw(CBasePlayer *pOwner)
 	steve::JavaRandom shotRng(SteveShotSeed(seed) ? seed : pGrid->World().random().nextLong());
 	SteveShotPearl(SteveShotOf(pOwner), shotRng, st.pos, st.delta); // as the thrower's client works it out
 	st.ownerId = pOwner->entindex();
+	if (pOwner->GetCurrentCommand() && pOwner->IsPredictingWeapons())
+		pPearl->m_pSim->nShotCmd = pOwner->CurrentCommandNumber();
+	pPearl->m_pSim->vecStart = SteveToSource(st.pos);
 	pPearl->m_pSim->flBornTime = gpGlobals->curtime;
 	pPearl->m_pSim->prevPos = st.pos;
 	pPearl->m_pSim->flAcc = 0.0f;
@@ -481,12 +521,21 @@ void CSteveEnderPearlEntity::PearlThink()
 	steve::PearlState &state = m_pSim->state;
 	const steve::Vec3d delta = state.delta;
 	const steve::ProjectileTickResult result = pGrid->World().tickPearl(state);
+	++m_pSim->nTicks;
 	SteveSyncProjectile(this, state.pos, state.delta, result.kind != steve::ProjectileTickResult::Kind::Flying);
 	if (result.kind == steve::ProjectileTickResult::Kind::Flying)
 		return;
 
 	// EnderPearlEntity.onHit: the thrower (if still alive) lands there and takes 5 half-hearts of fall damage.
 	CTFPlayer *pOwner = ToTFPlayer(GetOwnerEntity());
+	// Against a block or the map, his client has flown the same pearl and lands him in his own run of the command
+	// this lands at (SteveServer_RunCommand queues the rest of it).
+	if (pOwner && pOwner->IsAlive() && result.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
+		SteveScheduleSelfEffect(pOwner, m_pSim->nShotCmd, m_pSim->nTicks, STEVE_EFFECT_PEARL, m_pSim->vecStart, SteveToSource(result.location), SteveDeltaToSource(delta)))
+	{
+		UTIL_Remove(this);
+		return;
+	}
 	Vector vecLand;
 	if (pOwner && pOwner->IsAlive() &&
 		SteveFindPearlLanding(pOwner, SteveToSource(result.location), SteveDeltaToSource(delta), vecLand))
@@ -532,6 +581,9 @@ struct SteveFireballSim_t
 	float flBornTime;
 	steve::Vec3d prevPos;
 	float flAcc;
+	int nShotCmd = 0;	// as StevePearlSim_t
+	int nTicks = 0;
+	Vector vecStart = vec3_origin;
 	// A mob's: the mob (the inflictor, so the kill feed names it), its Steve (credited) and the damage scale.
 	EHANDLE hShooter;
 	CHandle<CBasePlayer> hCredit;
@@ -559,7 +611,7 @@ static void SteveSyncFireball(CSteveFireballEntity *pBall, bool bStopped)
 // (a wind charge blows away from the surface it hit); NULL pushes from the centre toward their eyes, as Minecraft does.
 // The units of steve::windKnockback are blocks per tick, which steve_wind_speed turns into Hammer units per second.
 //-----------------------------------------------------------------------------
-static void SteveWindPush(CBasePlayer *pSelf, int iTeam, const Vector &vecCenter, float flRadius, float flMultiplier, const Vector *pFixedDir)
+static void SteveWindPush(CBasePlayer *pSelf, int iTeam, const Vector &vecCenter, float flRadius, float flMultiplier, const Vector *pFixedDir, bool bSkipSelf = false)
 {
 	for (int i = 1; i <= gpGlobals->maxClients; ++i)
 	{
@@ -567,6 +619,8 @@ static void SteveWindPush(CBasePlayer *pSelf, int iTeam, const Vector &vecCenter
 		if (!pTarget || !pTarget->IsAlive())
 			continue;
 		const bool bSelf = pTarget == pSelf;
+		if (bSelf && bSkipSelf)
+			continue; // his push is a scheduled effect (SteveScheduleSelfEffect)
 		if (!bSelf && pTarget->GetTeamNumber() == iTeam)
 			continue; // like the airblast, it never moves teammates
 		const float flDist = (pTarget->GetAbsOrigin() - vecCenter).Length() / STEVE_BLOCK_HU;
@@ -617,6 +671,9 @@ CSteveFireballEntity *CSteveFireballEntity::LaunchWindCharge(CBasePlayer *pOwner
 	steve::JavaRandom shotRng(SteveShotSeed(seed) ? seed : pGrid->World().random().nextLong());
 	st = SteveShotWindCharge(SteveShotOf(pOwner), shotRng);
 	pBall->m_iKind = STEVE_FIREBALL_WIND_CHARGE;
+	if (pOwner->GetCurrentCommand() && pOwner->IsPredictingWeapons())
+		pBall->m_pSim->nShotCmd = pOwner->CurrentCommandNumber();
+	pBall->m_pSim->vecStart = SteveToSource(st.pos);
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
 	pBall->m_pSim->flAcc = 0.0f;
@@ -638,14 +695,8 @@ void CSteveFireballEntity::WindBurst(const steve::ArrowTickResult &result)
 {
 	const steve::FireballState &state = m_pSim->state;
 	CBasePlayer *pOwner = ToBasePlayer(GetOwnerEntity());
-	Vector vecFlight = SteveDeltaToSource(state.delta);
-	if (VectorNormalize(vecFlight) < 0.001f)
-		vecFlight.Init(1, 0, 0);
-
-	Vector vecNormal = -vecFlight; // a miss at the end of its flight: back the way it came
 	if (result.kind == steve::ProjectileTickResult::Kind::HitPlayer)
 	{
-		vecNormal = vecFlight;
 		CBaseEntity *pVictim = UTIL_EntityByIndex(result.playerId);
 		if (pVictim && pVictim->IsAlive() && pVictim->GetTeamNumber() != GetTeamNumber() && pOwner)
 		{
@@ -655,36 +706,23 @@ void CSteveFireballEntity::WindBurst(const steve::ArrowTickResult &result)
 			pVictim->TakeDamage(info);
 		}
 	}
-	else if (result.kind == steve::ProjectileTickResult::Kind::HitBlock)
-	{
-		// The face of the block it struck that the hit point is nearest to.
-		const double d[6] = {result.location.x - result.block.x, result.block.x + 1.0 - result.location.x,
-							 result.location.y - result.block.y, result.block.y + 1.0 - result.location.y,
-							 result.location.z - result.block.z, result.block.z + 1.0 - result.location.z};
-		int iFace = 0;
-		for (int i = 1; i < 6; ++i)
-		{
-			if (d[i] < d[iFace])
-				iFace = i;
-		}
-		const double dSign = (iFace & 1) ? 1.0 : -1.0;
-		const steve::Vec3d n{iFace < 2 ? dSign : 0.0, (iFace >= 2 && iFace < 4) ? dSign : 0.0, iFace >= 4 ? dSign : 0.0};
-		vecNormal = Vector((float)n.x, (float)-n.z, (float)n.y);
-	}
-	else if (result.kind == steve::ProjectileTickResult::Kind::HitWorld)
-	{
-		const Vector vecFrom = SteveToSource(state.pos);
-		trace_t tr;
-		UTIL_TraceLine(vecFrom, vecFrom + SteveDeltaToSource(state.delta) * 1.1f, MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr);
-		if (tr.DidHit())
-			vecNormal = tr.plane.normal;
-	}
 
-	const Vector vecCenter = SteveToSource(result.location) + vecNormal * (steve::kWindChargeBurstOffset * STEVE_BLOCK_HU);
+	Vector vecCenter, vecNormal;
+	SteveWindBurstSite(state.pos, state.delta, result, vecCenter, vecNormal);
 	SetAbsOrigin(vecCenter);
-	EmitSound("Steve.entity.wind_charge.wind_burst");
-	Steve_SendExplosion(vecCenter, steve::kWindChargeRadius, true);
-	SteveWindPush(pOwner, GetTeamNumber(), vecCenter, steve::kWindChargeRadius, steve::kWindChargeKnockback * steve_wind_charge_knockback_scale.GetFloat(), &vecNormal);
+
+	// Against a block or the map, the thrower's client has flown the same charge: it plays the burst and pushes him
+	// itself, in its run of the command this lands at.
+	const bool bPredicted = pOwner && pOwner->IsAlive() && result.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
+							SteveScheduleSelfEffect(pOwner, m_pSim->nShotCmd, m_pSim->nTicks, STEVE_EFFECT_WIND, m_pSim->vecStart, vecCenter, vecNormal);
+	{
+		CPASAttenuationFilter filter(this, "Steve.entity.wind_charge.wind_burst");
+		if (bPredicted)
+			filter.RemoveRecipient(pOwner);
+		EmitSound(filter, entindex(), "Steve.entity.wind_charge.wind_burst");
+	}
+	Steve_SendExplosion(vecCenter, steve::kWindChargeRadius, true, bPredicted ? pOwner : NULL);
+	SteveWindPush(pOwner, GetTeamNumber(), vecCenter, steve::kWindChargeRadius, steve::kWindChargeKnockback * steve_wind_charge_knockback_scale.GetFloat(), &vecNormal, bPredicted);
 }
 
 CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
@@ -695,6 +733,9 @@ CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
 	pBall->m_pSim = new SteveFireballSim_t;
 	steve::FireballState &st = pBall->m_pSim->state;
 	st = SteveShotFireball(SteveShotOf(pOwner));
+	if (pOwner->GetCurrentCommand() && pOwner->IsPredictingWeapons())
+		pBall->m_pSim->nShotCmd = pOwner->CurrentCommandNumber();
+	pBall->m_pSim->vecStart = SteveToSource(st.pos);
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
 	pBall->m_pSim->flAcc = 0.0f;
@@ -794,6 +835,7 @@ void CSteveFireballEntity::Deflected(CBaseEntity *pDeflectedBy, Vector &vecDir)
 	SteveSyncFireball(this, false); // its new heading, from the next tick on
 	ChangeTeam(pPyro->GetTeamNumber());
 	SetOwnerEntity(pPyro);
+	m_pSim->nShotCmd = 0; // no longer his shooter's: the shooter's client doesn't know where it'll go
 	// A mob's, sent back: now the Pyro's (a reflected fireball kills a ghast outright).
 	m_pSim->hCredit = pPyro;
 	m_pSim->hShooter = NULL;
@@ -812,6 +854,7 @@ void CSteveFireballEntity::FireballThink()
 	}
 	steve::FireballState &state = m_pSim->state;
 	const steve::ProjectileTickResult result = pGrid->World().tickFireball(state);
+	++m_pSim->nTicks;
 	SteveSyncFireball(this, result.kind != steve::ProjectileTickResult::Kind::Flying);
 	if (m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS)
 	{
@@ -842,14 +885,22 @@ void CSteveFireballEntity::FireballThink()
 	// rocket's damage, radius, falloff, distance ramp-up and rocket-jump self radius. There is no separate
 	// direct-hit damage (rockets have none either); a direct hit is the blast at point blank. The same
 	// radius damage reaches Steve's blocks and TNT through CSteveGrid::OnRadiusDamage.
-	Vector vecFlight = SteveDeltaToSource(state.delta);
-	if (VectorNormalize(vecFlight) < 0.001f)
-		vecFlight = vec3_origin;
-	const Vector vecOrigin = SteveToSource(result.location) - vecFlight * 1.0f; // pull out of the wall a bit
+	const Vector vecOrigin = SteveFireballBlastSite(state.delta, result); // pulled out of the wall a bit
 	SetAbsOrigin(vecOrigin);
 
-	Steve_SendExplosion(vecOrigin, 1.0f); // the fireball's power
-	EmitSound("Steve.entity.generic.explode");
+	// Against a block or the map, the shooter's client has flown the same fireball and lets him off at the same moment:
+	// it plays the blast and moves him itself, in its run of the command this lands at.
+	CTFPlayer *pShooter = ToTFPlayer(GetOwnerEntity());
+	const bool bPredicted = pShooter && pShooter->IsAlive() && m_iKind == STEVE_FIREBALL_STEVE && result.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
+							SteveScheduleSelfEffect(pShooter, m_pSim->nShotCmd, m_pSim->nTicks, STEVE_EFFECT_FIREBALL, m_pSim->vecStart, vecOrigin, vec3_origin);
+
+	Steve_SendExplosion(vecOrigin, 1.0f, false, bPredicted ? pShooter : NULL); // the fireball's power
+	{
+		CPASAttenuationFilter filter(this, "Steve.entity.generic.explode");
+		if (bPredicted)
+			filter.RemoveRecipient(pShooter);
+		EmitSound(filter, entindex(), "Steve.entity.generic.explode");
+	}
 	CSoundEnt::InsertSound(SOUND_COMBAT, vecOrigin, 1024, 3.0);
 
 	CBaseEntity *pAttacker = GetOwnerEntity();
@@ -860,7 +911,11 @@ void CSteveFireballEntity::FireballThink()
 			bitsDamage |= DMG_CRITICAL;
 		CTakeDamageInfo info(this, pAttacker, NULL, vec3_origin, vecOrigin, (float)steve::SteveWorld::kFireballImpactDamage * SteveTfScale() * steve_fireball_damage_scale.GetFloat(), bitsDamage, TF_DMG_CUSTOM_NONE);
 		CTFRadiusDamageInfo radiusinfo(&info, vecOrigin, steve_fireball_radius.GetFloat(), NULL, TF_ROCKET_RADIUS_FOR_RJS);
+		// His own blast still hurts him here, but its push is the scheduled effect's.
+		const Vector vecShooterVelocity = bPredicted ? pShooter->GetAbsVelocity() : vec3_origin;
 		TFGameRules()->RadiusDamage(radiusinfo);
+		if (bPredicted)
+			pShooter->SetAbsVelocity(vecShooterVelocity);
 	}
 	UTIL_Remove(this);
 }
@@ -1476,6 +1531,28 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
 	if (w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 20.0f / SteveHeldMeleeTool(pPlayer, w).attackSpeed * STEVE_TICK_INTERVAL)
 		SteveSwordSwing(pPlayer, w);
+
+	// The bursts of his shots that land at the end of this command (his client applies them in its run of it).
+	CUtlVector<SteveSelfEffect_t> &effects = s_SelfEffects[pPlayer->entindex()];
+	for (int i = 0; i < effects.Count();)
+	{
+		if (effects[i].applyCmd > pPlayer->CurrentCommandNumber())
+		{
+			++i;
+			continue;
+		}
+		if (SteveApplySelfEffect(pPlayer, effects[i]) && effects[i].kind == STEVE_EFFECT_PEARL)
+		{
+			// EnderPearlEntity.onHit: 5 half-hearts of fall damage; the teleport sound is his client's own.
+			CBaseEntity *pWorld = GetContainingEntity(INDEXENT(0));
+			CTakeDamageInfo info(pWorld, pWorld, steve::kPearlFallDamage * SteveTfScale() * steve_pearl_damage_scale.GetFloat(), DMG_FALL);
+			pPlayer->TakeDamage(info);
+			CPASAttenuationFilter filter(pPlayer, "Steve.entity.enderman.teleport");
+			filter.UsePredictionRules();
+			pPlayer->EmitSound(filter, pPlayer->entindex(), "Steve.entity.enderman.teleport");
+		}
+		effects.Remove(i);
+	}
 	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= w.flNextPlace)
 		StevePlaceSlot(pPlayer, w);
 }
@@ -1490,6 +1567,8 @@ public:
 	virtual void LevelInitPreEntity() OVERRIDE
 	{
 		memset(s_Weapon, 0, sizeof(s_Weapon));
+		for (int i = 0; i <= MAX_PLAYERS; ++i)
+			s_SelfEffects[i].RemoveAll();
 		m_flNextTick = 0.0f;
 		CBaseEntity::PrecacheScriptSound("TFPlayer.ReCharged");
 		ListenForGameEvent("teamplay_round_start");
@@ -1536,6 +1615,7 @@ public:
 			if (!pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 			{
 				s_Weapon[i].bAmmoGiven = false;
+				s_SelfEffects[i].RemoveAll();	// bursts of the shots of his last life
 				// The client can't send "-steve_*" for a button released while Steve is dead, so don't
 				// carry a held right or left click (or a half-drawn bow) into the next life.
 				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;

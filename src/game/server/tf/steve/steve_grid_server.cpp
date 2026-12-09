@@ -516,9 +516,11 @@ static void SteveSend( IRecipientFilter &filter, const std::vector< uint8_t > &b
 	} while ( off < bytes.size() );
 }
 
-void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust )
+void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust, CBasePlayer *pExclude )
 {
 	CReliableBroadcastRecipientFilter filter;
+	if ( pExclude )
+		filter.RemoveRecipient( pExclude );	// his client has made it itself (a shot he predicted)
 	UserMessageBegin( filter, "SteveExplosion" );
 		WRITE_FLOAT( center.x );
 		WRITE_FLOAT( center.y );

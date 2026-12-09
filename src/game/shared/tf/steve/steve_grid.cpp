@@ -86,6 +86,14 @@ ConVar steve_cost_planks("steve_cost_planks", "4", FCVAR_REPLICATED | FCVAR_NOTI
 ConVar steve_cost_end_stone("steve_cost_end_stone", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per end stone block.");
 ConVar steve_cost_obsidian("steve_cost_obsidian", "100", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per obsidian block.");
 
+// What a shot's blast does to Steve himself. Replicated: the shooter's client works out the push as the server will
+// (steve_shots.h SteveShotBurst), so he's moved the moment his shot lands.
+ConVar steve_wind_speed("steve_wind_speed", "500", FCVAR_REPLICATED | FCVAR_NOTIFY, "Hammer units per second of push for each block per tick of Minecraft knockback (wind charges, the mace's wind burst and smash). Minecraft's own is 960; TF2's gravity is weaker.");
+ConVar steve_wind_charge_knockback_scale("steve_wind_charge_knockback_scale", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Scale on the push a wind charge's burst gives Steve and his enemies.");
+ConVar steve_fireball_damage_scale("steve_fireball_damage_scale", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts).");
+// A Soldier rocket's TF_ROCKET_RADIUS.
+ConVar steve_fireball_radius("steve_fireball_radius", "146", FCVAR_REPLICATED | FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's)."); 
+
 IMPLEMENT_NETWORKCLASS_ALIASED(SteveGrid, DT_SteveGrid)
 
 BEGIN_NETWORK_TABLE(CSteveGrid, DT_SteveGrid)
