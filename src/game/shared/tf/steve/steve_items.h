@@ -33,6 +33,7 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_RAIL			= 60011,
 	STEVE_ITEMDEF_FIRE_CHARGE	= 60012,
 	STEVE_ITEMDEF_LADDER		= 60013,
+	STEVE_ITEMDEF_WIND_CHARGE	= 60014,	// a jumper: it can't carry the intelligence
 
 	STEVE_ITEMDEF_EGG_ZOMBIE	= 60020,	// secondary: spawn eggs (steve/steve_mob.h), 60020 + steve::MobType
 	STEVE_ITEMDEF_EGG_SKELETON	= 60021,
@@ -47,6 +48,7 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_DIAMOND_AXE	= 60031,	// melee alternates
 	STEVE_ITEMDEF_DIAMOND_PICKAXE = 60032,
 	STEVE_ITEMDEF_NETHERITE_HOE	= 60033,
+	STEVE_ITEMDEF_MACE			= 60034,
 
 	STEVE_ITEMDEF_BUILDER		= 60040,	// wool (stock), flint and steel, up/down rails and the lead: the building slot, picked in the loadout screen
 	STEVE_ITEMDEF_ICE			= 60041,	// building slot alternates: another block in place of the wool
@@ -71,9 +73,11 @@ enum SteveItemKind_t
 	STEVE_ITEM_AXE,		// the melee alternates swing like the sword (SteveMeleeTool)
 	STEVE_ITEM_PICKAXE,
 	STEVE_ITEM_HOE,
+	STEVE_ITEM_MACE,		// swings like the sword; a smash from a fall hits much harder and bursts (SteveSwordSwing)
 	STEVE_ITEM_BUILDER,
 	STEVE_ITEM_SPAWN_EGG,	// SteveItemInfo_t::iMob says which mob
 	STEVE_ITEM_LADDER,
+	STEVE_ITEM_WIND_CHARGE,	// a gust that blows him and his enemies along the surface it hits
 };
 
 struct SteveItemInfo_t
@@ -85,7 +89,7 @@ struct SteveItemInfo_t
 };
 
 namespace steve { struct MeleeTool; }
-// The damage and attack speed of a melee item (the sword, axe, pickaxe or hoe), or NULL for any other item.
+// The damage and attack speed of a melee item (the sword, axe, pickaxe, hoe or mace), or NULL for any other item.
 const steve::MeleeTool *SteveMeleeTool( SteveItemKind_t eKind );
 
 // The Steve item with this definition index, or NULL.

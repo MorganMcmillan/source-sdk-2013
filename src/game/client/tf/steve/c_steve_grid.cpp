@@ -678,6 +678,14 @@ int C_SteveFireballEntity::DrawModel( int flags )
 		SteveDrawQuads( quads, GetRenderOrigin() );
 		return 1;
 	}
+	if ( m_iKind == STEVE_FIREBALL_WIND_CHARGE )
+	{
+		SteveAppendSprite( GetRenderOrigin(), 0.5f, steve::Texture::ItemWindCharge, quads );
+		if ( quads.empty() )
+			return 0;
+		SteveDrawQuads( quads, GetRenderOrigin() );
+		return 1;
+	}
 	// A ghast's is drawn at Minecraft's size for it (SpriteRenderer scale 3: 1.5 blocks).
 	SteveAppendSprite( GetRenderOrigin(), m_iKind == STEVE_FIREBALL_GHAST ? 1.5f : 1.0f,
 					   steve::fireChargeTexture( SteveTeamColor( GetTeamNumber() ) ), quads );

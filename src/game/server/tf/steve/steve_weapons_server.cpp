@@ -62,6 +62,12 @@ extern ConVar steve_crit_airtime; // steve_grid.cpp: shared, so the client's cri
 ConVar steve_pickaxe_boost_time("steve_pickaxe_boost_time", "3", FCVAR_NOTIFY, "Seconds of TF2 speed boost a diamond pickaxe kill grants.");
 ConVar steve_hoe_heal_fraction("steve_hoe_heal_fraction", "0.1", FCVAR_NOTIFY, "Fraction of his maximum health a charged netherite hoe hit heals.");
 ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks.");
+ConVar steve_wind_charge_cooldown("steve_wind_charge_cooldown", "0.5", FCVAR_NOTIFY, "Seconds between wind charge throws (Minecraft: 10 ticks).");
+ConVar steve_wind_speed("steve_wind_speed", "500", FCVAR_NOTIFY, "Hammer units per second of push for each block per tick of Minecraft knockback (wind charges, the mace's wind burst and smash). Minecraft's own is 960; TF2's gravity is weaker.");
+ConVar steve_wind_charge_knockback_scale("steve_wind_charge_knockback_scale", "1", FCVAR_NOTIFY, "Scale on the push a wind charge's burst gives Steve and his enemies.");
+ConVar steve_mace_smash_scale("steve_mace_smash_scale", "1", FCVAR_NOTIFY, "Scale on the mace's fall-distance bonus damage (Minecraft's half-hearts, scaled like Steve's hearts).");
+ConVar steve_mace_knockback_scale("steve_mace_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the push a mace smash gives enemies near the one it hits.");
+ConVar steve_mace_wind_burst_level("steve_mace_wind_burst_level", "1", FCVAR_NOTIFY, "The wind burst a mace smash sets off at Steve's feet, bouncing him up and pushing enemies away: level 1-3 (Minecraft's enchantment), 0 for none.");
 ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
 ConVar steve_pearl_cooldown("steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks).");
 ConVar steve_fireball_cooldown("steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs.");
@@ -118,6 +124,7 @@ enum SteveHeld_t
 	STEVE_HELD_RAIL_DOWN,
 	STEVE_HELD_PEARL,
 	STEVE_HELD_FIREBALL,
+	STEVE_HELD_WIND_CHARGE,
 	STEVE_HELD_EGG,
 	STEVE_HELD_LEAD,
 	STEVE_HELD_LADDER
@@ -154,10 +161,13 @@ static SteveHeld_t SteveHeldItem(CTFPlayer *pPlayer, int iSlot)
 			return STEVE_HELD_LADDER;
 		case STEVE_ITEM_FIRE_CHARGE:
 			return STEVE_HELD_FIREBALL;
+		case STEVE_ITEM_WIND_CHARGE:
+			return STEVE_HELD_WIND_CHARGE;
 		case STEVE_ITEM_SWORD:
 		case STEVE_ITEM_AXE:
 		case STEVE_ITEM_PICKAXE:
 		case STEVE_ITEM_HOE:
+		case STEVE_ITEM_MACE:
 			return STEVE_HELD_SWORD; // every melee item swings (SteveSwordSwing) with its own SteveMeleeTool
 		case STEVE_ITEM_SPAWN_EGG:
 			return STEVE_HELD_EGG;
@@ -514,6 +524,139 @@ CSteveFireballEntity::~CSteveFireballEntity()
 	delete m_pSim;
 }
 
+//-----------------------------------------------------------------------------
+// Wind: the wind charge's burst and the mace's wind burst (ServerExplosion.hurtEntities with a calculator that
+// damages nobody). Everyone within twice the radius who isn't on iTeam (but pSelf always) is pushed by
+// steve::windKnockback, scaled by how much of them the centre can see. pFixedDir pushes everyone along one direction
+// (a wind charge blows away from the surface it hit); NULL pushes from the centre toward their eyes, as Minecraft does.
+// The units of steve::windKnockback are blocks per tick, which steve_wind_speed turns into Hammer units per second.
+//-----------------------------------------------------------------------------
+static void SteveWindPush(CBasePlayer *pSelf, int iTeam, const Vector &vecCenter, float flRadius, float flMultiplier, const Vector *pFixedDir)
+{
+	for (int i = 1; i <= gpGlobals->maxClients; ++i)
+	{
+		CTFPlayer *pTarget = ToTFPlayer(UTIL_PlayerByIndex(i));
+		if (!pTarget || !pTarget->IsAlive())
+			continue;
+		const bool bSelf = pTarget == pSelf;
+		if (!bSelf && pTarget->GetTeamNumber() == iTeam)
+			continue; // like the airblast, it never moves teammates
+		const float flDist = (pTarget->GetAbsOrigin() - vecCenter).Length() / STEVE_BLOCK_HU;
+		const float flKnock = steve::windKnockback(flDist, flRadius, flMultiplier);
+		if (flKnock <= 0.0f)
+			continue;
+		Vector vecDir;
+		if (pFixedDir)
+			vecDir = *pFixedDir;
+		else
+		{
+			vecDir = pTarget->EyePosition() - vecCenter;
+			if (VectorNormalize(vecDir) < 0.001f)
+				vecDir.Init(0, 0, 1);
+		}
+		// Exposure: whether the centre can see them (Minecraft samples the bounding box; one line to the middle here).
+		trace_t tr;
+		UTIL_TraceLine(vecCenter, pTarget->WorldSpaceCenter(), MASK_SOLID_BRUSHONLY, pTarget, COLLISION_GROUP_NONE, &tr);
+		if (tr.fraction < 1.0f && !bSelf)
+			continue;
+		const Vector vecPush = vecDir * (flKnock * steve_wind_speed.GetFloat());
+		if (bSelf)
+		{
+			// Always works, even through a knockout powerup; on the ground he's hopped off it as an airblast does.
+			Vector vecImpulse = vecPush;
+			if ((pTarget->GetFlags() & FL_ONGROUND) && vecImpulse.z < 268.3f)
+				vecImpulse.z = 268.3f;
+			pTarget->RemoveFlag(FL_ONGROUND);
+			pTarget->ApplyAbsVelocityImpulse(vecImpulse);
+		}
+		else
+		{
+			pTarget->ApplyGenericPushbackImpulse(vecPush, ToTFPlayer(pSelf));
+		}
+	}
+}
+
+// The wind charge: from Steve's eye along his view, in a straight line (steve::windChargeLaunch).
+CSteveFireballEntity *CSteveFireballEntity::LaunchWindCharge(CBasePlayer *pOwner)
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	CSteveFireballEntity *pBall = pGrid ? (CSteveFireballEntity *)CreateEntityByName("steve_fireball") : NULL;
+	if (!pBall)
+		return NULL;
+	const QAngle ang = pOwner->EyeAngles();
+	pBall->m_pSim = new SteveFireballSim_t;
+	steve::FireballState &st = pBall->m_pSim->state;
+	st = steve::windChargeLaunch(ang.x, -90.0f - ang.y, SourceToSteve(pOwner->EyePosition()), SteveShooterVelocity(pOwner),
+								 pOwner->GetGroundEntity() != NULL, pOwner->entindex(),
+								 steve::BlockOwner{pOwner->entindex(), pOwner->GetTeamNumber()}, pGrid->World().random());
+	pBall->m_iKind = STEVE_FIREBALL_WIND_CHARGE;
+	pBall->m_pSim->flBornTime = gpGlobals->curtime;
+	pBall->m_pSim->prevPos = st.pos;
+	pBall->m_pSim->flAcc = 0.0f;
+	pBall->SetOwnerEntity(pOwner);
+	pBall->ChangeTeam(pOwner->GetTeamNumber());
+	pBall->SetAbsOrigin(SteveToSource(st.pos));
+	DispatchSpawn(pBall);
+	pBall->SetThink(&CSteveFireballEntity::FireballFrame);
+	pBall->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
+	return pBall;
+}
+
+// A wind charge lands (AbstractWindCharge.onHitBlock / onHitEntity, WindCharge.explode): a player it strikes takes
+// half a heart, then it bursts 0.25 blocks off the surface, pushing Steve and his enemies along that surface's
+// normal (the way a Pyro's airblast would send them). A hit on a player pushes along the flight instead.
+void CSteveFireballEntity::WindBurst(const steve::ArrowTickResult &result)
+{
+	const steve::FireballState &state = m_pSim->state;
+	CBasePlayer *pOwner = ToBasePlayer(GetOwnerEntity());
+	Vector vecFlight = SteveDeltaToSource(state.delta);
+	if (VectorNormalize(vecFlight) < 0.001f)
+		vecFlight.Init(1, 0, 0);
+
+	Vector vecNormal = -vecFlight; // a miss at the end of its flight: back the way it came
+	if (result.kind == steve::ProjectileTickResult::Kind::HitPlayer)
+	{
+		vecNormal = vecFlight;
+		CBaseEntity *pVictim = UTIL_EntityByIndex(result.playerId);
+		if (pVictim && pVictim->IsAlive() && pVictim->GetTeamNumber() != GetTeamNumber() && pOwner)
+		{
+			CTakeDamageInfo info(this, pOwner, steve::kWindChargeDirectDamage * SteveTfScale(), DMG_BLAST, TF_DMG_CUSTOM_NONE);
+			info.SetDamageForce(vec3_origin); // the burst does the pushing
+			info.SetDamagePosition(SteveToSource(result.location));
+			pVictim->TakeDamage(info);
+		}
+	}
+	else if (result.kind == steve::ProjectileTickResult::Kind::HitBlock)
+	{
+		// The face of the block it struck that the hit point is nearest to.
+		const double d[6] = {result.location.x - result.block.x, result.block.x + 1.0 - result.location.x,
+							 result.location.y - result.block.y, result.block.y + 1.0 - result.location.y,
+							 result.location.z - result.block.z, result.block.z + 1.0 - result.location.z};
+		int iFace = 0;
+		for (int i = 1; i < 6; ++i)
+		{
+			if (d[i] < d[iFace])
+				iFace = i;
+		}
+		const double dSign = (iFace & 1) ? 1.0 : -1.0;
+		const steve::Vec3d n{iFace < 2 ? dSign : 0.0, (iFace >= 2 && iFace < 4) ? dSign : 0.0, iFace >= 4 ? dSign : 0.0};
+		vecNormal = Vector((float)n.x, (float)-n.z, (float)n.y);
+	}
+	else if (result.kind == steve::ProjectileTickResult::Kind::HitWorld)
+	{
+		const Vector vecFrom = SteveToSource(state.pos);
+		trace_t tr;
+		UTIL_TraceLine(vecFrom, vecFrom + SteveDeltaToSource(state.delta) * 1.1f, MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr);
+		if (tr.DidHit())
+			vecNormal = tr.plane.normal;
+	}
+
+	const Vector vecCenter = SteveToSource(result.location) + vecNormal * (steve::kWindChargeBurstOffset * STEVE_BLOCK_HU);
+	SetAbsOrigin(vecCenter);
+	EmitSound("Steve.entity.wind_charge.wind_burst");
+	SteveWindPush(pOwner, GetTeamNumber(), vecCenter, steve::kWindChargeRadius, steve::kWindChargeKnockback * steve_wind_charge_knockback_scale.GetFloat(), &vecNormal);
+}
+
 CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
 {
 	CSteveFireballEntity *pBall = (CSteveFireballEntity *)CreateEntityByName("steve_fireball");
@@ -648,6 +791,12 @@ void CSteveFireballEntity::FireballThink()
 	}
 	if (result.kind == steve::ProjectileTickResult::Kind::Flying)
 		return;
+	if (m_iKind == STEVE_FIREBALL_WIND_CHARGE)
+	{
+		WindBurst(result);
+		UTIL_Remove(this);
+		return;
+	}
 	if (m_iKind != STEVE_FIREBALL_STEVE)
 	{
 		MobImpact(result);
@@ -716,6 +865,8 @@ struct SteveWeaponState_t
 	float flLastGrounded; // last time he stood on something; the sword crit needs steve_crit_airtime since
 	float flNextPearl;
 	float flNextFireball;
+	float flNextWindCharge;
+	float flFallPeakZ;	  // the highest he has been since he last stood on something (the mace's fall distance)
 	float flNextEgg[(int)steve::MobType::Count];  // each mob's egg has its own cooldown; it isn't reset by dying
 	bool bEggCooling[(int)steve::MobType::Count]; // the egg was on cooldown last tick, so its recharge still needs announcing
 	float flNextPlace;							  // right-click repeat
@@ -885,6 +1036,16 @@ static void SteveFireballShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	CSteveFireballEntity::Launch(pPlayer);
 }
 
+// WindChargeItem.use: throw a wind charge (the fire charge's ammo pool), then a 10-tick cooldown.
+static void SteveWindChargeShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
+{
+	if (gpGlobals->curtime < w.flNextWindCharge || !SteveSpendAmmo(pPlayer, STEVE_AMMO_FIREBALLS, "Out of wind charges"))
+		return;
+	w.flNextWindCharge = gpGlobals->curtime + steve_wind_charge_cooldown.GetFloat();
+	pPlayer->EmitSound("Steve.entity.wind_charge.throw");
+	CSteveFireballEntity::LaunchWindCharge(pPlayer);
+}
+
 // SpawnEggItem.useOn: put the egg's mob on the surface Steve is aiming at (steve_mob_server.cpp).
 // Unlimited uses; each mob has its own cooldown.
 static void SteveEggUse(CTFPlayer *pPlayer, SteveWeaponState_t &w)
@@ -914,12 +1075,17 @@ static void SteveSlotCooldown(CTFPlayer *pPlayer, const SteveWeaponState_t &w, i
 	case STEVE_ITEM_AXE:
 	case STEVE_ITEM_PICKAXE:
 	case STEVE_ITEM_HOE:
+	case STEVE_ITEM_MACE:
 		flLength = steve::hud::meleeRechargeTicks(SteveMeleeTool(SteveHotbarKind(pPlayer, iSlot))->attackSpeed) * STEVE_TICK_INTERVAL;
 		flEnd = w.flLastSwing + flLength;
 		break;
 	case STEVE_ITEM_FIRE_CHARGE:
 		flEnd = w.flNextFireball;
 		flLength = steve_fireball_cooldown.GetFloat();
+		break;
+	case STEVE_ITEM_WIND_CHARGE:
+		flEnd = w.flNextWindCharge;
+		flLength = steve_wind_charge_cooldown.GetFloat();
 		break;
 	case STEVE_ITEM_SPAWN_EGG:
 	{
@@ -960,6 +1126,51 @@ static const steve::MeleeTool &SteveHeldMeleeTool(CTFPlayer *pPlayer, const Stev
 	return pTool ? *pTool : steve::kSword;
 }
 
+// How far he has fallen (blocks): from the highest point since he last stood on something. The mace's smash needs 1.5.
+static float SteveFallDistance(CTFPlayer *pPlayer, const SteveWeaponState_t &w)
+{
+	if (pPlayer->GetGroundEntity() != NULL)
+		return 0.0f;
+	return MAX(0.0f, (w.flFallPeakZ - pPlayer->GetAbsOrigin().z) / STEVE_BLOCK_HU);
+}
+
+// MaceItem.hurtEnemy and the Wind Burst enchantment, after a smash hit on pVictim: his fall stops (and starts over from
+// here), enemies near the victim are thrown, and a burst at his feet bounces him up and pushes enemies off him.
+static void SteveMaceSmash(CTFPlayer *pPlayer, SteveWeaponState_t &w, CBaseEntity *pVictim, float flFall)
+{
+	Vector vecVel = pPlayer->GetAbsVelocity();
+	vecVel.z = 0.01f * STEVE_BLOCK_HU / STEVE_TICK_INTERVAL; // setDeltaMovement(Y 0.01): he stops falling
+	pPlayer->SetAbsVelocity(vecVel);
+	w.flFallPeakZ = pPlayer->GetAbsOrigin().z;
+
+	pPlayer->EmitSound(!(pVictim->GetFlags() & FL_ONGROUND) ? "Steve.item.mace.smash_air"
+					   : flFall > steve::kMaceHeavyFallThreshold ? "Steve.item.mace.smash_ground_heavy" : "Steve.item.mace.smash_ground");
+
+	// MaceItem.knockback: other enemies within 3.5 blocks of the victim, away from it and 0.7 up.
+	const Vector vecAt = pVictim->GetAbsOrigin();
+	for (int i = 1; i <= gpGlobals->maxClients; ++i)
+	{
+		CTFPlayer *pNear = ToTFPlayer(UTIL_PlayerByIndex(i));
+		if (!pNear || !pNear->IsAlive() || pNear == pPlayer || pNear == pVictim || pNear->GetTeamNumber() == pPlayer->GetTeamNumber())
+			continue;
+		Vector vecOff = pNear->GetAbsOrigin() - vecAt;
+		const float flDist = vecOff.Length() / STEVE_BLOCK_HU;
+		const float flPower = steve::maceKnockback(flDist, flFall) * steve_mace_knockback_scale.GetFloat() * steve_wind_speed.GetFloat();
+		if (flPower <= 0.0f)
+			continue;
+		vecOff.z = 0.0f;
+		VectorNormalize(vecOff);
+		pNear->ApplyGenericPushbackImpulse(vecOff * flPower + Vector(0, 0, steve::kMaceKnockbackPower * steve_wind_speed.GetFloat() * steve_mace_knockback_scale.GetFloat()), pPlayer);
+	}
+
+	const int iLevel = clamp(steve_mace_wind_burst_level.GetInt(), 0, 3);
+	if (iLevel > 0)
+	{
+		pPlayer->EmitSound("Steve.entity.wind_charge.wind_burst");
+		SteveWindPush(pPlayer, pPlayer->GetTeamNumber(), pPlayer->GetAbsOrigin(), steve::kWindBurstRadius, steve::kWindBurstKnockback[iLevel - 1], NULL);
+	}
+}
+
 static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
 	const steve::MeleeTool &tool = SteveHeldMeleeTool(pPlayer, w);
@@ -988,6 +1199,11 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	ms.airSeconds = gpGlobals->curtime - w.flLastGrounded;
 	const bool bJumpCrit = steve::isMeleeJumpCrit(ms, steve_crit_airtime.GetFloat());
 	float flDamage = tool.damage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier(strength);
+	// The mace: a fall of more than 1.5 blocks adds damage after the swing's strength scaling (Player.attack).
+	const float flFall = SteveFallDistance(pPlayer, w);
+	const bool bSmash = eKind == STEVE_ITEM_MACE && steve::maceCanSmash(flFall);
+	if (bSmash)
+		flDamage += steve::maceSmashBonus(flFall) * SteveTfScale() * steve_mace_smash_scale.GetFloat();
 
 	CTakeDamageInfo info(pPlayer, pPlayer, flDamage, DMG_CLUB, TF_DMG_CUSTOM_NONE);
 	CalculateMeleeDamageForce(&info, fwd, tr.endpos, 1.0f);
@@ -995,9 +1211,16 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	if (bJumpCrit)
 	{
 		// design doc: hitting while in the air is a full TF2 crit. The 3x multiplier keys off DMG_CRITICAL
-		// (CRIT_FULL alone does nothing; only CRIT_MINI is applied from the crit type).
-		info.AddDamageType(DMG_CRITICAL);
-		info.SetCritType(CTakeDamageInfo::CRIT_FULL);
+		// (CRIT_FULL alone does nothing; only CRIT_MINI is applied from the crit type). The mace's are mini-crits.
+		if (eKind == STEVE_ITEM_MACE)
+		{
+			info.SetCritType(CTakeDamageInfo::CRIT_MINI);
+		}
+		else
+		{
+			info.AddDamageType(DMG_CRITICAL);
+			info.SetCritType(CTakeDamageInfo::CRIT_FULL);
+		}
 	}
 	if (tr.m_pEnt->IsPlayer() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber())
 		return;
@@ -1005,6 +1228,8 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	const bool bWasAlive = pVictim && pVictim->IsAlive();
 	tr.m_pEnt->DispatchTraceAttack(info, fwd, &tr);
 	ApplyMultiDamage();
+	if (bSmash)
+		SteveMaceSmash(pPlayer, w, tr.m_pEnt, flFall);
 	if (!pVictim)
 		return;
 	// Diamond pickaxe: a kill grants a speed boost. Netherite hoe: a charged hit heals a fraction of his health.
@@ -1105,6 +1330,8 @@ static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		StevePearlThrow(pPlayer, w);
 	else if (held == STEVE_HELD_FIREBALL)
 		SteveFireballShoot(pPlayer, w);
+	else if (held == STEVE_HELD_WIND_CHARGE)
+		SteveWindChargeShoot(pPlayer, w);
 	else if (held == STEVE_HELD_EGG)
 		SteveEggUse(pPlayer, w);
 	else if (held == STEVE_HELD_LEAD)
@@ -1272,6 +1499,11 @@ public:
 			SteveWeaponState_t &w = s_Weapon[i];
 			if (pPlayer->GetGroundEntity() != NULL)
 				w.flLastGrounded = gpGlobals->curtime;
+			// The mace's fall distance counts from the highest he has been since he last stood on, or was held up by, something.
+			if (pPlayer->GetGroundEntity() != NULL || pPlayer->GetMoveType() == MOVETYPE_LADDER || pPlayer->GetWaterLevel() >= 2 || pPlayer->GetMoveParent())
+				w.flFallPeakZ = pPlayer->GetAbsOrigin().z;
+			else
+				w.flFallPeakZ = MAX(w.flFallPeakZ, pPlayer->GetAbsOrigin().z);
 			if (!w.bAmmoGiven)
 			{
 				w.bAmmoGiven = true;

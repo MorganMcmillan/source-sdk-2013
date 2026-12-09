@@ -167,6 +167,7 @@ enum SteveFireballKind_t
 	STEVE_FIREBALL_GHAST,
 	STEVE_FIREBALL_SKULL,
 	STEVE_FIREBALL_SKULL_DANGEROUS,
+	STEVE_FIREBALL_WIND_CHARGE,	// Steve's wind charge: no damage but 1 half-heart on a direct hit; it bursts into a push (WindBurst)
 };
 
 class CSteveFireballEntity : public CBaseEntity
@@ -195,6 +196,9 @@ public:
 	virtual bool IsDeflectable() OVERRIDE { return true; }
 	virtual void Deflected( CBaseEntity *pDeflectedBy, Vector &vecDir ) OVERRIDE;
 	static CSteveFireballEntity *Launch( CBasePlayer *pOwner );
+	// Steve's wind charge: from his eye along his view, flying straight (steve::windChargeLaunch).
+	static CSteveFireballEntity *LaunchWindCharge( CBasePlayer *pOwner );
+	void WindBurst( const steve::ArrowTickResult &result );
 	// A mob's (GhastEntity, WitherEntity): from vecFrom toward vecToward (Source units), never hitting
 	// pShooter, credited to pCredit (its Steve), flDamageScale TF2 damage per half-heart.
 	static CSteveFireballEntity *LaunchMob( CBaseEntity *pShooter, CBasePlayer *pCredit, int iKind, const Vector &vecFrom,

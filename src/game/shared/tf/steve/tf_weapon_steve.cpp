@@ -45,6 +45,8 @@ LINK_ENTITY_TO_CLASS( tf_weapon_steve_sword, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_axe, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_pickaxe, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_hoe, CTFSteveWeapon );
+LINK_ENTITY_TO_CLASS( tf_weapon_steve_mace, CTFSteveWeapon );
+LINK_ENTITY_TO_CLASS( tf_weapon_steve_wind_charge, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_builder, CTFSteveWeapon );
 LINK_ENTITY_TO_CLASS( tf_weapon_steve_spawn_egg, CTFSteveWeapon );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_crossbow );
@@ -57,6 +59,8 @@ PRECACHE_WEAPON_REGISTER( tf_weapon_steve_sword );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_axe );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_pickaxe );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_hoe );
+PRECACHE_WEAPON_REGISTER( tf_weapon_steve_mace );
+PRECACHE_WEAPON_REGISTER( tf_weapon_steve_wind_charge );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_builder );
 PRECACHE_WEAPON_REGISTER( tf_weapon_steve_spawn_egg );
 #endif

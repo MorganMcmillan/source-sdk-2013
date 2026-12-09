@@ -36,6 +36,7 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_RAIL,		STEVE_ITEM_RAIL,		-1, 0 },	false },
 	{ { STEVE_ITEMDEF_FIRE_CHARGE,	STEVE_ITEM_FIRE_CHARGE,	-1, 0 },	false },
 	{ { STEVE_ITEMDEF_LADDER,		STEVE_ITEM_LADDER,		-1, 0 },	false },
+	{ { STEVE_ITEMDEF_WIND_CHARGE,	STEVE_ITEM_WIND_CHARGE,	-1, 0 },	false },
 	{ { STEVE_ITEMDEF_EGG_ZOMBIE,	STEVE_ITEM_SPAWN_EGG,	0, 0 },	false },	// steve::MobType::Zombie
 	{ { STEVE_ITEMDEF_EGG_SKELETON,	STEVE_ITEM_SPAWN_EGG,	1, 0 },	false },	// steve::MobType::Skeleton
 	{ { STEVE_ITEMDEF_EGG_WITHER_SKELETON, STEVE_ITEM_SPAWN_EGG, 2, 0 },	false },	// steve::MobType::WitherSkeleton
@@ -48,6 +49,7 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_DIAMOND_AXE,	STEVE_ITEM_AXE,			-1, 0 },	false },
 	{ { STEVE_ITEMDEF_DIAMOND_PICKAXE, STEVE_ITEM_PICKAXE,	-1, 0 },	false },
 	{ { STEVE_ITEMDEF_NETHERITE_HOE, STEVE_ITEM_HOE,		-1, 0 },	false },
+	{ { STEVE_ITEMDEF_MACE,			STEVE_ITEM_MACE,		-1, 0 },	false },
 	{ { STEVE_ITEMDEF_BUILDER,		STEVE_ITEM_BUILDER,		-1, (int)steve::BlockType::Wool },	true },
 	{ { STEVE_ITEMDEF_ICE,			STEVE_ITEM_BUILDER,		-1, (int)steve::BlockType::Ice },	false },
 	{ { STEVE_ITEMDEF_PLANKS,		STEVE_ITEM_BUILDER,		-1, (int)steve::BlockType::Planks },	false },
@@ -63,6 +65,7 @@ const steve::MeleeTool *SteveMeleeTool( SteveItemKind_t eKind )
 	case STEVE_ITEM_AXE:	return &steve::kDiamondAxe;
 	case STEVE_ITEM_PICKAXE: return &steve::kDiamondPickaxe;
 	case STEVE_ITEM_HOE:	return &steve::kNetheriteHoe;
+	case STEVE_ITEM_MACE:	return &steve::kMace;
 	default:				return NULL;
 	}
 }

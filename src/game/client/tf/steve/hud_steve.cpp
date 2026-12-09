@@ -104,6 +104,8 @@ static steve::HeldItem SteveKindItem( SteveItemKind_t eKind, int iMob )
 	case STEVE_ITEM_AXE:			return steve::HeldItem::DiamondAxe;
 	case STEVE_ITEM_PICKAXE:		return steve::HeldItem::DiamondPickaxe;
 	case STEVE_ITEM_HOE:			return steve::HeldItem::NetheriteHoe;
+	case STEVE_ITEM_MACE:			return steve::HeldItem::Mace;
+	case STEVE_ITEM_WIND_CHARGE:	return steve::HeldItem::WindCharge;
 	case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( iMob );
 	case STEVE_ITEM_BOW:
 	default:						return steve::HeldItem::Bow;
@@ -244,7 +246,7 @@ CON_COMMAND( steve_slot, "Select Steve's hotbar key: steve_slot <1-7>" )
 
 // Equips one of Steve's items as the loadout screen would, then tells the server. A stock item
 // clears its slot back to the base item. Used by the autotest.
-CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60011 rails, 60012 fire charge)." )
+CON_COMMAND( steve_equip, "steve_equip <item definition index>: equip one of Steve's items (60000 bow, 60001 crossbow, 60002 ender pearl, 60010 TNT, 60011 rails, 60012 fire charge, 60014 wind charge, 60034 mace)." )
 {
 	if ( args.ArgC() < 2 )
 		return;
@@ -353,6 +355,8 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	case steve::HeldItem::DiamondAxe:   pszToken = "#Steve_Item_Axe"; break;
 	case steve::HeldItem::DiamondPickaxe: pszToken = "#Steve_Item_Pickaxe"; break;
 	case steve::HeldItem::NetheriteHoe: pszToken = "#Steve_Item_Hoe"; break;
+	case steve::HeldItem::Mace:         pszToken = "#Steve_Item_Mace"; break;
+	case steve::HeldItem::WindCharge:   pszToken = "#Steve_Item_WindCharge"; break;
 	case steve::HeldItem::Bow:          pszToken = "#Steve_Item_Bow"; break;
 	case steve::HeldItem::Crossbow:     pszToken = "#Steve_Item_Crossbow"; break;
 	case steve::HeldItem::EnderPearl:   pszToken = "#Steve_Item_EnderPearl"; break;
@@ -572,7 +576,7 @@ public:
 				count = pPlayer->GetAmmoCount( TF_AMMO_SECONDARY );
 			else if ( item == steve::HeldItem::EnderPearl )
 				count = pPlayer->GetAmmoCount( TF_AMMO_GRENADES1 );
-			else if ( item == steve::HeldItem::FireCharge )
+			else if ( item == steve::HeldItem::FireCharge || item == steve::HeldItem::WindCharge )
 				count = pPlayer->GetAmmoCount( TF_AMMO_GRENADES2 );
 			else if ( SteveItemCost( item ) > 0 )
 				count = steve::hud::itemCountForMetal( metal, SteveItemCost( item ) );
@@ -997,7 +1001,8 @@ private:
 											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon",
 											"vgui/steve/items/lead", "vgui/steve/items/ladder",
 											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe",
-											"vgui/steve/items/ice", pszPlanks, "vgui/steve/items/end_stone", "vgui/steve/items/obsidian" };
+											"vgui/steve/items/ice", pszPlanks, "vgui/steve/items/end_stone", "vgui/steve/items/obsidian",
+											"vgui/steve/items/mace", "vgui/steve/items/wind_charge" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Planks || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured
