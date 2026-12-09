@@ -1187,8 +1187,10 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 		return;
 	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
 	// Right click first: a left and right click in one command place before they swing, as the console commands did.
-	const bool bSecondary = (pPlayer->m_nButtons & IN_ATTACK2) != 0;
-	const bool bPrimary = (pPlayer->m_nButtons & IN_ATTACK) != 0;
+	// The losing team can't use items once the round is decided (same rule as CTFPlayer::CanAttack); reads as released buttons.
+	const bool bLoser = TFGameRules() && TFGameRules()->State_Get() == GR_STATE_TEAM_WIN && TFGameRules()->GetWinningTeam() != pPlayer->GetTeamNumber();
+	const bool bSecondary = !bLoser && (pPlayer->m_nButtons & IN_ATTACK2) != 0;
+	const bool bPrimary = !bLoser && (pPlayer->m_nButtons & IN_ATTACK) != 0;
 	if (bSecondary != w.bSecondary)
 		SteveButton(pPlayer, true, bSecondary);
 	if (bPrimary != w.bPrimary)
