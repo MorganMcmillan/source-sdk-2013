@@ -141,10 +141,9 @@ bool SteveMedieval()
 int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
 {
 	int n = 0;
-	if ( SteveMedieval() )	// no ranged weapon, TNT, rails or mobs (so no lead)
+	if ( SteveMedieval() )	// melee only: no blocks, ranged weapon, TNT, rails or mobs (so no lead)
 	{
 		pSlots[n++] = STEVE_HOTBAR_MELEE;
-		pSlots[n++] = STEVE_HOTBAR_BLOCK;
 		return n;
 	}
 	pSlots[n++] = STEVE_HOTBAR_RANGED;
