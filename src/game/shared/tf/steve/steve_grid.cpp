@@ -83,8 +83,8 @@ ConVar steve_cost_ladder("steve_cost_ladder", "2", FCVAR_REPLICATED | FCVAR_NOTI
 ConVar steve_cost_tnt("steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT.");
 ConVar steve_cost_ice("steve_cost_ice", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ice block.");
 ConVar steve_cost_planks("steve_cost_planks", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per planks block (crimson for RED, warped for BLU).");
-ConVar steve_cost_end_stone("steve_cost_end_stone", "10", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per end stone block.");
-ConVar steve_cost_obsidian("steve_cost_obsidian", "50", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per obsidian block.");
+ConVar steve_cost_end_stone("steve_cost_end_stone", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per end stone block.");
+ConVar steve_cost_obsidian("steve_cost_obsidian", "100", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per obsidian block.");
 
 IMPLEMENT_NETWORKCLASS_ALIASED(SteveGrid, DT_SteveGrid)
 
