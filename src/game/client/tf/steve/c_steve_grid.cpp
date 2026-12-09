@@ -2372,7 +2372,9 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	if ( bTaunting )
 	{
 		const float flTaunt = flNow - s_flTauntStart[iIndex];
-		pose.sneaking = flTaunt < STEVE_TAUNT_DURATION && fmodf( flTaunt, STEVE_TAUNT_CYCLE_TIME ) < STEVE_TAUNT_CYCLE_TIME * 0.5f;
+		// A held taunt (TAUNT_LONG) has no fixed length, so he keeps going until it ends.
+		const bool bLong = pPlayer->m_Shared.GetTauntIndex() == TAUNT_LONG;
+		pose.sneaking = ( bLong || flTaunt < STEVE_TAUNT_DURATION ) && fmodf( flTaunt, STEVE_TAUNT_CYCLE_TIME ) < STEVE_TAUNT_CYCLE_TIME * 0.5f;
 	}
 	else
 	{

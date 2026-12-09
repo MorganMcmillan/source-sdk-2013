@@ -11,7 +11,7 @@
 #endif
 
 // Steve's default taunt: he crouches and uncrouches this many times, each cycle taking this long
-// (half crouched, half standing). Purely a pose; his hull and view don't change.
+// (half crouched, half standing); a held taunt repeats until it ends. Purely a pose; his hull and view don't change.
 #define STEVE_TAUNT_CYCLES		4
 #define STEVE_TAUNT_CYCLE_TIME	0.3f
 #define STEVE_TAUNT_DURATION	( STEVE_TAUNT_CYCLES * STEVE_TAUNT_CYCLE_TIME )
