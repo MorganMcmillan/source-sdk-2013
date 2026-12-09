@@ -1190,14 +1190,8 @@ void CBaseDoor::StartBlocked( CBaseEntity *pOther )
 // Purpose: Called every frame when the door is blocked while opening or closing.
 // Input  : pOther - The blocking entity.
 //-----------------------------------------------------------------------------
-bool SteveShoveMobFromTrain( CBaseEntity *pOther, CBaseEntity *pTrain );	// steve_mob_server.cpp
-
 void CBaseDoor::Blocked( CBaseEntity *pOther )
 {
-	// Steve's mobs never hold a door open: they are shoved out of its way.
-	if ( SteveShoveMobFromTrain( pOther, this ) )
-		return;
-
 	// Hurt the blocker a little.
 	if ( m_flBlockDamage )
 	{
