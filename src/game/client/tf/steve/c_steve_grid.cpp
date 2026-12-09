@@ -23,6 +23,10 @@
 #include "cdll_int.h"
 #include "c_tf_player.h"
 #include "in_buttons.h"
+#include "prediction.h"
+#include "tf_gamerules.h"
+#include "steve/steve_items.h"
+#include "steve/tf_weapon_steve.h"
 #include "GameEventListener.h"
 #include "view.h"
 #include "filesystem.h"
@@ -912,6 +916,7 @@ void C_SteveFireballEntity::GetRenderBounds( Vector &mins, Vector &maxs )
 extern float SteveSwingProgress();
 extern float SteveSwingProgressOf( C_TFPlayer *pPlayer );
 extern int SteveDrawTicks();
+extern int SteveHeldSlot();
 ConVar steve_hand_scale( "steve_hand_scale", "32", FCVAR_ARCHIVE, "Source units per Minecraft block for Steve's first-person hand." );
 ConVar steve_leather_armor( "steve_leather_armor", "1", FCVAR_ARCHIVE, "Draw the team-coloured leather armour on Crafters wearing an account skin. 0 turns it off for everyone, whatever the two below say." );
 ConVar steve_leather_armor_team( "steve_leather_armor_team", "1", FCVAR_ARCHIVE, "Leather armour on account-skin Crafters on your team (needs steve_leather_armor 1)." );
@@ -1115,7 +1120,9 @@ public:
 	virtual bool worldSupportsWall( const steve::BlockPos &wallCell, steve::Direction face ) const OVERRIDE { return Steve_WorldSupportsWall( wallCell, face ); }
 	virtual bool canAfford( steve::BlockState state ) const OVERRIDE
 	{
-		return m_pPlayer->GetAmmoCount( TF_AMMO_METAL ) >= Steve_CostOf( state );
+		// Metal the predicted placements will take isn't off the networked count yet.
+		C_SteveGrid *pGrid = C_SteveGrid::Get();
+		return m_pPlayer->GetAmmoCount( TF_AMMO_METAL ) - ( pGrid ? pGrid->PredictedMetalSpend() : 0 ) >= Steve_CostOf( state );
 	}
 private:
 	C_TFPlayer *m_pPlayer;
@@ -1188,12 +1195,14 @@ static void SteveCellOutline( const steve::BlockPos &cell, const steve::Quad &tm
 	}
 }
 
-int C_StevePlaceGhost::DrawModel( int flags )
+// The cell (and the state that goes in) a right click would place the held block in right now, as far as the
+// client can tell: the server's checks through the shared helpers, except no-build zones. False for anything
+// that isn't a placed block, and for aiming at a rail, which a right click rides instead.
+static bool SteveClientPlacement( C_TFPlayer *pPlayer, steve::DyeColor color, steve::BlockPos &cell, steve::BlockState &state )
 {
-	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 	C_SteveGrid *pGrid = C_SteveGrid::Get();
-	if ( !steve_place_preview.GetBool() || !pGrid || !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
-		return 0;
+	if ( !pGrid )
+		return false;
 	steve::BlockType type;
 	steve::RailSlope slope = steve::RailSlope::Flat;
 	switch ( SteveHeldItem() )
@@ -1208,19 +1217,29 @@ int C_StevePlaceGhost::DrawModel( int flags )
 	case steve::HeldItem::Ladder: type = steve::BlockType::Ladder; break;
 	case steve::HeldItem::RailUp: type = steve::BlockType::Rail; slope = steve::RailSlope::Up; break;
 	case steve::HeldItem::RailDown: type = steve::BlockType::Rail; slope = steve::RailSlope::Down; break;
-	default: return 0;
+	default: return false;
 	}
 	// Right-clicking a rail with anything but rails rides it (steve_weapons_server.cpp), so nothing is placed.
 	steve::PlacementHit aim;
 	if ( type != steve::BlockType::Rail && !( pPlayer->m_nButtons & IN_DUCK ) && Steve_PointedAt( pPlayer, aim ) &&
 		 aim.layer == steve::PlacementHit::Layer::Grid && pGrid->Grid().getBlockState( aim.gridPos ).isRail() )
-		return 0;
+		return false;
 
-	steve::BlockState state = steve::stateForPlacement( type, steve::DyeColor::White );
+	state = steve::stateForPlacement( type, color );
 	CSteveClientPlacement world( pPlayer );
 	steve::PlacementHit used;
+	return Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope, &state ) == steve::PlaceResult::Placed;
+}
+
+int C_StevePlaceGhost::DrawModel( int flags )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	if ( !steve_place_preview.GetBool() || !pGrid || !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		return 0;
+	steve::BlockState state;
 	steve::BlockPos cell;
-	if ( Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope, &state ) != steve::PlaceResult::Placed )
+	if ( !SteveClientPlacement( pPlayer, steve::DyeColor::White, cell, state ) )
 		return 0;
 
 	std::vector< steve::Quad > block;
@@ -1235,6 +1254,126 @@ int C_StevePlaceGhost::DrawModel( int flags )
 }
 
 static C_StevePlaceGhost *s_pStevePlaceGhost = NULL;
+
+//-----------------------------------------------------------------------------
+// Prediction of Steve's clicks. His clicks are IN_ATTACK and IN_ATTACK2 in the usercmd, and the server runs them
+// in SteveServer_RunCommand (steve_weapons_server.cpp) once per command; this runs the same rules once per
+// predicted command (C_TFPlayer::PostThink), so what a click does shows and sounds at once and the server's
+// reply, a round trip later, only confirms it. Predicted: placing blocks, breaking blocks and the melee swing's
+// sound (the server leaves the owner out of that sound and the place sound, UsePredictionRules). Everything
+// else (arrows, pearls, fireballs, mobs, flint and steel, the deny sound) still waits for the server.
+//-----------------------------------------------------------------------------
+struct SteveClientCmd_t
+{
+	bool bPrimary, bSecondary;
+	float flNextPlace;			// right-click repeat
+	float flLastSwing;
+	bool bMining;
+	steve::BlockPos mineCell;
+	float flMineProgress;
+	float flNextMineTick;		// Minecraft mines once per 20 Hz tick
+	float flMineDelayUntil;		// and waits 5 ticks after a block breaks
+};
+static SteveClientCmd_t s_SteveCmd;
+
+static void SteveClientSound( const char *pszSound, const Vector &vecOrigin )
+{
+	CLocalPlayerFilter filter;
+	EmitSound_t params;
+	params.m_pSoundName = pszSound;
+	params.m_pOrigin = &vecOrigin;
+	C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, params );
+}
+
+static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c )
+{
+	steve::BlockPos cell;
+	steve::BlockState state;
+	if ( SteveClientPlacement( pPlayer, SteveTeamColor( pPlayer->GetTeamNumber() ), cell, state ) )
+	{
+		pGrid->PredictBlock( cell, state );
+		SteveClientSound( SteveBlockPlaceSound( state ), SteveCellCenter( cell ) );
+	}
+	c.flNextPlace = gpGlobals->curtime + 0.1f;	// as the server's repeat
+}
+
+// SteveMineStep: the block aimed at takes steve::miningProgressPerTick each tick, on top of the damage the server
+// has told us it already has.
+static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c )
+{
+	if ( gpGlobals->curtime < c.flNextMineTick )
+		return;
+	c.flNextMineTick = gpGlobals->curtime + STEVE_TICK_INTERVAL;
+	steve::PlacementHit aim;
+	if ( !Steve_PointedAt( pPlayer, aim ) || aim.layer != steve::PlacementHit::Layer::Grid )
+	{
+		c.bMining = false;
+		return;
+	}
+	const steve::BlockState state = pGrid->Grid().getBlockState( aim.gridPos );
+	if ( state.isAir() )
+	{
+		c.bMining = false;
+		return;
+	}
+	if ( gpGlobals->curtime < c.flMineDelayUntil )
+		return;
+	if ( !c.bMining || !( c.mineCell == aim.gridPos ) )
+	{
+		c.bMining = true;
+		c.mineCell = aim.gridPos;
+		const std::map< steve::BlockPos, float, SteveBlockLess >::const_iterator it = s_BlockDamage.find( aim.gridPos );
+		// The server rounds the damage it sends up to a percent; don't break the block a tick early for that.
+		c.flMineProgress = it != s_BlockDamage.end() ? MAX( 0.0f, it->second - 0.01f ) : 0.0f;
+	}
+	c.flMineProgress += steve::miningProgressPerTick( state );
+	if ( c.flMineProgress >= 1.0f )
+	{
+		pGrid->PredictBlock( aim.gridPos, steve::BlockState::air() );
+		c.bMining = false;
+		c.flMineDelayUntil = gpGlobals->curtime + 5 * STEVE_TICK_INTERVAL;
+	}
+}
+
+void SteveClient_RunCommand( C_TFPlayer *pPlayer )
+{
+	static ConVarRef cl_predictweapons( "cl_predictweapons" );
+	if ( !pPlayer->IsLocalPlayer() || !prediction->IsFirstTimePredicted() )
+		return;
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	if ( !pGrid || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || !cl_predictweapons.GetBool() )
+	{
+		s_SteveCmd = SteveClientCmd_t();
+		return;
+	}
+	SteveClientCmd_t &c = s_SteveCmd;
+	// The losing team can't use items once the round is decided; the server reads that as released buttons.
+	const bool bLoser = TFGameRules() && TFGameRules()->State_Get() == GR_STATE_TEAM_WIN && TFGameRules()->GetWinningTeam() != pPlayer->GetTeamNumber();
+	const bool bSecondary = !bLoser && ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0;
+	const bool bPrimary = !bLoser && ( pPlayer->m_nButtons & IN_ATTACK ) != 0;
+	const steve::MeleeTool *pTool = SteveMeleeTool( SteveHotbarKind( pPlayer, SteveHeldSlot() ) );
+
+	// Right click first, as the server does. A press places at once, then it repeats while held.
+	if ( bSecondary && ( !c.bSecondary || gpGlobals->curtime >= c.flNextPlace ) )
+		SteveClientPlace( pPlayer, pGrid, c );
+	c.bSecondary = bSecondary;
+
+	if ( pTool )
+	{
+		// Every melee item swings (SteveSwordSwing): on the press, then again each time its recharge is over.
+		const float flRecharge = 20.0f / pTool->attackSpeed * STEVE_TICK_INTERVAL;
+		if ( bPrimary && ( !c.bPrimary || gpGlobals->curtime - c.flLastSwing >= flRecharge ) )
+		{
+			c.flLastSwing = gpGlobals->curtime;
+			SteveClientSound( "Steve.entity.player.attack.strong", pPlayer->EyePosition() );
+		}
+	}
+	else if ( bPrimary )
+		SteveClientMine( pPlayer, pGrid, c );
+	else
+		c.bMining = false;
+	c.bPrimary = bPrimary;
+}
 
 static C_SteveHandEntity *s_pSteveHand = NULL;
 

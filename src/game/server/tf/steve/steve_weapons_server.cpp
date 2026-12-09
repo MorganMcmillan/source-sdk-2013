@@ -1190,7 +1190,12 @@ static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	trace_t tr;
 	CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
 	UTIL_TraceHull(start, end, -ext, ext, MASK_SOLID, &filter, &tr);
-	pPlayer->EmitSound("Steve.entity.player.attack.strong");
+	{
+		// The swinger's client plays this itself (c_steve_grid.cpp SteveClient_RunCommand); UsePredictionRules leaves them out.
+		CPASAttenuationFilter swingFilter(pPlayer, "Steve.entity.player.attack.strong");
+		swingFilter.UsePredictionRules();
+		pPlayer->EmitSound(swingFilter, pPlayer->entindex(), "Steve.entity.player.attack.strong");
+	}
 	if (!tr.m_pEnt || tr.m_pEnt->IsWorld())
 		return;
 

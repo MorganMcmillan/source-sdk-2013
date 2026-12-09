@@ -112,6 +112,7 @@ public:
 	void    StopViewModelParticles( C_BaseEntity *pParticleEnt );
 
 	virtual void PreThink( void );
+	virtual void PostThink( void );	// Steve's clicks, per predicted usercmd (steve/c_steve_grid.cpp)
 	virtual void ClientThink();
 
 	void	UpdateTimers();

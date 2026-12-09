@@ -94,4 +94,21 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color );
 // Wool colour for a TF team.
 steve::DyeColor SteveTeamColor( int iTeam );
 
+// The sound a block makes when it's placed. Shared: the server plays it, and the owner's client plays it
+// itself when it predicts the placement.
+inline const char *SteveBlockPlaceSound( steve::BlockState s )
+{
+	switch ( s.type() )
+	{
+	case steve::BlockType::Rail: return "Steve.block.metal.place";
+	case steve::BlockType::Ladder: return "Steve.block.ladder.place";
+	case steve::BlockType::Tnt: return "Steve.block.grass.place";
+	case steve::BlockType::Ice: return "Steve.block.glass.place";
+	case steve::BlockType::Planks: return "Steve.block.wood.place";
+	case steve::BlockType::EndStone:
+	case steve::BlockType::Obsidian: return "Steve.block.stone.place";
+	default: return "Steve.block.wool.place";
+	}
+}
+
 #endif // STEVE_SHARED_H

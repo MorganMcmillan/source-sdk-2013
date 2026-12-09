@@ -99,7 +99,9 @@ static inline Vector SteveVecToSource( const steve::Vec3d &v )
 	return Vector( (float)v.x, -(float)v.z, (float)v.y );
 }
 
-static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPitch = PITCH_NORM )
+// bPredicted: the sound is the result of the owner's own click, which their client plays itself (c_steve_grid.cpp
+// SteveClient_RunCommand), so the owner is left out. Only in effect while their usercmd runs.
+static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPitch = PITCH_NORM, bool bPredicted = false )
 {
 	if ( soundemitterbase->GetSoundIndex( pszSound ) == -1 )
 	{
@@ -107,6 +109,8 @@ static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPit
 		return;
 	}
 	CPASAttenuationFilter filter( vecPos, pszSound );
+	if ( bPredicted )
+		filter.UsePredictionRules();
 	EmitSound_t ep;
 	ep.m_pSoundName = pszSound;
 	ep.m_pOrigin = &vecPos;
@@ -130,21 +134,6 @@ static const char *BreakSound( steve::BlockState s )
 	case steve::BlockType::EndStone:
 	case steve::BlockType::Obsidian: return "Steve.block.stone.break";
 	default: return "Steve.block.wool.break";
-	}
-}
-
-static const char *PlaceSound( steve::BlockState s )
-{
-	switch ( s.type() )
-	{
-	case steve::BlockType::Rail: return "Steve.block.metal.place";
-	case steve::BlockType::Ladder: return "Steve.block.ladder.place";
-	case steve::BlockType::Tnt: return "Steve.block.grass.place";
-	case steve::BlockType::Ice: return "Steve.block.glass.place";
-	case steve::BlockType::Planks: return "Steve.block.wood.place";
-	case steve::BlockType::EndStone:
-	case steve::BlockType::Obsidian: return "Steve.block.stone.place";
-	default: return "Steve.block.wool.place";
 	}
 }
 
@@ -1041,7 +1030,7 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 	}
 
 	pPlayer->RemoveAmmo( Steve_CostOf( state ), TF_AMMO_METAL );
-	PlaySteveSound( PlaceSound( state ), SteveCellCenter( placed ) );
+	PlaySteveSound( SteveBlockPlaceSound( state ), SteveCellCenter( placed ), PITCH_NORM, true );
 	return true;
 }
 

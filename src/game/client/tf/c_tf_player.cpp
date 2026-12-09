@@ -6053,6 +6053,14 @@ void C_TFPlayer::PreThink( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+extern void SteveClient_RunCommand( C_TFPlayer *pPlayer );	// steve/c_steve_grid.cpp
+
+void C_TFPlayer::PostThink( void )
+{
+	BaseClass::PostThink();
+	SteveClient_RunCommand( this );
+}
+
 void C_TFPlayer::ClientThink()
 {
 	// Pass on through to the base class.
