@@ -1187,8 +1187,9 @@ static bool SteveProjPredictedEnds( C_BaseEntity *pShot, double flPredictedAt, b
 	return flAge > 25.0;
 }
 
+// False if the shot has just been released (don't touch it again).
 template < class T >
-static void SteveProjClientThink( T *pShot, SteveProjType_t type, int iKind, const SteveProjState_t &net )
+static bool SteveProjClientThink( T *pShot, SteveProjType_t type, int iKind, const SteveProjState_t &net )
 {
 	float flElapsed = -1.0f;
 	if ( pShot->m_bPredicted )
@@ -1196,17 +1197,18 @@ static void SteveProjClientThink( T *pShot, SteveProjType_t type, int iKind, con
 		if ( SteveProjPredictedEnds( pShot, pShot->m_flPredictedAt, pShot->m_bHadTwin, pShot->m_hTwin ) )
 		{
 			pShot->Release();
-			return;
+			return false;
 		}
 		flElapsed = (float)( Plat_FloatTime() - pShot->m_flPredictedAt );
 	}
 	else if ( pShot->m_bHiddenTwin )
-		return;	// it's drawn by the predicted copy
+		return true;	// it's drawn by the predicted copy
 	Vector vecOrigin;
 	if ( SteveProjOrigin( type, pShot->m_pClientSim, net, pShot->m_flSimTime, pShot->m_bSimStopped, flElapsed, vecOrigin ) )
 		pShot->SetAbsOrigin( vecOrigin );
 	if ( pShot->m_bPredicted )
 		SteveProjCheckBurst( pShot, type, iKind, flElapsed );
+	return true;
 }
 
 // The server's copy has arrived: hide it if its shooter flew his own.
@@ -1236,7 +1238,8 @@ void C_SteveArrowEntity::OnDataChanged( DataUpdateType_t updateType )
 
 void C_SteveArrowEntity::ClientThink()
 {
-	SteveProjClientThink( this, STEVE_PROJ_ARROW, 0, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
+	if ( !SteveProjClientThink( this, STEVE_PROJ_ARROW, 0, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) ) )
+		return;
 	if ( m_bPredicted && m_pClientSim )
 	{
 		// ArrowRenderer's yaw and pitch from its motion (a networked arrow's come from the server).
@@ -2103,7 +2106,7 @@ static void SteveClientApplyEffects( C_TFPlayer *pPlayer )
 
 void SteveClient_RunCommand( C_TFPlayer *pPlayer )
 {
-	if ( !pPlayer->IsLocalPlayer() )
+	if ( !pPlayer->IsLocalPlayer() || !pPlayer->GetCurrentUserCommand() )
 		return;
 	SteveClientClicks( pPlayer );
 	SteveClientApplyEffects( pPlayer );

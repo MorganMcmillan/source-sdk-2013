@@ -1531,8 +1531,10 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
 	if (w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 20.0f / SteveHeldMeleeTool(pPlayer, w).attackSpeed * STEVE_TICK_INTERVAL)
 		SteveSwordSwing(pPlayer, w);
+	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= w.flNextPlace)
+		StevePlaceSlot(pPlayer, w);
 
-	// The bursts of his shots that land at the end of this command (his client applies them in its run of it).
+	// The bursts of his shots that land at the end of this command (his client applies them in its run of it, after its clicks).
 	CUtlVector<SteveSelfEffect_t> &effects = s_SelfEffects[pPlayer->entindex()];
 	for (int i = 0; i < effects.Count();)
 	{
@@ -1553,8 +1555,6 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 		}
 		effects.Remove(i);
 	}
-	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= w.flNextPlace)
-		StevePlaceSlot(pPlayer, w);
 }
 
 //-----------------------------------------------------------------------------
