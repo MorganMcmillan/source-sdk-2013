@@ -643,6 +643,10 @@ struct SteveBlockLess
 	}
 };
 static std::map< steve::BlockPos, float, SteveBlockLess > s_BlockDamage;
+// The block Steve is mining in his own prediction (SteveClientMine): its crack is drawn from that, not from the
+// server's older figure.
+static bool s_bSteveMining = false;
+static steve::BlockPos s_SteveMineCell;
 
 static void SteveClearBlockDamage()
 {
@@ -661,7 +665,7 @@ void __MsgFunc_SteveDamage( bf_read &msg )
 		const float f = msg.ReadByte() / 100.0f;
 		if ( f <= 0.0f )
 			s_BlockDamage.erase( pos );
-		else
+		else if ( !( s_bSteveMining && pos == s_SteveMineCell && f < s_BlockDamage[pos] ) )
 			s_BlockDamage[pos] = f;
 	}
 }
@@ -1270,21 +1274,39 @@ struct SteveClientCmd_t
 	bool bPrimary, bSecondary;
 	float flNextPlace;			// right-click repeat
 	float flLastSwing;
+	float flDrawStart;			// bow / crossbow draw start, 0 when not drawing
+	bool bCrossbowSpent;		// the loaded crossbow was fired here and the server hasn't said so yet
+	float flNextThrow;			// pearls, fireballs and wind charges have a cooldown
 	bool bMining;
 	steve::BlockPos mineCell;
+	steve::BlockState mineState;
 	float flMineProgress;
 	float flNextMineTick;		// Minecraft mines once per 20 Hz tick
 	float flMineDelayUntil;		// and waits 5 ticks after a block breaks
 };
 static SteveClientCmd_t s_SteveCmd;
 
-static void SteveClientSound( const char *pszSound, const Vector &vecOrigin )
+// flPitch: 1 as recorded, 0 the soundscript's own.
+static void SteveClientSound( const char *pszSound, const Vector &vecOrigin, float flPitch = 0.0f )
 {
 	CLocalPlayerFilter filter;
 	EmitSound_t params;
 	params.m_pSoundName = pszSound;
 	params.m_pOrigin = &vecOrigin;
+	if ( flPitch > 0.0f )
+	{
+		params.m_nPitch = clamp( (int)( flPitch * 100.0f + 0.5f ), 1, 255 );
+		params.m_nFlags |= SND_CHANGE_PITCH;
+	}
 	C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, params );
+}
+
+// Right-clicking a rail rides its cart (the server does that), whatever else is held, unless crouched.
+static bool SteveClientAimsRail( C_TFPlayer *pPlayer, C_SteveGrid *pGrid )
+{
+	steve::PlacementHit aim;
+	return !( pPlayer->m_nButtons & IN_DUCK ) && Steve_PointedAt( pPlayer, aim ) &&
+		   aim.layer == steve::PlacementHit::Layer::Grid && pGrid->Grid().getBlockState( aim.gridPos ).isRail();
 }
 
 static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c )
@@ -1299,13 +1321,70 @@ static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClie
 	c.flNextPlace = gpGlobals->curtime + 0.1f;	// as the server's repeat
 }
 
+// A right click that isn't a block: what SteveSecondaryDown does for the bow, crossbow, pearls, fireballs and wind
+// charges, as far as the sound goes (the projectile itself is the server's).
+static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c, steve::HeldItem item )
+{
+	if ( SteveClientAimsRail( pPlayer, pGrid ) )
+		return;
+	const Vector eye = pPlayer->EyePosition();
+	const char *pszThrow = NULL;
+	int iAmmo = 0;
+	switch ( item )
+	{
+	case steve::HeldItem::Crossbow:
+		if ( pPlayer->IsSteveCrossbowLoaded() )
+		{
+			if ( !c.bCrossbowSpent )
+				SteveClientSound( "Steve.item.crossbow.shoot", eye, 1.0f );
+			c.bCrossbowSpent = true;
+			return;
+		}
+		// fall through: an unloaded crossbow draws like a bow
+	case steve::HeldItem::Bow:
+		c.flDrawStart = gpGlobals->curtime;
+		return;
+	case steve::HeldItem::EnderPearl:	pszThrow = "Steve.entity.ender_pearl.throw"; iAmmo = TF_AMMO_GRENADES1; break;	// steve_weapons_server.cpp STEVE_AMMO_PEARLS
+	case steve::HeldItem::FireCharge:	pszThrow = "Steve.entity.ghast.shoot"; iAmmo = TF_AMMO_GRENADES2; break;		// STEVE_AMMO_FIREBALLS
+	case steve::HeldItem::WindCharge:	pszThrow = "Steve.entity.wind_charge.throw"; iAmmo = TF_AMMO_GRENADES2; break;
+	default: return;
+	}
+	if ( gpGlobals->curtime < c.flNextThrow || pPlayer->GetAmmoCount( iAmmo ) < 1 )
+		return;
+	// The cooldown the server told us the held slot has (the networked length follows its convar).
+	const float flLength = pPlayer->GetSteveCooldownLength( SteveHeldSlot() );
+	c.flNextThrow = gpGlobals->curtime + ( flLength > 0.0f ? flLength : 0.5f );
+	SteveClientSound( pszThrow, eye );
+}
+
+// Letting go of a drawn bow shoots it (SteveBowUp).
+static void SteveClientSecondaryUp( C_TFPlayer *pPlayer, SteveClientCmd_t &c, steve::HeldItem item )
+{
+	if ( c.flDrawStart <= 0.0f )
+		return;
+	const int ticks = (int)( ( gpGlobals->curtime - c.flDrawStart ) / STEVE_TICK_INTERVAL );
+	c.flDrawStart = 0.0f;
+	if ( item != steve::HeldItem::Bow || pPlayer->GetAmmoCount( TF_AMMO_PRIMARY ) < 1 )
+		return;
+	const float flPower = steve::bowPowerForTime( ticks );
+	if ( steve::bowCanFire( flPower ) )	// BowItem.releaseUsing's pitch: 1 / (random * 0.4 + 1.2) + power * 0.5
+		SteveClientSound( "Steve.entity.arrow.shoot", pPlayer->EyePosition(), 1.0f / ( RandomFloat( 0.0f, 1.0f ) * 0.4f + 1.2f ) + flPower * 0.5f );
+}
+
 // SteveMineStep: the block aimed at takes steve::miningProgressPerTick each tick, on top of the damage the server
-// has told us it already has.
+// has told us it already has. The crack follows at once, and the block goes (with its sound) when it's full.
 static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c )
 {
 	if ( gpGlobals->curtime < c.flNextMineTick )
 		return;
 	c.flNextMineTick = gpGlobals->curtime + STEVE_TICK_INTERVAL;
+	// The server broke it first (our progress was behind): it left us out of the sound, so play it now.
+	if ( c.bMining && pGrid->Grid().getBlockState( c.mineCell ).isAir() )
+	{
+		SteveClientSound( SteveBlockBreakSound( c.mineState ), SteveCellCenter( c.mineCell ) );
+		c.bMining = false;
+		c.flMineDelayUntil = gpGlobals->curtime + 5 * STEVE_TICK_INTERVAL;
+	}
 	steve::PlacementHit aim;
 	if ( !Steve_PointedAt( pPlayer, aim ) || aim.layer != steve::PlacementHit::Layer::Grid )
 	{
@@ -1324,6 +1403,7 @@ static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClien
 	{
 		c.bMining = true;
 		c.mineCell = aim.gridPos;
+		c.mineState = state;
 		const std::map< steve::BlockPos, float, SteveBlockLess >::const_iterator it = s_BlockDamage.find( aim.gridPos );
 		// The server rounds the damage it sends up to a percent; don't break the block a tick early for that.
 		c.flMineProgress = it != s_BlockDamage.end() ? MAX( 0.0f, it->second - 0.01f ) : 0.0f;
@@ -1331,10 +1411,14 @@ static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClien
 	c.flMineProgress += steve::miningProgressPerTick( state );
 	if ( c.flMineProgress >= 1.0f )
 	{
+		SteveClientSound( SteveBlockBreakSound( state ), SteveCellCenter( aim.gridPos ) );
 		pGrid->PredictBlock( aim.gridPos, steve::BlockState::air() );
+		s_BlockDamage.erase( aim.gridPos );
 		c.bMining = false;
 		c.flMineDelayUntil = gpGlobals->curtime + 5 * STEVE_TICK_INTERVAL;
 	}
+	else
+		s_BlockDamage[ aim.gridPos ] = MAX( s_BlockDamage[ aim.gridPos ], c.flMineProgress );
 }
 
 void SteveClient_RunCommand( C_TFPlayer *pPlayer )
@@ -1346,6 +1430,7 @@ void SteveClient_RunCommand( C_TFPlayer *pPlayer )
 	if ( !pGrid || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || !cl_predictweapons.GetBool() )
 	{
 		s_SteveCmd = SteveClientCmd_t();
+		s_bSteveMining = false;
 		return;
 	}
 	SteveClientCmd_t &c = s_SteveCmd;
@@ -1353,9 +1438,16 @@ void SteveClient_RunCommand( C_TFPlayer *pPlayer )
 	const bool bLoser = TFGameRules() && TFGameRules()->State_Get() == GR_STATE_TEAM_WIN && TFGameRules()->GetWinningTeam() != pPlayer->GetTeamNumber();
 	const bool bSecondary = !bLoser && ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0;
 	const bool bPrimary = !bLoser && ( pPlayer->m_nButtons & IN_ATTACK ) != 0;
+	const steve::HeldItem item = SteveHeldItem();
 	const steve::MeleeTool *pTool = SteveMeleeTool( SteveHotbarKind( pPlayer, SteveHeldSlot() ) );
+	if ( !pPlayer->IsSteveCrossbowLoaded() )
+		c.bCrossbowSpent = false;
 
-	// Right click first, as the server does. A press places at once, then it repeats while held.
+	// Right click first, as the server does. A press acts at once; placing then repeats while held.
+	if ( bSecondary && !c.bSecondary )
+		SteveClientSecondaryDown( pPlayer, pGrid, c, item );
+	else if ( !bSecondary && c.bSecondary )
+		SteveClientSecondaryUp( pPlayer, c, item );
 	if ( bSecondary && ( !c.bSecondary || gpGlobals->curtime >= c.flNextPlace ) )
 		SteveClientPlace( pPlayer, pGrid, c );
 	c.bSecondary = bSecondary;
@@ -1369,12 +1461,15 @@ void SteveClient_RunCommand( C_TFPlayer *pPlayer )
 			c.flLastSwing = gpGlobals->curtime;
 			SteveClientSound( "Steve.entity.player.attack.strong", pPlayer->EyePosition() );
 		}
+		c.bMining = false;
 	}
 	else if ( bPrimary )
 		SteveClientMine( pPlayer, pGrid, c );
 	else
 		c.bMining = false;
 	c.bPrimary = bPrimary;
+	s_bSteveMining = c.bMining;
+	s_SteveMineCell = c.mineCell;
 }
 
 static C_SteveHandEntity *s_pSteveHand = NULL;

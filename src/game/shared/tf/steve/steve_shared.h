@@ -94,6 +94,22 @@ const char *SteveMaterialName( steve::Texture texture, steve::DyeColor color );
 // Wool colour for a TF team.
 steve::DyeColor SteveTeamColor( int iTeam );
 
+// The sound a block makes when it's broken.
+inline const char *SteveBlockBreakSound( steve::BlockState s )
+{
+	switch ( s.type() )
+	{
+	case steve::BlockType::Rail: return "Steve.block.metal.break";
+	case steve::BlockType::Ladder: return "Steve.block.ladder.break";
+	case steve::BlockType::Tnt: return "Steve.block.grass.break";
+	case steve::BlockType::Ice: return "Steve.block.glass.break";
+	case steve::BlockType::Planks: return "Steve.block.wood.break";
+	case steve::BlockType::EndStone:
+	case steve::BlockType::Obsidian: return "Steve.block.stone.break";
+	default: return "Steve.block.wool.break";
+	}
+}
+
 // The sound a block makes when it's placed. Shared: the server plays it, and the owner's client plays it
 // itself when it predicts the placement.
 inline const char *SteveBlockPlaceSound( steve::BlockState s )

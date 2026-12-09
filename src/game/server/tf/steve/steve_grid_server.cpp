@@ -108,9 +108,20 @@ static inline Vector SteveVecToSource( const steve::Vec3d &v )
 	return Vector( (float)v.x, -(float)v.z, (float)v.y );
 }
 
+// The player whose mining is breaking s_MinedCell right now (set around the damage call in steve_weapons_server.cpp).
+// Their client breaks the block in its own prediction and plays the sound, so the server leaves them out of it.
+static CBasePlayer *s_pMiner = NULL;
+static steve::BlockPos s_MinedCell;
+void SteveServer_SetMiner( CBasePlayer *pPlayer, const steve::BlockPos &cell )
+{
+	s_pMiner = pPlayer;
+	s_MinedCell = cell;
+}
+
 // bPredicted: the sound is the result of the owner's own click, which their client plays itself (c_steve_grid.cpp
 // SteveClient_RunCommand), so the owner is left out. Only in effect while their usercmd runs.
-static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPitch = PITCH_NORM, bool bPredicted = false )
+// pExclude: a player left out of it, when their client plays it itself (a block they mined, see SteveServer_SetMiner).
+static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPitch = PITCH_NORM, bool bPredicted = false, CBasePlayer *pExclude = NULL )
 {
 	if ( soundemitterbase->GetSoundIndex( pszSound ) == -1 )
 	{
@@ -120,6 +131,8 @@ static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPit
 	CPASAttenuationFilter filter( vecPos, pszSound );
 	if ( bPredicted )
 		filter.UsePredictionRules();
+	if ( pExclude && pExclude->IsPredictingWeapons() )
+		filter.RemoveRecipient( pExclude );
 	EmitSound_t ep;
 	ep.m_pSoundName = pszSound;
 	ep.m_pOrigin = &vecPos;
@@ -131,20 +144,7 @@ static void PlaySteveSound( const char *pszSound, const Vector &vecPos, int iPit
 	CBaseEntity::EmitSound( filter, 0, ep );	// entity 0 places it at ep.m_pOrigin; the grid entity sits at the world origin, so its index put every sound there
 }
 
-static const char *BreakSound( steve::BlockState s )
-{
-	switch ( s.type() )
-	{
-	case steve::BlockType::Rail: return "Steve.block.metal.break";
-	case steve::BlockType::Ladder: return "Steve.block.ladder.break";
-	case steve::BlockType::Tnt: return "Steve.block.grass.break";
-	case steve::BlockType::Ice: return "Steve.block.glass.break";
-	case steve::BlockType::Planks: return "Steve.block.wood.break";
-	case steve::BlockType::EndStone:
-	case steve::BlockType::Obsidian: return "Steve.block.stone.break";
-	default: return "Steve.block.wool.break";
-	}
-}
+static const char *BreakSound( steve::BlockState s ) { return SteveBlockBreakSound( s ); }
 
 static void PlayerBox( CBasePlayer *pPlayer, Vector &mins, Vector &maxs )
 {
@@ -413,7 +413,9 @@ public:
 		{
 		case steve::WorldEventType::TntPrimed: PlaySteveSound( "Steve.entity.tnt.primed", pos ); break;
 		case steve::WorldEventType::Explosion: PlaySteveSound( "Steve.entity.generic.explode", pos ); break;
-		case steve::WorldEventType::BlockDestroyed: PlaySteveSound( BreakSound( e.state ), pos ); break;
+		case steve::WorldEventType::BlockDestroyed:
+			PlaySteveSound( BreakSound( e.state ), pos, PITCH_NORM, false, e.block == s_MinedCell ? s_pMiner : NULL );
+			break;
 		default: break;
 		}
 	}

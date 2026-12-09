@@ -50,6 +50,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+extern void SteveServer_SetMiner(CBasePlayer *pPlayer, const steve::BlockPos &cell);
 extern bool SteveServer_Place(CTFPlayer *pPlayer, const char *pszType);
 extern bool SteveServer_Ignite(CTFPlayer *pPlayer);
 extern bool SteveServer_RideRail(CTFPlayer *pPlayer);
@@ -934,13 +935,19 @@ CON_COMMAND(steve_select, "steve_select <1-8>: the hotbar slot the client is hol
 }
 
 // A Minecraft sound at a pitch (1 = as recorded), heard by everyone near the player.
-static void StevePitchedSound(CTFPlayer *pPlayer, const char *pszSound, float flPitch)
+// bPredicted: the shooter's client plays this itself (c_steve_grid.cpp SteveClient_RunCommand), so they're left out.
+static void StevePitchedSound(CTFPlayer *pPlayer, const char *pszSound, float flPitch, bool bPredicted = false)
 {
 	CPASAttenuationFilter filter(pPlayer, pszSound);
+	if (bPredicted)
+		filter.UsePredictionRules();
 	EmitSound_t ep;
 	ep.m_pSoundName = pszSound;
-	ep.m_nPitch = clamp((int)(flPitch * 100.0f + 0.5f), 1, 255);
-	ep.m_nFlags |= SND_CHANGE_PITCH;
+	if (flPitch > 0.0f) // 0: the soundscript's own pitch
+	{
+		ep.m_nPitch = clamp((int)(flPitch * 100.0f + 0.5f), 1, 255);
+		ep.m_nFlags |= SND_CHANGE_PITCH;
+	}
 	CBaseEntity::EmitSound(filter, pPlayer->entindex(), ep);
 }
 
@@ -968,11 +975,11 @@ static void SteveShootArrows(CTFPlayer *pPlayer, float flVelocity, bool bCrit, d
 		const bool bHigh = rand.nextBoolean();
 		for (int i = 0; i < nArrows; ++i)
 			StevePitchedSound(pPlayer, "Steve.item.crossbow.shoot",
-							  i == 0 ? 1.0f : 1.0f / (rand.nextFloat() * 0.5f + 1.8f) + ((i == 1) == bHigh ? 0.63f : 0.43f));
+							  i == 0 ? 1.0f : 1.0f / (rand.nextFloat() * 0.5f + 1.8f) + ((i == 1) == bHigh ? 0.63f : 0.43f), true);
 		return;
 	}
 	// BowItem.releaseUsing: pitch 1 / (random * 0.4 + 1.2) + power * 0.5, so a fuller draw sounds higher.
-	StevePitchedSound(pPlayer, "Steve.entity.arrow.shoot", 1.0f / (rand.nextFloat() * 0.4f + 1.2f) + flPower * 0.5f);
+	StevePitchedSound(pPlayer, "Steve.entity.arrow.shoot", 1.0f / (rand.nextFloat() * 0.4f + 1.2f) + flPower * 0.5f, true);
 }
 
 // The bow has its own arrows (primary ammo); the crossbow has its own bolts (secondary ammo),
@@ -1024,7 +1031,7 @@ static void StevePearlThrow(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	if (gpGlobals->curtime < w.flNextPearl || !SteveSpendAmmo(pPlayer, STEVE_AMMO_PEARLS, "Out of ender pearls"))
 		return;
 	w.flNextPearl = gpGlobals->curtime + steve_pearl_cooldown.GetFloat();
-	pPlayer->EmitSound("Steve.entity.ender_pearl.throw");
+	StevePitchedSound(pPlayer, "Steve.entity.ender_pearl.throw", 0.0f, true);
 	CSteveEnderPearlEntity::Throw(pPlayer);
 }
 
@@ -1034,7 +1041,7 @@ static void SteveFireballShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	if (gpGlobals->curtime < w.flNextFireball || !SteveSpendAmmo(pPlayer, STEVE_AMMO_FIREBALLS, "Out of fireballs"))
 		return;
 	w.flNextFireball = gpGlobals->curtime + steve_fireball_cooldown.GetFloat();
-	pPlayer->EmitSound("Steve.entity.ghast.shoot");
+	StevePitchedSound(pPlayer, "Steve.entity.ghast.shoot", 0.0f, true);
 	CSteveFireballEntity::Launch(pPlayer);
 }
 
@@ -1044,7 +1051,7 @@ static void SteveWindChargeShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	if (gpGlobals->curtime < w.flNextWindCharge || !SteveSpendAmmo(pPlayer, STEVE_AMMO_FIREBALLS, "Out of wind charges"))
 		return;
 	w.flNextWindCharge = gpGlobals->curtime + steve_wind_charge_cooldown.GetFloat();
-	pPlayer->EmitSound("Steve.entity.wind_charge.throw");
+	StevePitchedSound(pPlayer, "Steve.entity.wind_charge.throw", 0.0f, true);
 	CSteveFireballEntity::LaunchWindCharge(pPlayer);
 }
 
@@ -1371,7 +1378,10 @@ static void SteveMineStep(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	// Mining deals damage like any other source, so progress is kept on the block when mining stops
 	// (and carries over to other players' damage). A full mining job is one block's worth of health.
 	const float flDamage = steve::miningProgressPerTick(state) * pGrid->World().maxHealthOf(cell);
-	if (pGrid->World().damageBlock(cell, flDamage, pPlayer->GetTeamNumber()))
+	SteveServer_SetMiner(pPlayer, cell); // the miner's client plays the break sound itself
+	const bool bBroken = pGrid->World().damageBlock(cell, flDamage, pPlayer->GetTeamNumber());
+	SteveServer_SetMiner(NULL, cell);
+	if (bBroken)
 	{
 		w.bMining = false;
 		w.flMineDelayUntil = gpGlobals->curtime + 5 * STEVE_TICK_INTERVAL;
