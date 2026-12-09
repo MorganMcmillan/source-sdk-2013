@@ -22,8 +22,10 @@
 #include "tier0/valve_minmax_on.h"
 #include "steve/steve_hull.h"
 #include "tf_classdata.h"
+#include "steve/steve_mob.h"
 
 extern ConVar steve_wind_speed, steve_wind_charge_knockback_scale, steve_fireball_damage_scale, steve_fireball_radius;	// steve_grid.cpp
+extern ConVar steve_mob_max_hull_height, steve_mob_max_hull, steve_mob_spawn_reach;
 
 struct SteveShot_t
 {
@@ -300,6 +302,108 @@ inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t 
 	default:
 		return false;
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Where a spawn egg puts a mob. The server places the mob there (steve_mob_server.cpp SteveServer_UseSpawnEgg, which
+// goes on to check the nav mesh and no-build zones) and the Crafter's client shows it there at once.
+//-----------------------------------------------------------------------------
+// The height a mob moves (and spawns) with: its Minecraft height, capped by steve_mob_max_hull_height.
+inline float SteveMobMoveHeight( steve::MobType type )
+{
+	return MIN( steve::mobStats( type ).height, steve_mob_max_hull_height.GetFloat() ) * STEVE_BLOCK_HU;
+}
+
+// Half the width a mob moves (and spawns) with: its Minecraft width, capped by steve_mob_max_hull.
+inline float SteveMobMoveHalfWidth( steve::MobType type )
+{
+	return MIN( steve::mobStats( type ).width, steve_mob_max_hull.GetFloat() ) * 0.5f * STEVE_BLOCK_HU;
+}
+
+// The spot, or false with why not in szFail. flReach is in blocks.
+inline bool SteveMobSpawnSite( CBasePlayer *pPlayer, steve::MobType type, float flReach, Vector &vecPos, char *szFail, int nFail )
+{
+	Vector vecFwd;
+	AngleVectors( pPlayer->EyeAngles(), &vecFwd );
+	const Vector vecStart = pPlayer->EyePosition();
+	trace_t tr;
+	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
+	UTIL_TraceLine( vecStart, vecStart + vecFwd * flReach * STEVE_BLOCK_HU, MASK_PLAYERSOLID, &filter, &tr );
+	if ( tr.startsolid )
+	{
+		V_snprintf( szFail, nFail, "your eyes are inside a solid (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
+		return false;
+	}
+	if ( tr.fraction >= 1.0f ) // like Minecraft, the egg needs a surface to be used on
+	{
+		V_snprintf( szFail, nFail, "nothing to place it on within %.0f blocks (steve_mob_spawn_reach for eggs); aim at the ground", flReach );
+		return false;
+	}
+
+	Vector mins, maxs;
+	SteveMobBounds( type, mins, maxs );
+	// Room for it to move: its movement hull (big mobs' is narrower than their hitbox).
+	const float flHalf = SteveMobMoveHalfWidth( type );
+	mins.x = mins.y = -flHalf;
+	maxs.x = maxs.y = flHalf;
+	maxs.z = SteveMobMoveHeight( type );
+	// Where the mob goes: under the aimed point, or out from a wall at its foot. Anything facing up at all
+	// (floors, slopes, stair treads, bumpy displacements) counts as ground.
+	Vector vecPoint = tr.endpos;
+	float flDrop = 1.0f * STEVE_BLOCK_HU;
+	if ( tr.plane.normal.z < -0.3f )
+	{
+		V_snprintf( szFail, nFail, "aimed at the underside of a surface (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
+		return false;
+	}
+	if ( tr.plane.normal.z < 0.3f )
+	{
+		// A wall (or a stair riser): out from it by half the mob's width, to find the floor at its foot.
+		Vector vecOut = tr.plane.normal;
+		vecOut.z = 0.0f;
+		vecOut.NormalizeInPlace();
+		vecPoint = tr.endpos + vecOut * ( flHalf + 2.0f );
+		flDrop = 2.0f * STEVE_BLOCK_HU;
+	}
+
+	// Settle its box onto the ground there, swept down from above so that slopes, steps and bumps don't
+	// block it (a box set down at the aimed point digs its corners into uneven ground). A low ceiling
+	// just means it starts lower.
+	vecPos = vecPoint;
+	bool bPlaced = false;
+	const char *pszBlocker = "?";
+	const float flLifts[] = { 1.5f, 1.0f, 0.5f, 0.1f };
+	for ( int i = 0; i < ARRAYSIZE( flLifts ) && !bPlaced; ++i )
+	{
+		trace_t up, hull;
+		const Vector vecFrom = vecPoint + Vector( 0, 0, flLifts[i] * STEVE_BLOCK_HU );
+		UTIL_TraceLine( vecPoint + Vector( 0, 0, 1.0f ), vecFrom, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &up );
+		if ( up.fraction < 1.0f )
+		{
+			pszBlocker = up.m_pEnt ? up.m_pEnt->GetClassname() : "world";
+			continue; // a ceiling or ledge overhead: starting above it would land the mob on top of it
+		}
+		UTIL_TraceHull( vecFrom, vecPoint - Vector( 0, 0, flDrop ), mins, maxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &hull );
+		if ( hull.startsolid || hull.allsolid )
+		{
+			pszBlocker = hull.m_pEnt ? hull.m_pEnt->GetClassname() : "world";
+			continue; // no room up there: try lower
+		}
+		if ( hull.fraction >= 1.0f )
+		{
+			V_snprintf( szFail, nFail, "no ground under the aimed point (nothing within %.1f blocks)", flDrop / STEVE_BLOCK_HU );
+			return false;
+		}
+		vecPos = hull.endpos;
+		bPlaced = true;
+	}
+	if ( !bPlaced )
+	{
+		V_snprintf( szFail, nFail, "not enough room for a %s here: blocked by %s (aimed at %s)", steve::mobStats( type ).name, pszBlocker, tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
+		return false;
+	}
+	vecPos.z += 1.0f;
+	return true;
 }
 
 #endif // STEVE_SHOTS_H

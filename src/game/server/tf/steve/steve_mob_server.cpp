@@ -16,6 +16,7 @@
 //=============================================================================
 #include "cbase.h"
 #include "steve/steve_mob.h"
+#include "steve/steve_shots.h"
 #include "steve/steve_grid.h"
 #include "steve/steve_entities.h"
 #include "tier0/valve_minmax_off.h"
@@ -57,9 +58,8 @@ ConVar steve_mob_wither_damage_scale("steve_mob_wither_damage_scale", "1", FCVAR
 ConVar steve_mob_creeper_fuse_speed("steve_mob_creeper_fuse_speed", "2", FCVAR_NOTIFY, "Creeper fuse speed multiplier (whole number; 1 = Minecraft's 30-tick fuse, 2 = twice as fast).", true, 1, true, 30);
 ConVar steve_mob_ghast_fire_rate("steve_mob_ghast_fire_rate", "2", FCVAR_NOTIFY, "Ghast fireball rate multiplier (whole number; 1 = Minecraft's shot every 60 ticks, 2 = twice as often).", true, 1, true, 20);
 ConVar steve_mob_skeleton_fire_rate("steve_mob_skeleton_fire_rate", "1", FCVAR_NOTIFY, "Skeleton fire rate multiplier: divides the wait between a shot and the next draw (13 ticks at 1; 2 = about twice as often).", true, 0.1f, true, 13);
-ConVar steve_mob_max_hull_height("steve_mob_max_hull_height", "2.5", FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size.");
+extern ConVar steve_mob_max_hull_height, steve_mob_max_hull, steve_mob_spawn_reach; // steve_grid.cpp: shared, so the client can place the mob it shows at once
 ConVar steve_mob_ravager_damage_scale("steve_mob_ravager_damage_scale", "1", FCVAR_NOTIFY, "Scale on a ravager's bite (12 half-hearts: 96) and roar (6: 48).");
-ConVar steve_mob_max_hull("steve_mob_max_hull", "1.25", FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size.");
 ConVar steve_mob_roar_knockback_max("steve_mob_roar_knockback_max", "1.5", FCVAR_NOTIFY, "Cap on the ravager's strongKnockback, in blocks per tick (it's 4 / distance squared, unbounded up close).");
 
 // Each mob's damage scale (steve::MobType order); NULL until the mob is added.
@@ -105,11 +105,6 @@ static float SteveMobDamageScale(steve::MobType type)
 	return pVar ? pVar->GetFloat() : 1.0f;
 }
 
-// The height a mob moves (and spawns) with: its Minecraft height, capped by steve_mob_max_hull_height.
-static float SteveMobMoveHeight(steve::MobType type)
-{
-	return MIN(steve::mobStats(type).height, steve_mob_max_hull_height.GetFloat()) * STEVE_BLOCK_HU;
-}
 
 // Minecraft's blocks-per-tick motion as a Source direction (x, z up, y = -Minecraft z).
 static inline Vector SteveMotionToSource(const steve::Vec3d &v)
@@ -117,15 +112,9 @@ static inline Vector SteveMotionToSource(const steve::Vec3d &v)
 	return Vector((float)v.x, (float)-v.z, (float)v.y) * STEVE_BLOCK_HU;
 }
 
-// Half the width a mob moves (and spawns) with: its Minecraft width, capped by steve_mob_max_hull.
-static float SteveMobMoveHalfWidth(steve::MobType type)
-{
-	return MIN(steve::mobStats(type).width, steve_mob_max_hull.GetFloat()) * 0.5f * STEVE_BLOCK_HU;
-}
 extern ConVar steve_ignore_nobuild;
 ConVar steve_mob_debug("steve_mob_debug", "0", FCVAR_CHEAT, "Log mob hits, damage taken and deaths.");
 ConVar steve_mob_jockey_chance("steve_mob_jockey_chance", "0.05", FCVAR_NOTIFY, "Chance (0 to 1) that a zombie egg raises a chicken jockey: a baby zombie on an invincible chicken, which stays on the map when the baby dies.");
-ConVar steve_mob_spawn_reach("steve_mob_spawn_reach", "5", FCVAR_NOTIFY, "How far away (in blocks) Steve can place a mob with a spawn egg.");
 
 class CSteveMob;
 
@@ -2093,72 +2082,11 @@ bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type)
 	if (TheNavMesh->GetNavAreaCount() == 0)
 		return SpawnFail(pPlayer, "this map has no navigation mesh");
 
-	Vector vecFwd;
-	AngleVectors(pPlayer->EyeAngles(), &vecFwd);
-	const Vector vecStart = pPlayer->EyePosition();
+	Vector vecPos;
+	char szFail[200];
 	const float flReach = s_flSpawnReach > 0.0f ? s_flSpawnReach : steve_mob_spawn_reach.GetFloat();
-	trace_t tr;
-	CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
-	UTIL_TraceLine(vecStart, vecStart + vecFwd * flReach * STEVE_BLOCK_HU, MASK_PLAYERSOLID, &filter, &tr);
-	if (tr.startsolid)
-		return SpawnFail(pPlayer, "your eyes are inside a solid (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world");
-	if (tr.fraction >= 1.0f) // like Minecraft, the egg needs a surface to be used on
-		return SpawnFail(pPlayer, "nothing to place it on within %.0f blocks (steve_mob_spawn_reach for eggs); aim at the ground", flReach);
-
-	Vector mins, maxs;
-	SteveMobBounds(type, mins, maxs);
-	// Room for it to move: its movement hull (big mobs' is narrower than their hitbox).
-	const float flHalf = SteveMobMoveHalfWidth(type);
-	mins.x = mins.y = -flHalf;
-	maxs.x = maxs.y = flHalf;
-	maxs.z = SteveMobMoveHeight(type);
-	// Where the mob goes: under the aimed point, or out from a wall at its foot. Anything facing up at all
-	// (floors, slopes, stair treads, bumpy displacements) counts as ground.
-	Vector vecPoint = tr.endpos;
-	float flDrop = 1.0f * STEVE_BLOCK_HU;
-	if (tr.plane.normal.z < -0.3f)
-		return SpawnFail(pPlayer, "aimed at the underside of a surface (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world");
-	if (tr.plane.normal.z < 0.3f)
-	{
-		// A wall (or a stair riser): out from it by half the mob's width, to find the floor at its foot.
-		Vector vecOut = tr.plane.normal;
-		vecOut.z = 0.0f;
-		vecOut.NormalizeInPlace();
-		vecPoint = tr.endpos + vecOut * (flHalf + 2.0f);
-		flDrop = 2.0f * STEVE_BLOCK_HU;
-	}
-
-	// Settle its box onto the ground there, swept down from above so that slopes, steps and bumps don't
-	// block it (a box set down at the aimed point digs its corners into uneven ground). A low ceiling
-	// just means it starts lower.
-	Vector vecPos = vecPoint;
-	bool bPlaced = false;
-	const char *pszBlocker = "?";
-	const float flLifts[] = {1.5f, 1.0f, 0.5f, 0.1f};
-	for (int i = 0; i < ARRAYSIZE(flLifts) && !bPlaced; ++i)
-	{
-		trace_t up, hull;
-		const Vector vecFrom = vecPoint + Vector(0, 0, flLifts[i] * STEVE_BLOCK_HU);
-		UTIL_TraceLine(vecPoint + Vector(0, 0, 1.0f), vecFrom, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &up);
-		if (up.fraction < 1.0f)
-		{
-			pszBlocker = up.m_pEnt ? up.m_pEnt->GetClassname() : "world";
-			continue; // a ceiling or ledge overhead: starting above it would land the mob on top of it
-		}
-		UTIL_TraceHull(vecFrom, vecPoint - Vector(0, 0, flDrop), mins, maxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &hull);
-		if (hull.startsolid || hull.allsolid)
-		{
-			pszBlocker = hull.m_pEnt ? hull.m_pEnt->GetClassname() : "world";
-			continue; // no room up there: try lower
-		}
-		if (hull.fraction >= 1.0f)
-			return SpawnFail(pPlayer, "no ground under the aimed point (nothing within %.1f blocks)", flDrop / STEVE_BLOCK_HU);
-		vecPos = hull.endpos;
-		bPlaced = true;
-	}
-	if (!bPlaced)
-		return SpawnFail(pPlayer, "not enough room for a %s here: blocked by %s (aimed at %s)", steve::mobStats(type).name, pszBlocker, tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world");
-	vecPos.z += 1.0f;
+	if (!SteveMobSpawnSite(pPlayer, type, flReach, vecPos, szFail, sizeof(szFail)))
+		return SpawnFail(pPlayer, "%s", szFail); // the spot is the same one the Crafter's client shows the mob at
 
 	if (!steve_ignore_nobuild.GetBool() && (PointInRespawnRoom(NULL, vecPos + Vector(0, 0, 8), false) || PointInNoBuildForSteve(vecPos + Vector(0, 0, 8), s_iSpawnTeam ? s_iSpawnTeam : pPlayer->GetTeamNumber())))
 		return SpawnFail(pPlayer, "respawn rooms and no-build zones don't allow mobs (steve_ignore_nobuild 1 lifts it)");

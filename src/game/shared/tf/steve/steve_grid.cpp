@@ -86,6 +86,11 @@ ConVar steve_cost_planks("steve_cost_planks", "4", FCVAR_REPLICATED | FCVAR_NOTI
 ConVar steve_cost_end_stone("steve_cost_end_stone", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per end stone block.");
 ConVar steve_cost_obsidian("steve_cost_obsidian", "100", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per obsidian block.");
 
+// Where a spawn egg puts a mob. Replicated: the Crafter's client shows the mob there at once (steve_shots.h SteveMobSpawnSite).
+ConVar steve_mob_max_hull_height("steve_mob_max_hull_height", "2.5", FCVAR_REPLICATED | FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size.");
+ConVar steve_mob_max_hull("steve_mob_max_hull", "1.25", FCVAR_REPLICATED | FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size.");
+ConVar steve_mob_spawn_reach("steve_mob_spawn_reach", "5", FCVAR_REPLICATED | FCVAR_NOTIFY, "How far away (in blocks) Steve can place a mob with a spawn egg.");
+
 // What a shot's blast does to Steve himself. Replicated: the shooter's client works out the push as the server will
 // (steve_shots.h SteveShotBurst), so he's moved the moment his shot lands.
 ConVar steve_wind_speed("steve_wind_speed", "500", FCVAR_REPLICATED | FCVAR_NOTIFY, "Hammer units per second of push for each block per tick of Minecraft knockback (wind charges, the mace's wind burst and smash). Minecraft's own is 960; TF2's gravity is weaker.");
