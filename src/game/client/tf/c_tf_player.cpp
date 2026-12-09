@@ -7060,7 +7060,8 @@ int C_TFPlayer::DrawModel( int flags )
 	}
 
 	// Steve: Minecraft's blocky player model replaces the studio model.
-	if ( IsPlayerClass( TF_CLASS_STEVE ) )
+	extern bool SteveDrawnAsSteve( C_TFPlayer *pPlayer );
+	if ( SteveDrawnAsSteve( this ) )
 	{
 		// A dying player is drawn for the deathcam (the server clears EF_NODRAW), but Steve's body is
 		// the corpse that falls over (C_TFRagdoll), not this frozen, still-walking model.

@@ -1125,15 +1125,35 @@ static CSteveLastHeld s_SteveLastHeldSystem;
 
 // A player whose name is a Minecraft account wears that skin, with its second layer and the team's dyed leather
 // armour; returns the skin, or NULL for Steve's own (and for no player).
+// A Spy disguised as Steve, seen by his enemies: drawn as Steve, in his disguise's team and skin.
+static bool SteveIsDisguisedSpy( C_TFPlayer *pPlayer )
+{
+	return !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) && pPlayer->ShouldDrawSpyAsDisguised() &&
+		   pPlayer->m_Shared.GetDisguiseClass() == TF_CLASS_STEVE;
+}
+
+bool SteveDrawnAsSteve( C_TFPlayer *pPlayer )
+{
+	return pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || SteveIsDisguisedSpy( pPlayer );
+}
+
 static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
 {
 	if ( !pPlayer )
 		return NULL;
-	pose.teamColor = SteveTeamColor( pPlayer->GetTeamNumber() );
-	IMaterial *pSkin = SteveSkin_Get( pPlayer, pose.slimArms );
+	int iTeam = pPlayer->GetTeamNumber();
+	C_TFPlayer *pSkinOf = pPlayer;
+	if ( SteveIsDisguisedSpy( pPlayer ) )
+	{
+		iTeam = pPlayer->m_Shared.GetDisguiseTeam();
+		pSkinOf = pPlayer->m_Shared.GetDisguiseTarget();
+	}
+	pose.teamColor = SteveTeamColor( iTeam );
+	pose.slimArms = false;
+	IMaterial *pSkin = pSkinOf ? SteveSkin_Get( pSkinOf, pose.slimArms ) : NULL;
 	pose.skinOverlay = pSkin != NULL;
 	C_TFPlayer *pLocal = C_TFPlayer::GetLocalTFPlayer();
-	const bool bSameTeam = pLocal && pLocal->GetTeamNumber() == pPlayer->GetTeamNumber();
+	const bool bSameTeam = pLocal && pLocal->GetTeamNumber() == iTeam;
 	pose.leatherArmor = pSkin != NULL && steve_leather_armor.GetBool() &&
 						( bSameTeam ? steve_leather_armor_team.GetBool() : steve_leather_armor_enemy.GetBool() );
 	return pSkin;
@@ -1141,6 +1161,9 @@ static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
 
 int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 {
+	// shortcut: a cloaking Spy disguised as Steve vanishes halfway instead of fading, as the quads skip TF2's cloak shader.
+	if ( pPlayer->m_Shared.GetPercentInvisible() > 0.5f )
+		return 0;
 	// Walk cycle: LivingEntity.updateLimbSwing advances the swing by roughly four
 	// times the blocks walked, and eases the amount toward min(4 * speed, 1).
 	struct Limb_t { float flSwing; float flAmount; float flLastTime; };

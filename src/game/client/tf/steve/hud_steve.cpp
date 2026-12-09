@@ -39,6 +39,7 @@
 #include "tier0/valve_minmax_off.h"
 #include "steve/hud.h"
 #include "steve/mobs.h"
+#include "steve/weapons.h"
 #include "tier0/valve_minmax_on.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -87,6 +88,27 @@ static steve::HeldItem SteveEggItem( int iMob )
 	}
 }
 
+// The item an item kind is held as; iMob is only read for a spawn egg.
+static steve::HeldItem SteveKindItem( SteveItemKind_t eKind, int iMob )
+{
+	switch ( eKind )
+	{
+	case STEVE_ITEM_CROSSBOW:		return steve::HeldItem::Crossbow;
+	case STEVE_ITEM_ENDER_PEARL:	return steve::HeldItem::EnderPearl;
+	case STEVE_ITEM_TNT:			return steve::HeldItem::Tnt;
+	case STEVE_ITEM_RAIL:			return steve::HeldItem::Rail;
+	case STEVE_ITEM_LADDER:			return steve::HeldItem::Ladder;
+	case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
+	case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
+	case STEVE_ITEM_AXE:			return steve::HeldItem::DiamondAxe;
+	case STEVE_ITEM_PICKAXE:		return steve::HeldItem::DiamondPickaxe;
+	case STEVE_ITEM_HOE:			return steve::HeldItem::NetheriteHoe;
+	case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( iMob );
+	case STEVE_ITEM_BOW:
+	default:						return steve::HeldItem::Bow;
+	}
+}
+
 // The item in a hotbar slot, from the weapons a player was given.
 steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 {
@@ -95,22 +117,10 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 	case STEVE_HOTBAR_RANGED:
 	case STEVE_HOTBAR_MELEE:
 	case STEVE_HOTBAR_SECONDARY:
-		switch ( SteveHotbarKind( pPlayer, iSlot ) )
-		{
-		case STEVE_ITEM_CROSSBOW:		return steve::HeldItem::Crossbow;
-		case STEVE_ITEM_ENDER_PEARL:	return steve::HeldItem::EnderPearl;
-		case STEVE_ITEM_TNT:			return steve::HeldItem::Tnt;
-		case STEVE_ITEM_RAIL:			return steve::HeldItem::Rail;
-		case STEVE_ITEM_LADDER:			return steve::HeldItem::Ladder;
-		case STEVE_ITEM_FIRE_CHARGE:	return steve::HeldItem::FireCharge;
-		case STEVE_ITEM_SWORD:			return steve::HeldItem::Sword;
-		case STEVE_ITEM_AXE:			return steve::HeldItem::DiamondAxe;
-		case STEVE_ITEM_PICKAXE:		return steve::HeldItem::DiamondPickaxe;
-		case STEVE_ITEM_HOE:			return steve::HeldItem::NetheriteHoe;
-		case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( SteveHotbarMob( pPlayer, iSlot ) );
-		case STEVE_ITEM_BOW:
-		default:						return steve::HeldItem::Bow;
-		}
+	{
+		const SteveItemKind_t eKind = SteveHotbarKind( pPlayer, iSlot );
+		return SteveKindItem( eKind, eKind == STEVE_ITEM_SPAWN_EGG ? SteveHotbarMob( pPlayer, iSlot ) : -1 );
+	}
 	case STEVE_HOTBAR_WOOL:			return steve::HeldItem::Wool;
 	case STEVE_HOTBAR_FLINT:		return steve::HeldItem::FlintAndSteel;
 	case STEVE_HOTBAR_RAIL_UP:		return steve::HeldItem::RailUp;
@@ -131,6 +141,12 @@ steve::HeldItem SteveHeldItemOf( C_TFPlayer *pPlayer )
 {
 	if ( pPlayer == C_TFPlayer::GetLocalTFPlayer() )
 		return SteveHotbarItem( pPlayer, SteveHeldSlot() );
+	// A Spy disguised as Steve holds what his disguise weapon is.
+	if ( !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		C_TFSteveWeapon *pDisguise = dynamic_cast< C_TFSteveWeapon * >( pPlayer->m_Shared.GetDisguiseWeapon() );
+		return pDisguise ? SteveKindItem( pDisguise->GetSteveItemKind(), pDisguise->GetSteveMob() ) : steve::HeldItem::Bow;
+	}
 	for ( int iSlot = 0; iSlot < STEVE_HOTBAR_COUNT; ++iSlot )
 	{
 		if ( pPlayer->GetActiveWeapon() && SteveHotbarWeapon( pPlayer, iSlot ) == pPlayer->GetActiveWeapon() )

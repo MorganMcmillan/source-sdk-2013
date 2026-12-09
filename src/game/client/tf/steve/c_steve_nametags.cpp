@@ -16,6 +16,8 @@
 #include "steve/steve_grid.h"
 #include "steve/steve_hull.h"
 #include "steve/steve_shared.h"
+
+bool SteveDrawnAsSteve( C_TFPlayer *pPlayer );	// c_steve_grid.cpp
 #include "tier0/valve_minmax_off.h"
 #include "steve/hud.h"
 #include "tier0/valve_minmax_on.h"
@@ -67,17 +69,27 @@ public:
 		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
 		{
 			C_TFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
-			if ( !pPlayer || pPlayer == pLocal || !pPlayer->IsAlive() || pPlayer->IsDormant() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+			if ( !pPlayer || pPlayer == pLocal || !pPlayer->IsAlive() || pPlayer->IsDormant() || !SteveDrawnAsSteve( pPlayer ) )
 				continue;
-			const int iTeam = pPlayer->GetTeamNumber();
+			int iTeam = pPlayer->GetTeamNumber();
+			const char *pszName = pPlayer->GetPlayerName();
+			if ( !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+			{
+				// A Spy disguised as Steve wears his disguise's name and team.
+				C_TFPlayer *pTarget = pPlayer->m_Shared.GetDisguiseTarget();
+				if ( !pTarget )
+					continue;
+				iTeam = pPlayer->m_Shared.GetDisguiseTeam();
+				pszName = pTarget->GetPlayerName();
+			}
 			if ( iTeam != TF_TEAM_RED && iTeam != TF_TEAM_BLUE )
 				continue;
-			DrawTag( pLocal, eye, pPlayer, iTeam == TF_TEAM_RED ? 0xFF5555 : 0x5555FF );	// Minecraft's light red and blue
+			DrawTag( pLocal, eye, pPlayer, pszName, iTeam == TF_TEAM_RED ? 0xFF5555 : 0x5555FF );	// Minecraft's light red and blue
 		}
 	}
 
 private:
-	void DrawTag( C_TFPlayer *pLocal, const Vector &eye, C_TFPlayer *pPlayer, int rgb )
+	void DrawTag( C_TFPlayer *pLocal, const Vector &eye, C_TFPlayer *pPlayer, const char *pszName, int rgb )
 	{
 		// EntityRenderer.renderLivingLabel: half a block above the entity, within 64 blocks.
 		const Vector pos = pPlayer->GetRenderOrigin() + Vector( 0, 0, Steve_HullMax( pPlayer, false ).z + 0.5f * STEVE_BLOCK_HU );
@@ -104,7 +116,7 @@ private:
 
 		char szName[64];
 		int n = 0;
-		for ( const char *p = pPlayer->GetPlayerName(); *p && n < 32; ++p )
+		for ( const char *p = pszName; *p && n < 32; ++p )
 			szName[n++] = (unsigned char)*p < 128 ? *p : '?';	// the font sheet is ASCII
 		szName[n] = '\0';
 		const int w = steve::hud::textWidth( szName, m_Advances );
