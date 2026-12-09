@@ -178,6 +178,12 @@ bool CTFBotVision::IsIgnored( CBaseEntity *subject ) const
 		return false;
 	}
 
+	// A Crafter's chicken can't be hurt, so chasing it is wasted time.
+	if ( FClassnameIs( subject, "steve_chicken" ) )
+	{
+		return true;
+	}
+
 	if ( subject->IsEffectActive( EF_NODRAW ) )
 	{
 		return true;
