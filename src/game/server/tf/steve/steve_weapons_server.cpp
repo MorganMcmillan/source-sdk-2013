@@ -50,109 +50,147 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-extern bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType );
-extern bool SteveServer_Ignite( CTFPlayer *pPlayer );
-extern bool SteveServer_RideRail( CTFPlayer *pPlayer );
-extern bool SteveServer_AimedBlock( CTFPlayer *pPlayer, steve::BlockPos &cell, steve::BlockState &state );
-extern void SteveServer_BreakBlock( CTFPlayer *pPlayer, const steve::BlockPos &cell );
-extern bool SteveHullFits( CBasePlayer *pPlayer, const Vector &pos );
-ConVar steve_arrow_damage_scale( "steve_arrow_damage_scale", "1", FCVAR_NOTIFY, "Scale on Steve's arrow damage (Minecraft's half-hearts, scaled like Steve's hearts)." );
-ConVar steve_sword_damage_scale( "steve_sword_damage_scale", "1", FCVAR_NOTIFY, "Scale on the sword's damage at full swing (the iron sword's 6 half-hearts, scaled like Steve's hearts)." );
-extern ConVar steve_crit_airtime;	// steve_grid.cpp: shared, so the client's crit indicator agrees
-ConVar steve_sword_reach( "steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks." );
-ConVar steve_pearl_damage_scale( "steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts)." );
-ConVar steve_pearl_cooldown( "steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks)." );
-ConVar steve_fireball_cooldown( "steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs." );
-ConVar steve_fireball_damage_scale( "steve_fireball_damage_scale", "2", FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts)." );
+extern bool SteveServer_Place(CTFPlayer *pPlayer, const char *pszType);
+extern bool SteveServer_Ignite(CTFPlayer *pPlayer);
+extern bool SteveServer_RideRail(CTFPlayer *pPlayer);
+extern bool SteveServer_AimedBlock(CTFPlayer *pPlayer, steve::BlockPos &cell, steve::BlockState &state);
+extern void SteveServer_BreakBlock(CTFPlayer *pPlayer, const steve::BlockPos &cell);
+extern bool SteveHullFits(CBasePlayer *pPlayer, const Vector &pos);
+ConVar steve_arrow_damage_scale("steve_arrow_damage_scale", "1", FCVAR_NOTIFY, "Scale on Steve's arrow damage (Minecraft's half-hearts, scaled like Steve's hearts).");
+ConVar steve_sword_damage_scale("steve_sword_damage_scale", "1", FCVAR_NOTIFY, "Scale on the sword's damage at full swing (the iron sword's 6 half-hearts, scaled like Steve's hearts).");
+extern ConVar steve_crit_airtime; // steve_grid.cpp: shared, so the client's crit indicator agrees
+ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks.");
+ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
+ConVar steve_pearl_cooldown("steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks).");
+ConVar steve_fireball_cooldown("steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs.");
+ConVar steve_fireball_damage_scale("steve_fireball_damage_scale", "2", FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts).");
 // A Soldier rocket's TF_ROCKET_RADIUS.
-ConVar steve_fireball_radius( "steve_fireball_radius", "146", FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's)." );
+ConVar steve_fireball_radius("steve_fireball_radius", "146", FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's).");
 
 // Minecraft half-hearts to TF2 damage, like Steve's hearts and the mobs (mobs.h mobTf2Scale).
-static float SteveTfScale( void )
+static float SteveTfScale(void)
 {
-	return steve::mobTf2Scale( GetPlayerClassData( TF_CLASS_STEVE )->m_nMaxHealth );
+	return steve::mobTf2Scale(GetPlayerClassData(TF_CLASS_STEVE)->m_nMaxHealth);
 }
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
-ConVar steve_egg_cooldown_zombie( "steve_egg_cooldown_zombie", "3", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg." );
-ConVar steve_egg_cooldown_skeleton( "steve_egg_cooldown_skeleton", "8", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg." );
-ConVar steve_egg_cooldown_wither_skeleton( "steve_egg_cooldown_wither_skeleton", "60", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg." );
-ConVar steve_egg_cooldown_creeper( "steve_egg_cooldown_creeper", "12", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg." );
-ConVar steve_egg_cooldown_vindicator( "steve_egg_cooldown_vindicator", "45", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg." );
-ConVar steve_egg_cooldown_ravager( "steve_egg_cooldown_ravager", "90", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg." );
-ConVar steve_egg_cooldown_ghast( "steve_egg_cooldown_ghast", "30", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg." );
+ConVar steve_egg_cooldown_zombie("steve_egg_cooldown_zombie", "3", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg.");
+ConVar steve_egg_cooldown_skeleton("steve_egg_cooldown_skeleton", "8", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg.");
+ConVar steve_egg_cooldown_wither_skeleton("steve_egg_cooldown_wither_skeleton", "60", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg.");
+ConVar steve_egg_cooldown_creeper("steve_egg_cooldown_creeper", "12", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg.");
+ConVar steve_egg_cooldown_vindicator("steve_egg_cooldown_vindicator", "45", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg.");
+ConVar steve_egg_cooldown_ravager("steve_egg_cooldown_ravager", "90", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg.");
+ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "30", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
 // Spawning a Wither should have the same significance as an Ubercharge
-ConVar steve_egg_cooldown_wither( "steve_egg_cooldown_wither", "200", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls." );
-static ConVar *const s_pEggCooldowns[] = {	// steve::MobType order
-	&steve_egg_cooldown_zombie, &steve_egg_cooldown_skeleton, &steve_egg_cooldown_wither_skeleton, &steve_egg_cooldown_creeper,
-	&steve_egg_cooldown_vindicator, &steve_egg_cooldown_ravager, &steve_egg_cooldown_ghast, &steve_egg_cooldown_wither,
+ConVar steve_egg_cooldown_wither("steve_egg_cooldown_wither", "200", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls.");
+static ConVar *const s_pEggCooldowns[] = {
+	// steve::MobType order
+	&steve_egg_cooldown_zombie,
+	&steve_egg_cooldown_skeleton,
+	&steve_egg_cooldown_wither_skeleton,
+	&steve_egg_cooldown_creeper,
+	&steve_egg_cooldown_vindicator,
+	&steve_egg_cooldown_ravager,
+	&steve_egg_cooldown_ghast,
+	&steve_egg_cooldown_wither,
 };
-COMPILE_TIME_ASSERT( ARRAYSIZE( s_pEggCooldowns ) == (int)steve::MobType::Count );
-COMPILE_TIME_ASSERT( 3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT );	// tf_shareddefs.h
-extern bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type );
-extern bool SteveServer_LeashUse( CTFPlayer *pPlayer );
-extern void SteveServer_DropLeashes( CTFPlayer *pPlayer );
-extern int SteveServer_CountMobs( CTFPlayer *pPlayer, int iMob );
+COMPILE_TIME_ASSERT(ARRAYSIZE(s_pEggCooldowns) == (int)steve::MobType::Count);
+COMPILE_TIME_ASSERT(3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT); // tf_shareddefs.h
+extern bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type);
+extern bool SteveServer_LeashUse(CTFPlayer *pPlayer);
+extern void SteveServer_DropLeashes(CTFPlayer *pPlayer);
+extern int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob);
 
 // What the held hotbar slot does, given this life's loadout.
-enum SteveHeld_t { STEVE_HELD_NONE, STEVE_HELD_BOW, STEVE_HELD_CROSSBOW, STEVE_HELD_SWORD,
-				   STEVE_HELD_WOOL, STEVE_HELD_TNT, STEVE_HELD_FLINT, STEVE_HELD_RAIL, STEVE_HELD_RAIL_UP, STEVE_HELD_RAIL_DOWN,
-				   STEVE_HELD_PEARL, STEVE_HELD_FIREBALL, STEVE_HELD_EGG, STEVE_HELD_LEAD, STEVE_HELD_LADDER };
+enum SteveHeld_t
+{
+	STEVE_HELD_NONE,
+	STEVE_HELD_BOW,
+	STEVE_HELD_CROSSBOW,
+	STEVE_HELD_SWORD,
+	STEVE_HELD_WOOL,
+	STEVE_HELD_TNT,
+	STEVE_HELD_FLINT,
+	STEVE_HELD_RAIL,
+	STEVE_HELD_RAIL_UP,
+	STEVE_HELD_RAIL_DOWN,
+	STEVE_HELD_PEARL,
+	STEVE_HELD_FIREBALL,
+	STEVE_HELD_EGG,
+	STEVE_HELD_LEAD,
+	STEVE_HELD_LADDER
+};
 
 // Ammo pools: the bow's arrows and the crossbow's bolts are primary and secondary ammo; ender pearls and
 // fireballs have pools of their own (steve.txt's grenade slots) so a loadout never shares one.
-#define STEVE_AMMO_PEARLS		TF_AMMO_GRENADES1
-#define STEVE_AMMO_FIREBALLS	TF_AMMO_GRENADES2
+#define STEVE_AMMO_PEARLS TF_AMMO_GRENADES1
+#define STEVE_AMMO_FIREBALLS TF_AMMO_GRENADES2
 
 // iSlot is the 1-based SteveHotbarSlot_t from steve_select (not the key). The ranged, melee and secondary
 // slots hold whatever TF2 weapon the loadout gave (tf_weapon_steve.h); the rest are the builder's modes,
 // and a slot the loadout doesn't have (flint and steel without TNT) holds the secondary.
-static SteveHeld_t SteveHeldItem( CTFPlayer *pPlayer, int iSlot )
+static SteveHeld_t SteveHeldItem(CTFPlayer *pPlayer, int iSlot)
 {
-	switch ( SteveHotbarResolve( pPlayer, iSlot - 1 ) )
+	switch (SteveHotbarResolve(pPlayer, iSlot - 1))
 	{
 	case STEVE_HOTBAR_RANGED:
 	case STEVE_HOTBAR_MELEE:
 	case STEVE_HOTBAR_SECONDARY:
-		switch ( SteveHotbarKind( pPlayer, SteveHotbarResolve( pPlayer, iSlot - 1 ) ) )
+		switch (SteveHotbarKind(pPlayer, SteveHotbarResolve(pPlayer, iSlot - 1)))
 		{
-		case STEVE_ITEM_BOW:			return STEVE_HELD_BOW;
-		case STEVE_ITEM_CROSSBOW:		return STEVE_HELD_CROSSBOW;
-		case STEVE_ITEM_ENDER_PEARL:	return STEVE_HELD_PEARL;
-		case STEVE_ITEM_TNT:			return STEVE_HELD_TNT;
-		case STEVE_ITEM_RAIL:			return STEVE_HELD_RAIL;
-		case STEVE_ITEM_LADDER:			return STEVE_HELD_LADDER;
-		case STEVE_ITEM_FIRE_CHARGE:	return STEVE_HELD_FIREBALL;
-		case STEVE_ITEM_SWORD:			return STEVE_HELD_SWORD;
-		case STEVE_ITEM_SPAWN_EGG:		return STEVE_HELD_EGG;
-		default:						return STEVE_HELD_NONE;
+		case STEVE_ITEM_BOW:
+			return STEVE_HELD_BOW;
+		case STEVE_ITEM_CROSSBOW:
+			return STEVE_HELD_CROSSBOW;
+		case STEVE_ITEM_ENDER_PEARL:
+			return STEVE_HELD_PEARL;
+		case STEVE_ITEM_TNT:
+			return STEVE_HELD_TNT;
+		case STEVE_ITEM_RAIL:
+			return STEVE_HELD_RAIL;
+		case STEVE_ITEM_LADDER:
+			return STEVE_HELD_LADDER;
+		case STEVE_ITEM_FIRE_CHARGE:
+			return STEVE_HELD_FIREBALL;
+		case STEVE_ITEM_SWORD:
+			return STEVE_HELD_SWORD;
+		case STEVE_ITEM_SPAWN_EGG:
+			return STEVE_HELD_EGG;
+		default:
+			return STEVE_HELD_NONE;
 		}
-	case STEVE_HOTBAR_WOOL:			return STEVE_HELD_WOOL;
-	case STEVE_HOTBAR_FLINT:		return STEVE_HELD_FLINT;
-	case STEVE_HOTBAR_RAIL_UP:		return STEVE_HELD_RAIL_UP;
-	case STEVE_HOTBAR_RAIL_DOWN:	return STEVE_HELD_RAIL_DOWN;
-	case STEVE_HOTBAR_LEAD:			return STEVE_HELD_LEAD;
-	default:						return STEVE_HELD_NONE;
+	case STEVE_HOTBAR_WOOL:
+		return STEVE_HELD_WOOL;
+	case STEVE_HOTBAR_FLINT:
+		return STEVE_HELD_FLINT;
+	case STEVE_HOTBAR_RAIL_UP:
+		return STEVE_HELD_RAIL_UP;
+	case STEVE_HOTBAR_RAIL_DOWN:
+		return STEVE_HELD_RAIL_DOWN;
+	case STEVE_HOTBAR_LEAD:
+		return STEVE_HELD_LEAD;
+	default:
+		return STEVE_HELD_NONE;
 	}
 }
 
-static bool SteveHeldIsRail( SteveHeld_t held )
+static bool SteveHeldIsRail(SteveHeld_t held)
 {
 	return held == STEVE_HELD_RAIL || held == STEVE_HELD_RAIL_UP || held == STEVE_HELD_RAIL_DOWN;
 }
 
-static bool SteveHeldIsPlaced( SteveHeld_t held )
+static bool SteveHeldIsPlaced(SteveHeld_t held)
 {
-	return held == STEVE_HELD_WOOL || held == STEVE_HELD_TNT || held == STEVE_HELD_LADDER || SteveHeldIsRail( held );
+	return held == STEVE_HELD_WOOL || held == STEVE_HELD_TNT || held == STEVE_HELD_LADDER || SteveHeldIsRail(held);
 }
 
 //-----------------------------------------------------------------------------
 // Coordinates: Minecraft's yaw 0 faces south (+Z) and Source's 0 faces +X, so
 // mc = -90 - source. Pitch is positive downwards in both.
 //-----------------------------------------------------------------------------
-static inline Vector SteveDeltaToSource( const steve::Vec3d &v )
+static inline Vector SteveDeltaToSource(const steve::Vec3d &v)
 {
-	return Vector( (float)v.x, (float)-v.z, (float)v.y ) * STEVE_BLOCK_HU;
+	return Vector((float)v.x, (float)-v.z, (float)v.y) * STEVE_BLOCK_HU;
 }
 
 //-----------------------------------------------------------------------------
@@ -163,11 +201,11 @@ struct SteveArrowSim_t
 	steve::ArrowState state;
 	float flBornTime;
 	float flStuckTime;
-	steve::Vec3d prevPos;	// position one tick ago, for smooth motion between ticks
-	float flAcc;			// time since the last tick
-	CHandle< CBasePlayer > hCredit;	// who the damage is credited to (the shooter, or a skeleton's owner)
-	EHANDLE hInflictor;		// a mob that shot it (the kill feed names the mob, as it does a sentry), else NULL
-	float flDamageScale;	// TF2 damage per half-heart; 0 = steve_arrow_damage_scale
+	steve::Vec3d prevPos;		  // position one tick ago, for smooth motion between ticks
+	float flAcc;				  // time since the last tick
+	CHandle<CBasePlayer> hCredit; // who the damage is credited to (the shooter, or a skeleton's owner)
+	EHANDLE hInflictor;			  // a mob that shot it (the kill feed names the mob, as it does a sentry), else NULL
+	float flDamageScale;		  // TF2 damage per half-heart; 0 = steve_arrow_damage_scale
 };
 
 CSteveArrowEntity::~CSteveArrowEntity()
@@ -175,21 +213,21 @@ CSteveArrowEntity::~CSteveArrowEntity()
 	delete m_pSim;
 }
 
-CSteveArrowEntity *CSteveArrowEntity::Launch( CBasePlayer *pOwner, double x, double y, double z, double dx, double dy, double dz, bool bCrit, double flBaseDamage )
+CSteveArrowEntity *CSteveArrowEntity::Launch(CBasePlayer *pOwner, double x, double y, double z, double dx, double dy, double dz, bool bCrit, double flBaseDamage)
 {
-	return Launch( pOwner, pOwner, x, y, z, dx, dy, dz, bCrit, flBaseDamage, 0.0f );
+	return Launch(pOwner, pOwner, x, y, z, dx, dy, dz, bCrit, flBaseDamage, 0.0f);
 }
 
-CSteveArrowEntity *CSteveArrowEntity::Launch( CBaseEntity *pOwner, CBasePlayer *pCredit, double x, double y, double z, double dx, double dy, double dz,
-											  bool bCrit, double flBaseDamage, float flDamageScale )
+CSteveArrowEntity *CSteveArrowEntity::Launch(CBaseEntity *pOwner, CBasePlayer *pCredit, double x, double y, double z, double dx, double dy, double dz,
+											 bool bCrit, double flBaseDamage, float flDamageScale)
 {
-	CSteveArrowEntity *pArrow = (CSteveArrowEntity *)CreateEntityByName( "steve_arrow" );
-	if ( !pArrow )
+	CSteveArrowEntity *pArrow = (CSteveArrowEntity *)CreateEntityByName("steve_arrow");
+	if (!pArrow)
 		return NULL;
 	pArrow->m_pSim = new SteveArrowSim_t;
 	steve::ArrowState &st = pArrow->m_pSim->state;
-	st.pos = steve::Vec3d{ x, y, z };
-	st.delta = steve::Vec3d{ dx, dy, dz };
+	st.pos = steve::Vec3d{x, y, z};
+	st.delta = steve::Vec3d{dx, dy, dz};
 	st.baseDamage = flBaseDamage;
 	st.crit = bCrit;
 	st.ownerId = pOwner->entindex();
@@ -198,82 +236,82 @@ CSteveArrowEntity *CSteveArrowEntity::Launch( CBaseEntity *pOwner, CBasePlayer *
 	pArrow->m_pSim->hCredit = pCredit;
 	pArrow->m_pSim->hInflictor = pOwner && !pOwner->IsPlayer() ? pOwner : NULL;
 	pArrow->m_pSim->flDamageScale = flDamageScale;
-	pArrow->SetOwnerEntity( pOwner );
-	pArrow->ChangeTeam( pOwner->GetTeamNumber() );
-	pArrow->SetAbsOrigin( SteveToSource( st.pos ) );
-	DispatchSpawn( pArrow );
+	pArrow->SetOwnerEntity(pOwner);
+	pArrow->ChangeTeam(pOwner->GetTeamNumber());
+	pArrow->SetAbsOrigin(SteveToSource(st.pos));
+	DispatchSpawn(pArrow);
 	pArrow->m_pSim->prevPos = st.pos;
 	pArrow->m_pSim->flAcc = 0.0f;
-	pArrow->SetThink( &CSteveArrowEntity::ArrowFrame );
-	pArrow->SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
-	pArrow->ArrowThink();	// orient it before the first network update
+	pArrow->SetThink(&CSteveArrowEntity::ArrowFrame);
+	pArrow->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
+	pArrow->ArrowThink(); // orient it before the first network update
 	return pArrow;
 }
 
 void CSteveArrowEntity::ArrowThink()
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid || !m_pSim || gpGlobals->curtime - m_pSim->flBornTime > 20.0f )
+	if (!pGrid || !m_pSim || gpGlobals->curtime - m_pSim->flBornTime > 20.0f)
 	{
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
 	steve::ArrowState &state = m_pSim->state;
-	if ( state.inGround )
+	if (state.inGround)
 	{
-		if ( m_pSim->flStuckTime == 0.0f )
+		if (m_pSim->flStuckTime == 0.0f)
 			m_pSim->flStuckTime = gpGlobals->curtime;
-		if ( gpGlobals->curtime - m_pSim->flStuckTime > 5.0f )
+		if (gpGlobals->curtime - m_pSim->flStuckTime > 5.0f)
 		{
-			UTIL_Remove( this );
+			UTIL_Remove(this);
 			return;
 		}
 	}
 
-	const steve::ArrowTickResult result = pGrid->World().tickArrow( state );
-	SetAbsOrigin( SteveToSource( state.pos ) );
-	if ( !state.inGround )
+	const steve::ArrowTickResult result = pGrid->World().tickArrow(state);
+	SetAbsOrigin(SteveToSource(state.pos));
+	if (!state.inGround)
 	{
 		// ArrowRenderer's yaw and pitch, from the motion.
-		const double horizontal = sqrt( state.delta.x * state.delta.x + state.delta.z * state.delta.z );
-		m_flArrowYaw = (float)( atan2( state.delta.x, state.delta.z ) * 180.0 / M_PI );
-		m_flArrowPitch = (float)( atan2( state.delta.y, horizontal ) * 180.0 / M_PI );
+		const double horizontal = sqrt(state.delta.x * state.delta.x + state.delta.z * state.delta.z);
+		m_flArrowYaw = (float)(atan2(state.delta.x, state.delta.z) * 180.0 / M_PI);
+		m_flArrowPitch = (float)(atan2(state.delta.y, horizontal) * 180.0 / M_PI);
 	}
 
 	CBasePlayer *pOwner = m_pSim->hCredit.Get();
-	if ( result.kind == steve::ArrowTickResult::Kind::HitPlayer )
+	if (result.kind == steve::ArrowTickResult::Kind::HitPlayer)
 	{
 		// A player, or (index above maxClients) any other entity a bullet would hit: an Engineer
 		// building, a door or setup gate, the payload cart, a prop. Damage goes through like a
 		// bullet's; entities that ignore bullets (doors, the cart) just stop the arrow.
-		CBaseEntity *pVictim = UTIL_EntityByIndex( result.playerId );
-		const bool bVictimAlive = pVictim && ( pVictim->IsBaseObject() ? !static_cast< CBaseObject * >( pVictim )->IsDying() : pVictim->IsAlive() );
-		if ( pVictim && !pVictim->IsPlayer() )
-			EmitSound( "Steve.entity.arrow.hit" );
-		if ( bVictimAlive && pVictim->GetTeamNumber() != GetTeamNumber() )
+		CBaseEntity *pVictim = UTIL_EntityByIndex(result.playerId);
+		const bool bVictimAlive = pVictim && (pVictim->IsBaseObject() ? !static_cast<CBaseObject *>(pVictim)->IsDying() : pVictim->IsAlive());
+		if (pVictim && !pVictim->IsPlayer())
+			EmitSound("Steve.entity.arrow.hit");
+		if (bVictimAlive && pVictim->GetTeamNumber() != GetTeamNumber())
 		{
 			CBaseEntity *pInflictor = m_pSim->hInflictor.Get() ? m_pSim->hInflictor.Get() : (CBaseEntity *)this;
-			CTakeDamageInfo info( pInflictor, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * ( m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : SteveTfScale() * steve_arrow_damage_scale.GetFloat() ),
-								  DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE, TF_DMG_CUSTOM_NONE );
-			info.SetDamagePosition( SteveToSource( result.location ) );
-			info.SetDamageForce( SteveDeltaToSource( state.delta ) );
-			if ( state.crit )
-				info.SetCritType( CTakeDamageInfo::CRIT_MINI );
-			pVictim->TakeDamage( info );
-			if ( pVictim->IsPlayer() )
-				EmitSound( "Steve.entity.arrow.hit" );
+			CTakeDamageInfo info(pInflictor, pOwner ? (CBaseEntity *)pOwner : (CBaseEntity *)this, (float)result.damage * (m_pSim->flDamageScale > 0.0f ? m_pSim->flDamageScale : SteveTfScale() * steve_arrow_damage_scale.GetFloat()),
+								 DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE, TF_DMG_CUSTOM_NONE);
+			info.SetDamagePosition(SteveToSource(result.location));
+			info.SetDamageForce(SteveDeltaToSource(state.delta));
+			if (state.crit)
+				info.SetCritType(CTakeDamageInfo::CRIT_MINI);
+			pVictim->TakeDamage(info);
+			if (pVictim->IsPlayer())
+				EmitSound("Steve.entity.arrow.hit");
 		}
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
-	if ( result.kind == steve::ArrowTickResult::Kind::HitBlock )
+	if (result.kind == steve::ArrowTickResult::Kind::HitBlock)
 	{
-		pGrid->World().damageBlock( result.block, 10.5f, GetTeamNumber() );	// fixed: it was 3 half-hearts * 7 * 0.5 before arrow damage followed Steve's health
-		EmitSound( "Steve.entity.arrow.hit" );
+		pGrid->World().damageBlock(result.block, 10.5f, GetTeamNumber()); // fixed: it was 3 half-hearts * 7 * 0.5 before arrow damage followed Steve's health
+		EmitSound("Steve.entity.arrow.hit");
 	}
-	else if ( result.kind == steve::ArrowTickResult::Kind::HitWorld )
+	else if (result.kind == steve::ArrowTickResult::Kind::HitWorld)
 	{
-		EmitSound( "Steve.entity.arrow.hit" );
+		EmitSound("Steve.entity.arrow.hit");
 	}
 }
 
@@ -281,48 +319,48 @@ void CSteveArrowEntity::ArrowThink()
 // it flies smoothly (one tick behind the simulation).
 void CSteveArrowEntity::ArrowFrame()
 {
-	if ( !m_pSim )
+	if (!m_pSim)
 	{
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
 	m_pSim->flAcc += gpGlobals->frametime;
 	int nSteps = 0;
-	while ( m_pSim->flAcc >= STEVE_TICK_INTERVAL && nSteps++ < 4 )
+	while (m_pSim->flAcc >= STEVE_TICK_INTERVAL && nSteps++ < 4)
 	{
 		m_pSim->flAcc -= STEVE_TICK_INTERVAL;
 		m_pSim->prevPos = m_pSim->state.pos;
 		ArrowThink();
-		if ( GetEFlags() & EFL_KILLME )
+		if (GetEFlags() & EFL_KILLME)
 			return;
 	}
-	const float f = clamp( m_pSim->flAcc / STEVE_TICK_INTERVAL, 0.0f, 1.0f );
+	const float f = clamp(m_pSim->flAcc / STEVE_TICK_INTERVAL, 0.0f, 1.0f);
 	const steve::Vec3d &a = m_pSim->prevPos, &b = m_pSim->state.pos;
-	SetAbsOrigin( SteveToSource( steve::Vec3d{ a.x + ( b.x - a.x ) * f, a.y + ( b.y - a.y ) * f, a.z + ( b.z - a.z ) * f } ) );
-	SetSimulationTime( gpGlobals->curtime );
-	SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	SetAbsOrigin(SteveToSource(steve::Vec3d{a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f}));
+	SetSimulationTime(gpGlobals->curtime);
+	SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
 }
 
-static inline steve::Vec3d SourceDirToSteve( const Vector &v )
+static inline steve::Vec3d SourceDirToSteve(const Vector &v)
 {
-	return steve::Vec3d{ v.x, v.z, -v.y };
+	return steve::Vec3d{v.x, v.z, -v.y};
 }
 
 // Shooter velocity in blocks per tick, grid axes.
-static steve::Vec3d SteveShooterVelocity( CBasePlayer *pPlayer )
+static steve::Vec3d SteveShooterVelocity(CBasePlayer *pPlayer)
 {
 	const Vector vel = pPlayer->GetAbsVelocity();
-	return steve::Vec3d{ vel.x / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL, vel.z / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL,
-						 -vel.y / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL };
+	return steve::Vec3d{vel.x / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL, vel.z / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL,
+						-vel.y / STEVE_BLOCK_HU * STEVE_TICK_INTERVAL};
 }
 
 // Smooth motion between 20 Hz ticks, one tick behind the simulation (as ArrowFrame).
-static void SteveLerpProjectile( CBaseEntity *pEntity, const steve::Vec3d &a, const steve::Vec3d &b, float flAcc )
+static void SteveLerpProjectile(CBaseEntity *pEntity, const steve::Vec3d &a, const steve::Vec3d &b, float flAcc)
 {
-	const float f = clamp( flAcc / STEVE_TICK_INTERVAL, 0.0f, 1.0f );
-	pEntity->SetAbsOrigin( SteveToSource( steve::Vec3d{ a.x + ( b.x - a.x ) * f, a.y + ( b.y - a.y ) * f, a.z + ( b.z - a.z ) * f } ) );
-	pEntity->SetSimulationTime( gpGlobals->curtime );
-	pEntity->SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	const float f = clamp(flAcc / STEVE_TICK_INTERVAL, 0.0f, 1.0f);
+	pEntity->SetAbsOrigin(SteveToSource(steve::Vec3d{a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f}));
+	pEntity->SetSimulationTime(gpGlobals->curtime);
+	pEntity->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
 }
 
 //-----------------------------------------------------------------------------
@@ -341,55 +379,55 @@ CSteveEnderPearlEntity::~CSteveEnderPearlEntity()
 	delete m_pSim;
 }
 
-CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw( CBasePlayer *pOwner )
+CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw(CBasePlayer *pOwner)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid )
+	if (!pGrid)
 		return NULL;
-	CSteveEnderPearlEntity *pPearl = (CSteveEnderPearlEntity *)CreateEntityByName( "steve_ender_pearl" );
-	if ( !pPearl )
+	CSteveEnderPearlEntity *pPearl = (CSteveEnderPearlEntity *)CreateEntityByName("steve_ender_pearl");
+	if (!pPearl)
 		return NULL;
 	const QAngle ang = pOwner->EyeAngles();
 	pPearl->m_pSim = new StevePearlSim_t;
 	steve::PearlState &st = pPearl->m_pSim->state;
 	// ThrowableEntity spawns at the thrower's eye height minus 0.1.
-	st.pos = SourceToSteve( pOwner->EyePosition() ) - steve::Vec3d{ 0, 0.1, 0 };
-	st.delta = steve::pearlLaunchVelocity( ang.x, -90.0f - ang.y, SteveShooterVelocity( pOwner ), pOwner->GetGroundEntity() != NULL,
-										   pGrid->World().random() );
+	st.pos = SourceToSteve(pOwner->EyePosition()) - steve::Vec3d{0, 0.1, 0};
+	st.delta = steve::pearlLaunchVelocity(ang.x, -90.0f - ang.y, SteveShooterVelocity(pOwner), pOwner->GetGroundEntity() != NULL,
+										  pGrid->World().random());
 	st.ownerId = pOwner->entindex();
 	pPearl->m_pSim->flBornTime = gpGlobals->curtime;
 	pPearl->m_pSim->prevPos = st.pos;
 	pPearl->m_pSim->flAcc = 0.0f;
-	pPearl->SetOwnerEntity( pOwner );
-	pPearl->ChangeTeam( pOwner->GetTeamNumber() );
-	pPearl->SetAbsOrigin( SteveToSource( st.pos ) );
-	DispatchSpawn( pPearl );
-	pPearl->SetThink( &CSteveEnderPearlEntity::PearlFrame );
-	pPearl->SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	pPearl->SetOwnerEntity(pOwner);
+	pPearl->ChangeTeam(pOwner->GetTeamNumber());
+	pPearl->SetAbsOrigin(SteveToSource(st.pos));
+	DispatchSpawn(pPearl);
+	pPearl->SetThink(&CSteveEnderPearlEntity::PearlFrame);
+	pPearl->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
 	return pPearl;
 }
 
 // Where the thrower lands: the hit point backed off along the flight, then the nearest spot around it
 // (close first) that the player's hull fits in. A pearl into a ceiling puts their head under it.
-static bool SteveFindPearlLanding( CBasePlayer *pPlayer, const Vector &vecHit, const Vector &vecFlight, Vector &vecOut )
+static bool SteveFindPearlLanding(CBasePlayer *pPlayer, const Vector &vecHit, const Vector &vecFlight, Vector &vecOut)
 {
 	Vector dir = vecFlight;
-	if ( VectorNormalize( dir ) < 0.001f )
+	if (VectorNormalize(dir) < 0.001f)
 		dir = vec3_origin;
 	const Vector base = vecHit - dir * 20.0f;
 	const float flTall = pPlayer->CollisionProp()->OBBMaxs().z;
-	const float flHeights[] = { 0.0f, 8.0f, -flTall * 0.5f, -flTall, 18.0f, 36.0f, 54.0f };
-	static const float s_Radii[] = { 0.0f, 16.0f, 32.0f, 48.0f };
-	for ( int r = 0; r < ARRAYSIZE( s_Radii ); ++r )
+	const float flHeights[] = {0.0f, 8.0f, -flTall * 0.5f, -flTall, 18.0f, 36.0f, 54.0f};
+	static const float s_Radii[] = {0.0f, 16.0f, 32.0f, 48.0f};
+	for (int r = 0; r < ARRAYSIZE(s_Radii); ++r)
 	{
-		for ( int h = 0; h < ARRAYSIZE( flHeights ); ++h )
+		for (int h = 0; h < ARRAYSIZE(flHeights); ++h)
 		{
 			const int nAngles = s_Radii[r] > 0.0f ? 8 : 1;
-			for ( int a = 0; a < nAngles; ++a )
+			for (int a = 0; a < nAngles; ++a)
 			{
-				const float ang = DEG2RAD( a * 360.0f / nAngles );
-				const Vector pos = base + Vector( cosf( ang ) * s_Radii[r], sinf( ang ) * s_Radii[r], flHeights[h] );
-				if ( SteveHullFits( pPlayer, pos ) )
+				const float ang = DEG2RAD(a * 360.0f / nAngles);
+				const Vector pos = base + Vector(cosf(ang) * s_Radii[r], sinf(ang) * s_Radii[r], flHeights[h]);
+				if (SteveHullFits(pPlayer, pos))
 				{
 					vecOut = pos;
 					return true;
@@ -403,52 +441,52 @@ static bool SteveFindPearlLanding( CBasePlayer *pPlayer, const Vector &vecHit, c
 void CSteveEnderPearlEntity::PearlThink()
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid || !m_pSim || gpGlobals->curtime - m_pSim->flBornTime > 20.0f )
+	if (!pGrid || !m_pSim || gpGlobals->curtime - m_pSim->flBornTime > 20.0f)
 	{
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
 	steve::PearlState &state = m_pSim->state;
 	const steve::Vec3d delta = state.delta;
-	const steve::ProjectileTickResult result = pGrid->World().tickPearl( state );
-	if ( result.kind == steve::ProjectileTickResult::Kind::Flying )
+	const steve::ProjectileTickResult result = pGrid->World().tickPearl(state);
+	if (result.kind == steve::ProjectileTickResult::Kind::Flying)
 		return;
 
 	// EnderPearlEntity.onHit: the thrower (if still alive) lands there and takes 5 half-hearts of fall damage.
-	CTFPlayer *pOwner = ToTFPlayer( GetOwnerEntity() );
+	CTFPlayer *pOwner = ToTFPlayer(GetOwnerEntity());
 	Vector vecLand;
-	if ( pOwner && pOwner->IsAlive() &&
-		 SteveFindPearlLanding( pOwner, SteveToSource( result.location ), SteveDeltaToSource( delta ), vecLand ) )
+	if (pOwner && pOwner->IsAlive() &&
+		SteveFindPearlLanding(pOwner, SteveToSource(result.location), SteveDeltaToSource(delta), vecLand))
 	{
-		pOwner->SetGroundEntity( NULL );
-		pOwner->Teleport( &vecLand, NULL, &vec3_origin );
-		pOwner->m_Local.m_flFallVelocity = 0.0f;	// fallDistance = 0
-		CBaseEntity *pWorld = GetContainingEntity( INDEXENT( 0 ) );
-		CTakeDamageInfo info( pWorld, pWorld, steve::kPearlFallDamage * SteveTfScale() * steve_pearl_damage_scale.GetFloat(), DMG_FALL );
-		pOwner->TakeDamage( info );
-		pOwner->EmitSound( "Steve.entity.enderman.teleport" );
+		pOwner->SetGroundEntity(NULL);
+		pOwner->Teleport(&vecLand, NULL, &vec3_origin);
+		pOwner->m_Local.m_flFallVelocity = 0.0f; // fallDistance = 0
+		CBaseEntity *pWorld = GetContainingEntity(INDEXENT(0));
+		CTakeDamageInfo info(pWorld, pWorld, steve::kPearlFallDamage * SteveTfScale() * steve_pearl_damage_scale.GetFloat(), DMG_FALL);
+		pOwner->TakeDamage(info);
+		pOwner->EmitSound("Steve.entity.enderman.teleport");
 	}
-	UTIL_Remove( this );
+	UTIL_Remove(this);
 }
 
 void CSteveEnderPearlEntity::PearlFrame()
 {
-	if ( !m_pSim )
+	if (!m_pSim)
 	{
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
 	m_pSim->flAcc += gpGlobals->frametime;
 	int nSteps = 0;
-	while ( m_pSim->flAcc >= STEVE_TICK_INTERVAL && nSteps++ < 4 )
+	while (m_pSim->flAcc >= STEVE_TICK_INTERVAL && nSteps++ < 4)
 	{
 		m_pSim->flAcc -= STEVE_TICK_INTERVAL;
 		m_pSim->prevPos = m_pSim->state.pos;
 		PearlThink();
-		if ( GetEFlags() & EFL_KILLME )
+		if (GetEFlags() & EFL_KILLME)
 			return;
 	}
-	SteveLerpProjectile( this, m_pSim->prevPos, m_pSim->state.pos, m_pSim->flAcc );
+	SteveLerpProjectile(this, m_pSim->prevPos, m_pSim->state.pos, m_pSim->flAcc);
 }
 
 //-----------------------------------------------------------------------------
@@ -462,7 +500,7 @@ struct SteveFireballSim_t
 	float flAcc;
 	// A mob's: the mob (the inflictor, so the kill feed names it), its Steve (credited) and the damage scale.
 	EHANDLE hShooter;
-	CHandle< CBasePlayer > hCredit;
+	CHandle<CBasePlayer> hCredit;
 	float flDamageScale = 0.0f;
 };
 
@@ -471,45 +509,45 @@ CSteveFireballEntity::~CSteveFireballEntity()
 	delete m_pSim;
 }
 
-CSteveFireballEntity *CSteveFireballEntity::Launch( CBasePlayer *pOwner )
+CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
 {
-	CSteveFireballEntity *pBall = (CSteveFireballEntity *)CreateEntityByName( "steve_fireball" );
-	if ( !pBall )
+	CSteveFireballEntity *pBall = (CSteveFireballEntity *)CreateEntityByName("steve_fireball");
+	if (!pBall)
 		return NULL;
 	const QAngle ang = pOwner->EyeAngles();
 	pBall->m_pSim = new SteveFireballSim_t;
 	steve::FireballState &st = pBall->m_pSim->state;
-	st = steve::fireballLaunch( ang.x, -90.0f - ang.y, SourceToSteve( pOwner->EyePosition() ), pOwner->entindex(),
-								steve::BlockOwner{ pOwner->entindex(), pOwner->GetTeamNumber() } );
+	st = steve::fireballLaunch(ang.x, -90.0f - ang.y, SourceToSteve(pOwner->EyePosition()), pOwner->entindex(),
+							   steve::BlockOwner{pOwner->entindex(), pOwner->GetTeamNumber()});
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
 	pBall->m_pSim->flAcc = 0.0f;
-	pBall->SetOwnerEntity( pOwner );
-	pBall->ChangeTeam( pOwner->GetTeamNumber() );
-	pBall->SetAbsOrigin( SteveToSource( st.pos ) );
-	DispatchSpawn( pBall );
-	pBall->SetThink( &CSteveFireballEntity::FireballFrame );
-	pBall->SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	pBall->SetOwnerEntity(pOwner);
+	pBall->ChangeTeam(pOwner->GetTeamNumber());
+	pBall->SetAbsOrigin(SteveToSource(st.pos));
+	DispatchSpawn(pBall);
+	pBall->SetThink(&CSteveFireballEntity::FireballFrame);
+	pBall->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
 	return pBall;
 }
 
 // Airblast, as CTFProjectile_Rocket::Deflected: the fireball turns toward where the Pyro aims at its current
 // speed and becomes the Pyro's (team, owner, explosion credit). Only a Pyro's airblast does this; any other
 // deflection (e.g. a bat with a deflect attribute) is ignored.
-CSteveFireballEntity *CSteveFireballEntity::LaunchMob( CBaseEntity *pShooter, CBasePlayer *pCredit, int iKind, const Vector &vecFrom,
-														const Vector &vecToward, float flDamageScale )
+CSteveFireballEntity *CSteveFireballEntity::LaunchMob(CBaseEntity *pShooter, CBasePlayer *pCredit, int iKind, const Vector &vecFrom,
+													  const Vector &vecToward, float flDamageScale)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	CSteveFireballEntity *pBall = pGrid ? (CSteveFireballEntity *)CreateEntityByName( "steve_fireball" ) : NULL;
-	if ( !pBall )
+	CSteveFireballEntity *pBall = pGrid ? (CSteveFireballEntity *)CreateEntityByName("steve_fireball") : NULL;
+	if (!pBall)
 		return NULL;
 	pBall->m_pSim = new SteveFireballSim_t;
 	steve::FireballState &st = pBall->m_pSim->state;
 	const int iTeam = pShooter->GetTeamNumber();
-	st = steve::mobFireballLaunch( SourceToSteve( vecFrom ), SourceDirToSteve( vecToward ), pShooter->entindex(),
-								   steve::BlockOwner{ pCredit ? pCredit->entindex() : -1, iTeam }, pGrid->World().random() );
-	if ( iKind == STEVE_FIREBALL_SKULL_DANGEROUS )
-		st.inertia = 0.73f;	// WitherSkullEntity.getInertia
+	st = steve::mobFireballLaunch(SourceToSteve(vecFrom), SourceDirToSteve(vecToward), pShooter->entindex(),
+								  steve::BlockOwner{pCredit ? pCredit->entindex() : -1, iTeam}, pGrid->World().random());
+	if (iKind == STEVE_FIREBALL_SKULL_DANGEROUS)
+		st.inertia = 0.73f; // WitherSkullEntity.getInertia
 	pBall->m_iKind = iKind;
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
@@ -517,19 +555,19 @@ CSteveFireballEntity *CSteveFireballEntity::LaunchMob( CBaseEntity *pShooter, CB
 	pBall->m_pSim->hShooter = pShooter;
 	pBall->m_pSim->hCredit = pCredit;
 	pBall->m_pSim->flDamageScale = flDamageScale;
-	pBall->SetOwnerEntity( pShooter );
-	pBall->ChangeTeam( iTeam );
-	pBall->SetAbsOrigin( SteveToSource( st.pos ) );
-	DispatchSpawn( pBall );
-	pBall->SetThink( &CSteveFireballEntity::FireballFrame );
-	pBall->SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	pBall->SetOwnerEntity(pShooter);
+	pBall->ChangeTeam(iTeam);
+	pBall->SetAbsOrigin(SteveToSource(st.pos));
+	DispatchSpawn(pBall);
+	pBall->SetThink(&CSteveFireballEntity::FireballFrame);
+	pBall->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
 	return pBall;
 }
 
 // A mob's projectile lands (FireballEntity.onHit / WitherSkullEntity.onHit): whatever it struck takes the direct
 // hit (6, or a skull's 8 and Wither), then it explodes with radius 1, breaking blocks. Both are credited to the
 // mob's Steve and name the mob in the kill feed.
-void CSteveFireballEntity::MobImpact( const steve::ProjectileTickResult &result )
+void CSteveFireballEntity::MobImpact(const steve::ProjectileTickResult &result)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
 	CBaseEntity *pShooter = m_pSim->hShooter.Get();
@@ -538,77 +576,77 @@ void CSteveFireballEntity::MobImpact( const steve::ProjectileTickResult &result 
 	CBaseEntity *pAttacker = pCredit ? (CBaseEntity *)pCredit : pInflictor;
 	const bool bSkull = m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS;
 	const float flScale = m_pSim->flDamageScale;
-	if ( result.kind == steve::ProjectileTickResult::Kind::HitPlayer )
+	if (result.kind == steve::ProjectileTickResult::Kind::HitPlayer)
 	{
-		CBaseEntity *pVictim = UTIL_EntityByIndex( result.playerId );
-		if ( pVictim && pVictim->IsAlive() && pVictim->GetTeamNumber() != GetTeamNumber() )
+		CBaseEntity *pVictim = UTIL_EntityByIndex(result.playerId);
+		if (pVictim && pVictim->IsAlive() && pVictim->GetTeamNumber() != GetTeamNumber())
 		{
-			const float flHit = ( bSkull ? steve::WitherBrain::kSkullDamage : (float)steve::SteveWorld::kFireballImpactDamage ) * flScale;
-			CTakeDamageInfo info( pInflictor, pAttacker, flHit, DMG_BLAST );
-			info.SetDamagePosition( SteveToSource( result.location ) );
-			pVictim->TakeDamage( info );
-			CTFPlayer *pVictimPlayer = ToTFPlayer( pVictim );
-			if ( bSkull && pVictimPlayer && pVictimPlayer->IsAlive() && ToTFPlayer( pCredit ) )
+			const float flHit = (bSkull ? steve::WitherBrain::kSkullDamage : (float)steve::SteveWorld::kFireballImpactDamage) * flScale;
+			CTakeDamageInfo info(pInflictor, pAttacker, flHit, DMG_BLAST);
+			info.SetDamagePosition(SteveToSource(result.location));
+			pVictim->TakeDamage(info);
+			CTFPlayer *pVictimPlayer = ToTFPlayer(pVictim);
+			if (bSkull && pVictimPlayer && pVictimPlayer->IsAlive() && ToTFPlayer(pCredit))
 			{
 				// Wither II: a half-heart a second. As TF2's bleed (a tick every 0.5 s), for 5 seconds like the
 				// wither skeleton's.
-				pVictimPlayer->m_Shared.MakeBleed( ToTFPlayer( pCredit ), NULL, 5.0f, MAX( 1, (int)( flScale / 2.0f + 0.5f ) ) );
+				pVictimPlayer->m_Shared.MakeBleed(ToTFPlayer(pCredit), NULL, 5.0f, MAX(1, (int)(flScale / 2.0f + 0.5f)));
 			}
 			// A skull that kills heals its wither.
-			if ( bSkull && pShooter && pShooter->IsAlive() && !pVictim->IsAlive() )
-				pShooter->TakeHealth( steve::WitherBrain::kSkullKillHeal * flScale, DMG_GENERIC );
+			if (bSkull && pShooter && pShooter->IsAlive() && !pVictim->IsAlive())
+				pShooter->TakeHealth(steve::WitherBrain::kSkullKillHeal * flScale, DMG_GENERIC);
 		}
 	}
-	if ( pGrid )
+	if (pGrid)
 	{
-		pGrid->World().explode( result.location, bSkull ? steve::WitherBrain::kSkullExplosionRadius : steve::SteveWorld::kFireballExplosionRadius,
-								m_pSim->state.owner, flScale, pShooter ? pShooter->entindex() : 0 );
+		pGrid->World().explode(result.location, bSkull ? steve::WitherBrain::kSkullExplosionRadius : steve::SteveWorld::kFireballExplosionRadius,
+							   m_pSim->state.owner, flScale, pShooter ? pShooter->entindex() : 0);
 	}
 }
 
-void CSteveFireballEntity::Deflected( CBaseEntity *pDeflectedBy, Vector &vecDir )
+void CSteveFireballEntity::Deflected(CBaseEntity *pDeflectedBy, Vector &vecDir)
 {
-	CTFPlayer *pPyro = ToTFPlayer( pDeflectedBy );
-	if ( !pPyro || !m_pSim || !dynamic_cast< CTFFlameThrower * >( pPyro->GetActiveTFWeapon() ) )
+	CTFPlayer *pPyro = ToTFPlayer(pDeflectedBy);
+	if (!pPyro || !m_pSim || !dynamic_cast<CTFFlameThrower *>(pPyro->GetActiveTFWeapon()))
 		return;
-	steve::fireballRedirect( m_pSim->state, SourceDirToSteve( vecDir ), pPyro->entindex(),
-							 steve::BlockOwner{ pPyro->entindex(), pPyro->GetTeamNumber() } );
-	ChangeTeam( pPyro->GetTeamNumber() );
-	SetOwnerEntity( pPyro );
+	steve::fireballRedirect(m_pSim->state, SourceDirToSteve(vecDir), pPyro->entindex(),
+							steve::BlockOwner{pPyro->entindex(), pPyro->GetTeamNumber()});
+	ChangeTeam(pPyro->GetTeamNumber());
+	SetOwnerEntity(pPyro);
 	// A mob's, sent back: now the Pyro's (a reflected fireball kills a ghast outright).
 	m_pSim->hCredit = pPyro;
 	m_pSim->hShooter = NULL;
-	if ( pPyro->m_Shared.IsCritBoosted() )
-		m_bCrit = true;	// a crit rocket, as CTFProjectile_Rocket::Deflected's SetCritical
-	m_pSim->flBornTime = gpGlobals->curtime;	// a fresh lifetime for the return trip
+	if (pPyro->m_Shared.IsCritBoosted())
+		m_bCrit = true;						 // a crit rocket, as CTFProjectile_Rocket::Deflected's SetCritical
+	m_pSim->flBornTime = gpGlobals->curtime; // a fresh lifetime for the return trip
 }
 
 void CSteveFireballEntity::FireballThink()
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid || !m_pSim || gpGlobals->curtime - m_pSim->flBornTime > 10.0f )
+	if (!pGrid || !m_pSim || gpGlobals->curtime - m_pSim->flBornTime > 10.0f)
 	{
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
 	steve::FireballState &state = m_pSim->state;
-	const steve::ProjectileTickResult result = pGrid->World().tickFireball( state );
-	if ( m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS )
+	const steve::ProjectileTickResult result = pGrid->World().tickFireball(state);
+	if (m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS)
 	{
 		// ProjectileHelper.rotateTowardsMovement, for the skull's model.
-		const double h = sqrt( state.delta.x * state.delta.x + state.delta.z * state.delta.z );
-		if ( h > 1.0e-6 || fabs( state.delta.y ) > 1.0e-6 )
+		const double h = sqrt(state.delta.x * state.delta.x + state.delta.z * state.delta.z);
+		if (h > 1.0e-6 || fabs(state.delta.y) > 1.0e-6)
 		{
-			m_flSkullYaw = (float)( atan2( state.delta.z, state.delta.x ) * 180.0 / M_PI ) + 90.0f;
-			m_flSkullPitch = (float)( atan2( h, state.delta.y ) * 180.0 / M_PI ) - 90.0f;
+			m_flSkullYaw = (float)(atan2(state.delta.z, state.delta.x) * 180.0 / M_PI) + 90.0f;
+			m_flSkullPitch = (float)(atan2(h, state.delta.y) * 180.0 / M_PI) - 90.0f;
 		}
 	}
-	if ( result.kind == steve::ProjectileTickResult::Kind::Flying )
+	if (result.kind == steve::ProjectileTickResult::Kind::Flying)
 		return;
-	if ( m_iKind != STEVE_FIREBALL_STEVE )
+	if (m_iKind != STEVE_FIREBALL_STEVE)
 	{
-		MobImpact( result );
-		UTIL_Remove( this );
+		MobImpact(result);
+		UTIL_Remove(this);
 		return;
 	}
 
@@ -616,47 +654,47 @@ void CSteveFireballEntity::FireballThink()
 	// rocket's damage, radius, falloff, distance ramp-up and rocket-jump self radius. There is no separate
 	// direct-hit damage (rockets have none either); a direct hit is the blast at point blank. The same
 	// radius damage reaches Steve's blocks and TNT through CSteveGrid::OnRadiusDamage.
-	Vector vecFlight = SteveDeltaToSource( state.delta );
-	if ( VectorNormalize( vecFlight ) < 0.001f )
+	Vector vecFlight = SteveDeltaToSource(state.delta);
+	if (VectorNormalize(vecFlight) < 0.001f)
 		vecFlight = vec3_origin;
-	const Vector vecOrigin = SteveToSource( result.location ) - vecFlight * 1.0f;	// pull out of the wall a bit
-	SetAbsOrigin( vecOrigin );
+	const Vector vecOrigin = SteveToSource(result.location) - vecFlight * 1.0f; // pull out of the wall a bit
+	SetAbsOrigin(vecOrigin);
 
-	DispatchParticleEffect( "ExplosionCore_MidAir", vecOrigin, vec3_angle );
-	EmitSound( "Steve.entity.generic.explode" );
-	CSoundEnt::InsertSound( SOUND_COMBAT, vecOrigin, 1024, 3.0 );
+	DispatchParticleEffect("ExplosionCore_MidAir", vecOrigin, vec3_angle);
+	EmitSound("Steve.entity.generic.explode");
+	CSoundEnt::InsertSound(SOUND_COMBAT, vecOrigin, 1024, 3.0);
 
 	CBaseEntity *pAttacker = GetOwnerEntity();
-	if ( pAttacker && TFGameRules() )	// no attacker, no damage (as rockets): it could hurt teammates otherwise
+	if (pAttacker && TFGameRules()) // no attacker, no damage (as rockets): it could hurt teammates otherwise
 	{
-		int bitsDamage = g_aWeaponDamageTypes[ TF_WEAPON_ROCKETLAUNCHER ];	// DMG_BLAST | DMG_HALF_FALLOFF | DMG_USEDISTANCEMOD
-		if ( m_bCrit )
+		int bitsDamage = g_aWeaponDamageTypes[TF_WEAPON_ROCKETLAUNCHER]; // DMG_BLAST | DMG_HALF_FALLOFF | DMG_USEDISTANCEMOD
+		if (m_bCrit)
 			bitsDamage |= DMG_CRITICAL;
-		CTakeDamageInfo info( this, pAttacker, NULL, vec3_origin, vecOrigin, (float)steve::SteveWorld::kFireballImpactDamage * SteveTfScale() * steve_fireball_damage_scale.GetFloat(), bitsDamage, TF_DMG_CUSTOM_NONE );
-		CTFRadiusDamageInfo radiusinfo( &info, vecOrigin, steve_fireball_radius.GetFloat(), NULL, TF_ROCKET_RADIUS_FOR_RJS );
-		TFGameRules()->RadiusDamage( radiusinfo );
+		CTakeDamageInfo info(this, pAttacker, NULL, vec3_origin, vecOrigin, (float)steve::SteveWorld::kFireballImpactDamage * SteveTfScale() * steve_fireball_damage_scale.GetFloat(), bitsDamage, TF_DMG_CUSTOM_NONE);
+		CTFRadiusDamageInfo radiusinfo(&info, vecOrigin, steve_fireball_radius.GetFloat(), NULL, TF_ROCKET_RADIUS_FOR_RJS);
+		TFGameRules()->RadiusDamage(radiusinfo);
 	}
-	UTIL_Remove( this );
+	UTIL_Remove(this);
 }
 
 void CSteveFireballEntity::FireballFrame()
 {
-	if ( !m_pSim )
+	if (!m_pSim)
 	{
-		UTIL_Remove( this );
+		UTIL_Remove(this);
 		return;
 	}
 	m_pSim->flAcc += gpGlobals->frametime;
 	int nSteps = 0;
-	while ( m_pSim->flAcc >= STEVE_TICK_INTERVAL && nSteps++ < 4 )
+	while (m_pSim->flAcc >= STEVE_TICK_INTERVAL && nSteps++ < 4)
 	{
 		m_pSim->flAcc -= STEVE_TICK_INTERVAL;
 		m_pSim->prevPos = m_pSim->state.pos;
 		FireballThink();
-		if ( GetEFlags() & EFL_KILLME )
+		if (GetEFlags() & EFL_KILLME)
 			return;
 	}
-	SteveLerpProjectile( this, m_pSim->prevPos, m_pSim->state.pos, m_pSim->flAcc );
+	SteveLerpProjectile(this, m_pSim->prevPos, m_pSim->state.pos, m_pSim->flAcc);
 }
 
 //-----------------------------------------------------------------------------
@@ -666,190 +704,190 @@ struct SteveWeaponState_t
 {
 	int iSlot;
 	bool bPrimary, bSecondary;
-	float flDrawStart;			// bow draw / crossbow load start, 0 when not drawing
-	bool bCrossbowLoaded;		// CrossbowItem.isCharged: a bolt is in, the next right click fires
-	bool bLoadStartPlayed, bLoadMidPlayed;	// CrossbowItem.startSoundPlayed / midLoadSoundPlayed this charge
+	float flDrawStart;					   // bow draw / crossbow load start, 0 when not drawing
+	bool bCrossbowLoaded;				   // CrossbowItem.isCharged: a bolt is in, the next right click fires
+	bool bLoadStartPlayed, bLoadMidPlayed; // CrossbowItem.startSoundPlayed / midLoadSoundPlayed this charge
 	float flLastSwing;
-	float flLastGrounded;		// last time he stood on something; the sword crit needs steve_crit_airtime since
+	float flLastGrounded; // last time he stood on something; the sword crit needs steve_crit_airtime since
 	float flNextPearl;
 	float flNextFireball;
-	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own cooldown; it isn't reset by dying
-	bool bEggCooling[ (int)steve::MobType::Count ];	// the egg was on cooldown last tick, so its recharge still needs announcing
-	float flNextPlace;			// right-click repeat
-	bool bAmmoGiven;			// this life's arrows and bolts have been handed out
+	float flNextEgg[(int)steve::MobType::Count];  // each mob's egg has its own cooldown; it isn't reset by dying
+	bool bEggCooling[(int)steve::MobType::Count]; // the egg was on cooldown last tick, so its recharge still needs announcing
+	float flNextPlace;							  // right-click repeat
+	bool bAmmoGiven;							  // this life's arrows and bolts have been handed out
 	// Mining
 	bool bMining;
 	steve::BlockPos mineCell;
 	float flMineProgress;
-	float flMineDelayUntil;		// Minecraft waits 5 ticks after a block breaks
+	float flMineDelayUntil; // Minecraft waits 5 ticks after a block breaks
 };
-static SteveWeaponState_t s_Weapon[ MAX_PLAYERS + 1 ];
+static SteveWeaponState_t s_Weapon[MAX_PLAYERS + 1];
 
 static CTFPlayer *SteveWeaponPlayer()
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 		return NULL;
 	return pPlayer;
 }
 
-CON_COMMAND( steve_items, "Print the TF2 items backing Steve's hotbar and his equipped loadout (server)." )
+CON_COMMAND(steve_items, "Print the TF2 items backing Steve's hotbar and his equipped loadout (server).")
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer)
 		return;
 	CBaseCombatWeapon *pActive = pPlayer->GetActiveWeapon();
-	Msg( "steve_items: class %d, active weapon %s\n", pPlayer->GetPlayerClass()->GetClassIndex(), pActive ? pActive->GetClassname() : "none" );
-	for ( int i = 0; i < STEVE_HOTBAR_COUNT; ++i )
+	Msg("steve_items: class %d, active weapon %s\n", pPlayer->GetPlayerClass()->GetClassIndex(), pActive ? pActive->GetClassname() : "none");
+	for (int i = 0; i < STEVE_HOTBAR_COUNT; ++i)
 	{
-		CTFSteveWeapon *pWeapon = SteveHotbarWeapon( pPlayer, i );
+		CTFSteveWeapon *pWeapon = SteveHotbarWeapon(pPlayer, i);
 		CEconItemView *pItem = pWeapon ? pWeapon->GetAttributeContainer()->GetItem() : NULL;
-		Msg( "  hotbar %d: %s def %d kind %d\n", i + 1, pWeapon ? pWeapon->GetClassname() : "(none)",
-			 pItem ? pItem->GetItemDefIndex() : -1, (int)SteveHotbarKind( pPlayer, i ) );
+		Msg("  hotbar %d: %s def %d kind %d\n", i + 1, pWeapon ? pWeapon->GetClassname() : "(none)",
+			pItem ? pItem->GetItemDefIndex() : -1, (int)SteveHotbarKind(pPlayer, i));
 	}
-	const int iSlots[] = { LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE, LOADOUT_POSITION_BUILDING };
-	for ( int i = 0; i < ARRAYSIZE( iSlots ); ++i )
+	const int iSlots[] = {LOADOUT_POSITION_PRIMARY, LOADOUT_POSITION_SECONDARY, LOADOUT_POSITION_MELEE, LOADOUT_POSITION_BUILDING};
+	for (int i = 0; i < ARRAYSIZE(iSlots); ++i)
 	{
-		CEconItemView *pItem = pPlayer->Inventory()->GetItemInLoadout( TF_CLASS_STEVE, iSlots[i] );
-		Msg( "  loadout slot %d: def %d id %llu%s\n", iSlots[i], pItem ? pItem->GetItemDefIndex() : -1,
-			 pItem ? pItem->GetItemID() : 0ull, pItem && IsSteveVirtualItemId( pItem->GetItemID() ) ? " (virtual)" : "" );
+		CEconItemView *pItem = pPlayer->Inventory()->GetItemInLoadout(TF_CLASS_STEVE, iSlots[i]);
+		Msg("  loadout slot %d: def %d id %llu%s\n", iSlots[i], pItem ? pItem->GetItemDefIndex() : -1,
+			pItem ? pItem->GetItemID() : 0ull, pItem && IsSteveVirtualItemId(pItem->GetItemID()) ? " (virtual)" : "");
 	}
 }
 
 // Keeps TF2's active weapon on the item in the held hotbar slot (tf_weapon_steve.h), so TF code that
 // looks at the active weapon (the sword's kill credit, for one) sees what Steve is holding.
-static void SteveSyncActiveWeapon( CTFPlayer *pPlayer, const SteveWeaponState_t &w )
+static void SteveSyncActiveWeapon(CTFPlayer *pPlayer, const SteveWeaponState_t &w)
 {
-	CTFSteveWeapon *pWeapon = SteveHotbarWeapon( pPlayer, w.iSlot - 1 );
-	if ( pWeapon && pPlayer->GetActiveWeapon() != pWeapon )
-		pPlayer->Weapon_Switch( pWeapon );
+	CTFSteveWeapon *pWeapon = SteveHotbarWeapon(pPlayer, w.iSlot - 1);
+	if (pWeapon && pPlayer->GetActiveWeapon() != pWeapon)
+		pPlayer->Weapon_Switch(pWeapon);
 }
 
-CON_COMMAND( steve_select, "steve_select <1-8>: the hotbar slot the client is holding." )
+CON_COMMAND(steve_select, "steve_select <1-8>: the hotbar slot the client is holding.")
 {
 	CTFPlayer *pPlayer = SteveWeaponPlayer();
-	if ( !pPlayer || args.ArgC() < 2 )
+	if (!pPlayer || args.ArgC() < 2)
 		return;
-	SteveWeaponState_t &w = s_Weapon[ pPlayer->entindex() ];
-	w.iSlot = clamp( atoi( args.Arg( 1 ) ), 1, (int)STEVE_HOTBAR_COUNT );
+	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
+	w.iSlot = clamp(atoi(args.Arg(1)), 1, (int)STEVE_HOTBAR_COUNT);
 	w.flDrawStart = 0.0f;
 	w.bMining = false;
-	SteveSyncActiveWeapon( pPlayer, w );
+	SteveSyncActiveWeapon(pPlayer, w);
 }
 
 // A Minecraft sound at a pitch (1 = as recorded), heard by everyone near the player.
-static void StevePitchedSound( CTFPlayer *pPlayer, const char *pszSound, float flPitch )
+static void StevePitchedSound(CTFPlayer *pPlayer, const char *pszSound, float flPitch)
 {
-	CPASAttenuationFilter filter( pPlayer, pszSound );
+	CPASAttenuationFilter filter(pPlayer, pszSound);
 	EmitSound_t ep;
 	ep.m_pSoundName = pszSound;
-	ep.m_nPitch = clamp( (int)( flPitch * 100.0f + 0.5f ), 1, 255 );
+	ep.m_nPitch = clamp((int)(flPitch * 100.0f + 0.5f), 1, 255);
 	ep.m_nFlags |= SND_CHANGE_PITCH;
-	CBaseEntity::EmitSound( filter, pPlayer->entindex(), ep );
+	CBaseEntity::EmitSound(filter, pPlayer->entindex(), ep);
 }
 
-static void SteveShootArrows( CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows, float flPower = -1.0f )
+static void SteveShootArrows(CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows, float flPower = -1.0f)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid )
+	if (!pGrid)
 		return;
 	const QAngle ang = pPlayer->EyeAngles();
 	const float flYaw = -90.0f - ang.y, flPitch = ang.x;
-	const steve::Vec3d shooterVel = SteveShooterVelocity( pPlayer );
+	const steve::Vec3d shooterVel = SteveShooterVelocity(pPlayer);
 	const bool bGround = pPlayer->GetGroundEntity() != NULL;
-	const steve::Vec3d eye = SourceToSteve( pPlayer->EyePosition() ) - steve::Vec3d{ 0, 0.1, 0 };
-	for ( int i = 0; i < nArrows; ++i )
+	const steve::Vec3d eye = SourceToSteve(pPlayer->EyePosition()) - steve::Vec3d{0, 0.1, 0};
+	for (int i = 0; i < nArrows; ++i)
 	{
-		const steve::Vec3d delta = steve::arrowLaunchVelocity( flPitch, flYaw, flVelocity, 1.0f,
-															  pSpread ? pSpread[i] : 0.0f, shooterVel, bGround, pGrid->World().random() );
-		CSteveArrowEntity::Launch( pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage );
+		const steve::Vec3d delta = steve::arrowLaunchVelocity(flPitch, flYaw, flVelocity, 1.0f,
+															  pSpread ? pSpread[i] : 0.0f, shooterVel, bGround, pGrid->World().random());
+		CSteveArrowEntity::Launch(pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage);
 	}
 	steve::JavaRandom &rand = pGrid->World().random();
-	if ( flPower < 0.0f )
+	if (flPower < 0.0f)
 	{
 		// CrossbowItem.performShooting: one crossbow.shoot per arrow, the middle at pitch 1 and the sides
 		// at getRandomShotPitch (1 / (random * 0.5 + 1.8) + 0.63 or 0.43, which side gets which is random).
 		const bool bHigh = rand.nextBoolean();
-		for ( int i = 0; i < nArrows; ++i )
-			StevePitchedSound( pPlayer, "Steve.item.crossbow.shoot",
-							   i == 0 ? 1.0f : 1.0f / ( rand.nextFloat() * 0.5f + 1.8f ) + ( ( i == 1 ) == bHigh ? 0.63f : 0.43f ) );
+		for (int i = 0; i < nArrows; ++i)
+			StevePitchedSound(pPlayer, "Steve.item.crossbow.shoot",
+							  i == 0 ? 1.0f : 1.0f / (rand.nextFloat() * 0.5f + 1.8f) + ((i == 1) == bHigh ? 0.63f : 0.43f));
 		return;
 	}
 	// BowItem.releaseUsing: pitch 1 / (random * 0.4 + 1.2) + power * 0.5, so a fuller draw sounds higher.
-	StevePitchedSound( pPlayer, "Steve.entity.arrow.shoot", 1.0f / ( rand.nextFloat() * 0.4f + 1.2f ) + flPower * 0.5f );
+	StevePitchedSound(pPlayer, "Steve.entity.arrow.shoot", 1.0f / (rand.nextFloat() * 0.4f + 1.2f) + flPower * 0.5f);
 }
 
 // The bow has its own arrows (primary ammo); the crossbow has its own bolts (secondary ammo),
 // one per shot (a crossbow shot fires three arrows). Pearls and fireballs have their own pools too.
-void SteveServer_Deny( CBasePlayer *pPlayer )
+void SteveServer_Deny(CBasePlayer *pPlayer)
 {
-	CSingleUserRecipientFilter filter( pPlayer );
-	CBaseEntity::EmitSound( filter, pPlayer->entindex(), "Player.DenyWeaponSelection" );
+	CSingleUserRecipientFilter filter(pPlayer);
+	CBaseEntity::EmitSound(filter, pPlayer->entindex(), "Player.DenyWeaponSelection");
 }
 
-static bool SteveSpendAmmo( CTFPlayer *pPlayer, int iAmmoType, const char * )
+static bool SteveSpendAmmo(CTFPlayer *pPlayer, int iAmmoType, const char *)
 {
-	if ( pPlayer->GetAmmoCount( iAmmoType ) < 1 )
+	if (pPlayer->GetAmmoCount(iAmmoType) < 1)
 	{
-		SteveServer_Deny( pPlayer );
+		SteveServer_Deny(pPlayer);
 		return false;
 	}
-	pPlayer->RemoveAmmo( 1, iAmmoType );
+	pPlayer->RemoveAmmo(1, iAmmoType);
 	return true;
 }
 
-static bool SteveSpendArrows( CTFPlayer *pPlayer, int iAmmoType )
+static bool SteveSpendArrows(CTFPlayer *pPlayer, int iAmmoType)
 {
-	return SteveSpendAmmo( pPlayer, iAmmoType, iAmmoType == TF_AMMO_PRIMARY ? "Out of arrows" : "Out of bolts" );
+	return SteveSpendAmmo(pPlayer, iAmmoType, iAmmoType == TF_AMMO_PRIMARY ? "Out of arrows" : "Out of bolts");
 }
 
 // Ammo packs, dropped ammo and dispensers give primary, secondary and metal only. CTFPlayer::GiveAmmo calls
 // this when they give Steve primary ammo: pearls and fireballs refill by the same fraction of their maximum
 // (rounded up, as packs round). Returns how many were added.
-int SteveServer_GiveProjectileAmmo( CTFPlayer *pPlayer, int iPrimaryCount )
+int SteveServer_GiveProjectileAmmo(CTFPlayer *pPlayer, int iPrimaryCount)
 {
-	const int iMaxPrimary = pPlayer->GetMaxAmmo( TF_AMMO_PRIMARY );
-	if ( iMaxPrimary <= 0 || iPrimaryCount <= 0 )
+	const int iMaxPrimary = pPlayer->GetMaxAmmo(TF_AMMO_PRIMARY);
+	if (iMaxPrimary <= 0 || iPrimaryCount <= 0)
 		return 0;
-	const float flRatio = MIN( 1.0f, (float)iPrimaryCount / (float)iMaxPrimary );
+	const float flRatio = MIN(1.0f, (float)iPrimaryCount / (float)iMaxPrimary);
 	int iAdded = 0;
-	const int iPools[] = { STEVE_AMMO_PEARLS, STEVE_AMMO_FIREBALLS };
-	for ( int i = 0; i < ARRAYSIZE( iPools ); ++i )
+	const int iPools[] = {STEVE_AMMO_PEARLS, STEVE_AMMO_FIREBALLS};
+	for (int i = 0; i < ARRAYSIZE(iPools); ++i)
 	{
-		const int iCount = (int)ceilf( pPlayer->GetMaxAmmo( iPools[i] ) * flRatio - 0.001f );
-		iAdded += pPlayer->GiveAmmo( iCount, iPools[i], true, kAmmoSource_Pickup );
+		const int iCount = (int)ceilf(pPlayer->GetMaxAmmo(iPools[i]) * flRatio - 0.001f);
+		iAdded += pPlayer->GiveAmmo(iCount, iPools[i], true, kAmmoSource_Pickup);
 	}
 	return iAdded;
 }
 
 // EnderPearlItem.use: throw a pearl, then a 20-tick cooldown.
-static void StevePearlThrow( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void StevePearlThrow(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	if ( gpGlobals->curtime < w.flNextPearl || !SteveSpendAmmo( pPlayer, STEVE_AMMO_PEARLS, "Out of ender pearls" ) )
+	if (gpGlobals->curtime < w.flNextPearl || !SteveSpendAmmo(pPlayer, STEVE_AMMO_PEARLS, "Out of ender pearls"))
 		return;
 	w.flNextPearl = gpGlobals->curtime + steve_pearl_cooldown.GetFloat();
-	pPlayer->EmitSound( "Steve.entity.ender_pearl.throw" );
-	CSteveEnderPearlEntity::Throw( pPlayer );
+	pPlayer->EmitSound("Steve.entity.ender_pearl.throw");
+	CSteveEnderPearlEntity::Throw(pPlayer);
 }
 
 // A ghast's shot (GhastEntity.FireballAttackGoal), from Steve's eye along his view.
-static void SteveFireballShoot( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveFireballShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	if ( gpGlobals->curtime < w.flNextFireball || !SteveSpendAmmo( pPlayer, STEVE_AMMO_FIREBALLS, "Out of fireballs" ) )
+	if (gpGlobals->curtime < w.flNextFireball || !SteveSpendAmmo(pPlayer, STEVE_AMMO_FIREBALLS, "Out of fireballs"))
 		return;
 	w.flNextFireball = gpGlobals->curtime + steve_fireball_cooldown.GetFloat();
-	pPlayer->EmitSound( "Steve.entity.ghast.shoot" );
-	CSteveFireballEntity::Launch( pPlayer );
+	pPlayer->EmitSound("Steve.entity.ghast.shoot");
+	CSteveFireballEntity::Launch(pPlayer);
 }
 
 // SpawnEggItem.useOn: put the egg's mob on the surface Steve is aiming at (steve_mob_server.cpp).
 // Unlimited uses; each mob has its own cooldown.
-static void SteveEggUse( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveEggUse(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	const int iMob = SteveHotbarMob( pPlayer, w.iSlot - 1 );
-	if ( iMob < 0 || iMob >= (int)steve::MobType::Count || gpGlobals->curtime < w.flNextEgg[iMob] )
+	const int iMob = SteveHotbarMob(pPlayer, w.iSlot - 1);
+	if (iMob < 0 || iMob >= (int)steve::MobType::Count || gpGlobals->curtime < w.flNextEgg[iMob])
 		return;
-	if ( SteveServer_UseSpawnEgg( pPlayer, (steve::MobType)iMob ) )
+	if (SteveServer_UseSpawnEgg(pPlayer, (steve::MobType)iMob))
 	{
 		w.flNextEgg[iMob] = gpGlobals->curtime + s_pEggCooldowns[iMob]->GetFloat();
 		w.bEggCooling[iMob] = true;
@@ -857,19 +895,28 @@ static void SteveEggUse( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 }
 
 // The cooldown on the item in hotbar slot iSlot (0-2) for the HUD's overlay: when it's ready and how long it is.
-static void SteveSlotCooldown( CTFPlayer *pPlayer, const SteveWeaponState_t &w, int iSlot, float &flEnd, float &flLength )
+static void SteveSlotCooldown(CTFPlayer *pPlayer, const SteveWeaponState_t &w, int iSlot, float &flEnd, float &flLength)
 {
 	flEnd = flLength = 0.0f;
-	switch ( SteveHotbarKind( pPlayer, iSlot ) )
+	switch (SteveHotbarKind(pPlayer, iSlot))
 	{
-	case STEVE_ITEM_ENDER_PEARL:	flEnd = w.flNextPearl; flLength = steve_pearl_cooldown.GetFloat(); break;
+	case STEVE_ITEM_ENDER_PEARL:
+		flEnd = w.flNextPearl;
+		flLength = steve_pearl_cooldown.GetFloat();
+		break;
 	// The sword's recharge, for the crosshair's attack indicator (the hotbar doesn't draw it on the sword).
-	case STEVE_ITEM_SWORD:			flLength = steve::hud::kSwordRechargeTicks * STEVE_TICK_INTERVAL; flEnd = w.flLastSwing + flLength; break;
-	case STEVE_ITEM_FIRE_CHARGE:	flEnd = w.flNextFireball; flLength = steve_fireball_cooldown.GetFloat(); break;
+	case STEVE_ITEM_SWORD:
+		flLength = steve::hud::kSwordRechargeTicks * STEVE_TICK_INTERVAL;
+		flEnd = w.flLastSwing + flLength;
+		break;
+	case STEVE_ITEM_FIRE_CHARGE:
+		flEnd = w.flNextFireball;
+		flLength = steve_fireball_cooldown.GetFloat();
+		break;
 	case STEVE_ITEM_SPAWN_EGG:
 	{
-		const int iMob = SteveHotbarMob( pPlayer, iSlot );
-		if ( iMob >= 0 && iMob < (int)steve::MobType::Count )
+		const int iMob = SteveHotbarMob(pPlayer, iSlot);
+		if (iMob >= 0 && iMob < (int)steve::MobType::Count)
 		{
 			flEnd = w.flNextEgg[iMob];
 			flLength = s_pEggCooldowns[iMob]->GetFloat();
@@ -885,36 +932,36 @@ static void SteveSlotCooldown( CTFPlayer *pPlayer, const SteveWeaponState_t &w, 
 // usercmd (the commands in steve_weapons_server.cpp's SteveServer_RunCommand), where there's a command to compensate for.
 struct SteveLagCompensation
 {
-	explicit SteveLagCompensation( CTFPlayer *p ) : m_pPlayer( p->GetCurrentCommand() ? p : NULL )
+	explicit SteveLagCompensation(CTFPlayer *p) : m_pPlayer(p->GetCurrentCommand() ? p : NULL)
 	{
-		if ( m_pPlayer )
-			lagcompensation->StartLagCompensation( m_pPlayer, m_pPlayer->GetCurrentCommand() );
+		if (m_pPlayer)
+			lagcompensation->StartLagCompensation(m_pPlayer, m_pPlayer->GetCurrentCommand());
 	}
 	~SteveLagCompensation()
 	{
-		if ( m_pPlayer )
-			lagcompensation->FinishLagCompensation( m_pPlayer );
+		if (m_pPlayer)
+			lagcompensation->FinishLagCompensation(m_pPlayer);
 	}
 	CTFPlayer *m_pPlayer;
 };
 
-static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveSwordSwing(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	const int ticksSince = (int)( ( gpGlobals->curtime - w.flLastSwing ) / STEVE_TICK_INTERVAL );
-	const float strength = steve::attackStrengthScale( ticksSince );
+	const int ticksSince = (int)((gpGlobals->curtime - w.flLastSwing) / STEVE_TICK_INTERVAL);
+	const float strength = steve::attackStrengthScale(ticksSince);
 	w.flLastSwing = gpGlobals->curtime;
 
 	Vector fwd;
-	AngleVectors( pPlayer->EyeAngles(), &fwd );
+	AngleVectors(pPlayer->EyeAngles(), &fwd);
 	const Vector start = pPlayer->EyePosition();
 	const Vector end = start + fwd * steve_sword_reach.GetFloat() * STEVE_BLOCK_HU;
-	const Vector ext( 10, 10, 10 );
-	SteveLagCompensation lagComp( pPlayer );	// the hit and its damage are decided against the targets as the swinger saw them
+	const Vector ext(10, 10, 10);
+	SteveLagCompensation lagComp(pPlayer); // the hit and its damage are decided against the targets as the swinger saw them
 	trace_t tr;
-	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
-	UTIL_TraceHull( start, end, -ext, ext, MASK_SOLID, &filter, &tr );
-	pPlayer->EmitSound( "Steve.entity.player.attack.strong" );
-	if ( !tr.m_pEnt || tr.m_pEnt->IsWorld() )
+	CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
+	UTIL_TraceHull(start, end, -ext, ext, MASK_SOLID, &filter, &tr);
+	pPlayer->EmitSound("Steve.entity.player.attack.strong");
+	if (!tr.m_pEnt || tr.m_pEnt->IsWorld())
 		return;
 
 	steve::MeleeState ms;
@@ -922,169 +969,185 @@ static void SteveSwordSwing( CTFPlayer *pPlayer, SteveWeaponState_t &w )
 	const bool bAir = pPlayer->GetGroundEntity() == NULL;
 	ms.onGround = !bAir;
 	ms.airSeconds = gpGlobals->curtime - w.flLastGrounded;
-	const bool bJumpCrit = steve::isMeleeJumpCrit( ms, steve_crit_airtime.GetFloat() );
-	float flDamage = steve::kSwordDamage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier( strength );
+	const bool bJumpCrit = steve::isMeleeJumpCrit(ms, steve_crit_airtime.GetFloat());
+	float flDamage = steve::kSwordDamage * SteveTfScale() * steve_sword_damage_scale.GetFloat() * steve::meleeStrengthMultiplier(strength);
 
-	CTakeDamageInfo info( pPlayer, pPlayer, flDamage, DMG_CLUB, TF_DMG_CUSTOM_NONE );
-	CalculateMeleeDamageForce( &info, fwd, tr.endpos, 1.0f );
-	info.SetDamagePosition( tr.endpos );
-	if ( bJumpCrit )
+	CTakeDamageInfo info(pPlayer, pPlayer, flDamage, DMG_CLUB, TF_DMG_CUSTOM_NONE);
+	CalculateMeleeDamageForce(&info, fwd, tr.endpos, 1.0f);
+	info.SetDamagePosition(tr.endpos);
+	if (bJumpCrit)
 	{
 		// design doc: hitting while in the air is a full TF2 crit. The 3x multiplier keys off DMG_CRITICAL
 		// (CRIT_FULL alone does nothing; only CRIT_MINI is applied from the crit type).
-		info.AddDamageType( DMG_CRITICAL );
-		info.SetCritType( CTakeDamageInfo::CRIT_FULL );
+		info.AddDamageType(DMG_CRITICAL);
+		info.SetCritType(CTakeDamageInfo::CRIT_FULL);
 	}
-	if ( tr.m_pEnt->IsPlayer() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber() )
+	if (tr.m_pEnt->IsPlayer() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber())
 		return;
-	tr.m_pEnt->DispatchTraceAttack( info, fwd, &tr );
+	tr.m_pEnt->DispatchTraceAttack(info, fwd, &tr);
 	ApplyMultiDamage();
 }
 
-static void SteveBowDown( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveBowDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
 	w.flDrawStart = gpGlobals->curtime;
 }
 
-static void SteveBowUp( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveBowUp(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	if ( w.flDrawStart <= 0.0f )
+	if (w.flDrawStart <= 0.0f)
 		return;
-	const int ticks = (int)( ( gpGlobals->curtime - w.flDrawStart ) / STEVE_TICK_INTERVAL );
+	const int ticks = (int)((gpGlobals->curtime - w.flDrawStart) / STEVE_TICK_INTERVAL);
 	w.flDrawStart = 0.0f;
-	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
-	if ( held == STEVE_HELD_BOW )
+	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
+	if (held == STEVE_HELD_BOW)
 	{
-		const float power = steve::bowPowerForTime( ticks );
-		if ( !steve::bowCanFire( power ) || !SteveSpendArrows( pPlayer, TF_AMMO_PRIMARY ) )
+		const float power = steve::bowPowerForTime(ticks);
+		if (!steve::bowCanFire(power) || !SteveSpendArrows(pPlayer, TF_AMMO_PRIMARY))
 			return;
-		SteveShootArrows( pPlayer, steve::bowVelocity( power ), steve::bowIsCrit( power ), steve::kBowArrowBaseDamage, NULL, 1, power );
+		SteveShootArrows(pPlayer, steve::bowVelocity(power), steve::bowIsCrit(power), steve::kBowArrowBaseDamage, NULL, 1, power);
 	}
-	else if ( held == STEVE_HELD_CROSSBOW )
+	else if (held == STEVE_HELD_CROSSBOW)
 	{
 		// CrossbowItem.onPlayerStoppedUsing: a full charge loads it (and takes the ammo); firing is the next click.
-		if ( w.bCrossbowLoaded || steve::crossbowChargeForTime( ticks ) < 1.0f || !SteveSpendArrows( pPlayer, TF_AMMO_SECONDARY ) )
+		if (w.bCrossbowLoaded || steve::crossbowChargeForTime(ticks) < 1.0f || !SteveSpendArrows(pPlayer, TF_AMMO_SECONDARY))
 			return;
 		w.bCrossbowLoaded = true;
 		// CrossbowItem.releaseUsing: pitch 1 / (random * 0.5 + 1) + 0.2.
 		CSteveGrid *pGrid = CSteveGrid::Get();
-		StevePitchedSound( pPlayer, "Steve.item.crossbow.loading_end", pGrid ? 1.0f / ( pGrid->World().random().nextFloat() * 0.5f + 1.0f ) + 0.2f : 1.0f );
+		StevePitchedSound(pPlayer, "Steve.item.crossbow.loading_end", pGrid ? 1.0f / (pGrid->World().random().nextFloat() * 0.5f + 1.0f) + 0.2f : 1.0f);
 	}
 }
 
 // CrossbowItem.onItemRightClick on a charged crossbow: fire, and it's empty again.
-static void SteveCrossbowFire( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveCrossbowFire(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
 	w.bCrossbowLoaded = false;
-	SteveShootArrows( pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3 );
+	SteveShootArrows(pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3);
 }
 
-static void StevePlaceSlot( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
 	// Right-clicking a rail rides it unless rails are held (so a track can be laid
 	// without boarding it); crouch to place something else on a rail instead.
-	if ( !SteveHeldIsRail( SteveHeldItem( pPlayer, w.iSlot ) ) && SteveServer_RideRail( pPlayer ) )
+	if (!SteveHeldIsRail(SteveHeldItem(pPlayer, w.iSlot)) && SteveServer_RideRail(pPlayer))
 	{
 		w.flNextPlace = gpGlobals->curtime + 0.2f;
 		return;
 	}
-	switch ( SteveHeldItem( pPlayer, w.iSlot ) )
+	switch (SteveHeldItem(pPlayer, w.iSlot))
 	{
-	case STEVE_HELD_WOOL:	SteveServer_Place( pPlayer, "wool" ); break;
-	case STEVE_HELD_TNT:	SteveServer_Place( pPlayer, "tnt" ); break;
-	case STEVE_HELD_LADDER:	SteveServer_Place( pPlayer, "ladder" ); break;
-	case STEVE_HELD_FLINT:	SteveServer_Ignite( pPlayer ); break;
-	case STEVE_HELD_RAIL:	SteveServer_Place( pPlayer, "rail" ); break;
-	case STEVE_HELD_RAIL_UP:	SteveServer_Place( pPlayer, "rail_up" ); break;
-	case STEVE_HELD_RAIL_DOWN:	SteveServer_Place( pPlayer, "rail_down" ); break;
+	case STEVE_HELD_WOOL:
+		SteveServer_Place(pPlayer, "wool");
+		break;
+	case STEVE_HELD_TNT:
+		SteveServer_Place(pPlayer, "tnt");
+		break;
+	case STEVE_HELD_LADDER:
+		SteveServer_Place(pPlayer, "ladder");
+		break;
+	case STEVE_HELD_FLINT:
+		SteveServer_Ignite(pPlayer);
+		break;
+	case STEVE_HELD_RAIL:
+		SteveServer_Place(pPlayer, "rail");
+		break;
+	case STEVE_HELD_RAIL_UP:
+		SteveServer_Place(pPlayer, "rail_up");
+		break;
+	case STEVE_HELD_RAIL_DOWN:
+		SteveServer_Place(pPlayer, "rail_down");
+		break;
 	default:
 		break;
 	}
-	w.flNextPlace = gpGlobals->curtime + 0.1f;	// Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to twice as fast
+	w.flNextPlace = gpGlobals->curtime + 0.05f; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to four times as fast
 }
 
-static void SteveSecondaryDown( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
-	if ( SteveHeldIsPlaced( held ) || held == STEVE_HELD_FLINT )
-		StevePlaceSlot( pPlayer, w );
-	else if ( SteveServer_RideRail( pPlayer ) )
+	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
+	if (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT)
+		StevePlaceSlot(pPlayer, w);
+	else if (SteveServer_RideRail(pPlayer))
 		return;
-	else if ( held == STEVE_HELD_CROSSBOW && w.bCrossbowLoaded )
-		SteveCrossbowFire( pPlayer, w );
-	else if ( held == STEVE_HELD_BOW || held == STEVE_HELD_CROSSBOW )
-		SteveBowDown( pPlayer, w );
-	else if ( held == STEVE_HELD_PEARL )
-		StevePearlThrow( pPlayer, w );
-	else if ( held == STEVE_HELD_FIREBALL )
-		SteveFireballShoot( pPlayer, w );
-	else if ( held == STEVE_HELD_EGG )
-		SteveEggUse( pPlayer, w );
-	else if ( held == STEVE_HELD_LEAD )
-		SteveServer_LeashUse( pPlayer );
+	else if (held == STEVE_HELD_CROSSBOW && w.bCrossbowLoaded)
+		SteveCrossbowFire(pPlayer, w);
+	else if (held == STEVE_HELD_BOW || held == STEVE_HELD_CROSSBOW)
+		SteveBowDown(pPlayer, w);
+	else if (held == STEVE_HELD_PEARL)
+		StevePearlThrow(pPlayer, w);
+	else if (held == STEVE_HELD_FIREBALL)
+		SteveFireballShoot(pPlayer, w);
+	else if (held == STEVE_HELD_EGG)
+		SteveEggUse(pPlayer, w);
+	else if (held == STEVE_HELD_LEAD)
+		SteveServer_LeashUse(pPlayer);
 }
 
-static void SteveSecondaryUp( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveSecondaryUp(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
-	if ( held == STEVE_HELD_BOW || held == STEVE_HELD_CROSSBOW )
-		SteveBowUp( pPlayer, w );
+	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
+	if (held == STEVE_HELD_BOW || held == STEVE_HELD_CROSSBOW)
+		SteveBowUp(pPlayer, w);
 }
 
-static void SteveMineStep( CTFPlayer *pPlayer, SteveWeaponState_t &w )
+static void SteveMineStep(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
 	steve::BlockPos cell;
 	steve::BlockState state;
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid || !SteveServer_AimedBlock( pPlayer, cell, state ) )
+	if (!pGrid || !SteveServer_AimedBlock(pPlayer, cell, state))
 	{
 		w.bMining = false;
 		return;
 	}
-	if ( gpGlobals->curtime < w.flMineDelayUntil )
+	if (gpGlobals->curtime < w.flMineDelayUntil)
 		return;
 	w.bMining = true;
 	w.mineCell = cell;
 	// Mining deals damage like any other source, so progress is kept on the block when mining stops
 	// (and carries over to other players' damage). A full mining job is one block's worth of health.
-	const float flDamage = steve::miningProgressPerTick( state ) * pGrid->World().maxHealthOf( cell );
-	if ( pGrid->World().damageBlock( cell, flDamage, pPlayer->GetTeamNumber() ) )
+	const float flDamage = steve::miningProgressPerTick(state) * pGrid->World().maxHealthOf(cell);
+	if (pGrid->World().damageBlock(cell, flDamage, pPlayer->GetTeamNumber()))
 	{
 		w.bMining = false;
 		w.flMineDelayUntil = gpGlobals->curtime + 5 * STEVE_TICK_INTERVAL;
 		// Mining a block gives its metal back (TNT excepted: it's the one block that can be set off for value).
-		if ( state.type() != steve::BlockType::Tnt )
-			pPlayer->GiveAmmo( Steve_CostOf( state ), TF_AMMO_METAL, true );
+		if (state.type() != steve::BlockType::Tnt)
+			pPlayer->GiveAmmo(Steve_CostOf(state), TF_AMMO_METAL, true);
 	}
 }
 
-static void SteveButton( CTFPlayer *pPlayer, bool bSecondary, bool bDown )
+static void SteveButton(CTFPlayer *pPlayer, bool bSecondary, bool bDown)
 {
-	SteveWeaponState_t &w = s_Weapon[ pPlayer->entindex() ];
-	if ( w.iSlot < 1 )
+	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
+	if (w.iSlot < 1)
 		w.iSlot = 1;
 	bool &bHeld = bSecondary ? w.bSecondary : w.bPrimary;
-	if ( bDown == bHeld )
+	if (bDown == bHeld)
 		return;
 	bHeld = bDown;
 	// The third-person arm swings as the client's first-person one does (hud_steve.cpp): on every left click
 	// (and on and on while it's held), and on a right click unless it draws a bow or an unloaded crossbow.
-	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
-	const bool bDrawn = held == STEVE_HELD_BOW || ( held == STEVE_HELD_CROSSBOW && !w.bCrossbowLoaded );
-	if ( bDown && ( !bSecondary || !bDrawn ) )
-		pPlayer->SetSteveSwingStart( gpGlobals->curtime );
-	if ( !bSecondary )
-		pPlayer->SetSteveMining( bDown );
-	if ( bSecondary )
+	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
+	const bool bDrawn = held == STEVE_HELD_BOW || (held == STEVE_HELD_CROSSBOW && !w.bCrossbowLoaded);
+	if (bDown && (!bSecondary || !bDrawn))
+		pPlayer->SetSteveSwingStart(gpGlobals->curtime);
+	if (!bSecondary)
+		pPlayer->SetSteveMining(bDown);
+	if (bSecondary)
 	{
-		if ( bDown ) SteveSecondaryDown( pPlayer, w );
-		else SteveSecondaryUp( pPlayer, w );
+		if (bDown)
+			SteveSecondaryDown(pPlayer, w);
+		else
+			SteveSecondaryUp(pPlayer, w);
 	}
 	else
 	{
-		if ( bDown && SteveHeldItem( pPlayer, w.iSlot ) == STEVE_HELD_SWORD )
-			SteveSwordSwing( pPlayer, w );
-		if ( !bDown )
+		if (bDown && SteveHeldItem(pPlayer, w.iSlot) == STEVE_HELD_SWORD)
+			SteveSwordSwing(pPlayer, w);
+		if (!bDown)
 			w.bMining = false;
 	}
 }
@@ -1092,24 +1155,24 @@ static void SteveButton( CTFPlayer *pPlayer, bool bSecondary, bool bDown )
 // Steve's clicks are IN_ATTACK (left) and IN_ATTACK2 (right) in the usercmd, like every other class's, so they run
 // in order with his movement at the tick the client pressed them, not whenever a console command arrives. Called
 // from CTFPlayer::PostThink, which runs once per usercmd. Held repeats (the sword's swing, placing) run here too.
-void SteveServer_RunCommand( CTFPlayer *pPlayer )
+void SteveServer_RunCommand(CTFPlayer *pPlayer)
 {
-	if ( !pPlayer->GetCurrentCommand() || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+	if (!pPlayer->GetCurrentCommand() || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 		return;
-	SteveWeaponState_t &w = s_Weapon[ pPlayer->entindex() ];
+	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
 	// Right click first: a left and right click in one command place before they swing, as the console commands did.
-	const bool bSecondary = ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0;
-	const bool bPrimary = ( pPlayer->m_nButtons & IN_ATTACK ) != 0;
-	if ( bSecondary != w.bSecondary )
-		SteveButton( pPlayer, true, bSecondary );
-	if ( bPrimary != w.bPrimary )
-		SteveButton( pPlayer, false, bPrimary );
+	const bool bSecondary = (pPlayer->m_nButtons & IN_ATTACK2) != 0;
+	const bool bPrimary = (pPlayer->m_nButtons & IN_ATTACK) != 0;
+	if (bSecondary != w.bSecondary)
+		SteveButton(pPlayer, true, bSecondary);
+	if (bPrimary != w.bPrimary)
+		SteveButton(pPlayer, false, bPrimary);
 
-	const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
-	if ( w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 12.5f * STEVE_TICK_INTERVAL )
-		SteveSwordSwing( pPlayer, w );
-	if ( w.bSecondary && ( SteveHeldIsPlaced( held ) || held == STEVE_HELD_FLINT ) && gpGlobals->curtime >= w.flNextPlace )
-		StevePlaceSlot( pPlayer, w );
+	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
+	if (w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 12.5f * STEVE_TICK_INTERVAL)
+		SteveSwordSwing(pPlayer, w);
+	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= w.flNextPlace)
+		StevePlaceSlot(pPlayer, w);
 }
 
 //-----------------------------------------------------------------------------
@@ -1118,13 +1181,13 @@ void SteveServer_RunCommand( CTFPlayer *pPlayer )
 class CSteveWeaponSystem : public CAutoGameSystemPerFrame, public CGameEventListener
 {
 public:
-	CSteveWeaponSystem() : CAutoGameSystemPerFrame( "CSteveWeaponSystem" ), m_flNextTick( 0.0f ) { memset( m_bPrevAttack2, 0, sizeof( m_bPrevAttack2 ) ); }
+	CSteveWeaponSystem() : CAutoGameSystemPerFrame("CSteveWeaponSystem"), m_flNextTick(0.0f) { memset(m_bPrevAttack2, 0, sizeof(m_bPrevAttack2)); }
 	virtual void LevelInitPreEntity() OVERRIDE
 	{
-		memset( s_Weapon, 0, sizeof( s_Weapon ) );
+		memset(s_Weapon, 0, sizeof(s_Weapon));
 		m_flNextTick = 0.0f;
-		CBaseEntity::PrecacheScriptSound( "TFPlayer.ReCharged" );
-		ListenForGameEvent( "teamplay_round_start" );
+		CBaseEntity::PrecacheScriptSound("TFPlayer.ReCharged");
+		ListenForGameEvent("teamplay_round_start");
 	}
 	virtual void LevelShutdownPostEntity() OVERRIDE
 	{
@@ -1132,115 +1195,116 @@ public:
 	}
 	// A round starting (its setup countdown, and every restart) hands everyone fresh egg cooldowns: a Wither's 90 s
 	// from the last round shouldn't keep Steve from raising one in this one. The hotbar overlay follows on the next tick.
-	virtual void FireGameEvent( IGameEvent *event ) OVERRIDE
+	virtual void FireGameEvent(IGameEvent *event) OVERRIDE
 	{
-		if ( !FStrEq( event->GetName(), "teamplay_round_start" ) )
+		if (!FStrEq(event->GetName(), "teamplay_round_start"))
 			return;
-		for ( int i = 0; i <= MAX_PLAYERS; ++i )
+		for (int i = 0; i <= MAX_PLAYERS; ++i)
 		{
-			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
+			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
 			{
 				s_Weapon[i].flNextEgg[iMob] = 0.0f;
-				s_Weapon[i].bEggCooling[iMob] = false;	// no "recharged" chime for a reset
+				s_Weapon[i].bEggCooling[iMob] = false; // no "recharged" chime for a reset
 			}
 		}
 	}
 	virtual void FrameUpdatePostEntityThink() OVERRIDE
 	{
 		// Every other class rides with its own right click, on the press (its weapon still fires too).
-		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+		for (int i = 1; i <= gpGlobals->maxClients; ++i)
 		{
-			CTFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
-			const bool bDown = pPlayer && pPlayer->IsAlive() && !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) && ( pPlayer->m_nButtons & IN_ATTACK2 );
-			if ( bDown && !m_bPrevAttack2[i] )
-				SteveServer_RideRail( pPlayer );
+			CTFPlayer *pPlayer = ToTFPlayer(UTIL_PlayerByIndex(i));
+			const bool bDown = pPlayer && pPlayer->IsAlive() && !pPlayer->IsPlayerClass(TF_CLASS_STEVE) && (pPlayer->m_nButtons & IN_ATTACK2);
+			if (bDown && !m_bPrevAttack2[i])
+				SteveServer_RideRail(pPlayer);
 			m_bPrevAttack2[i] = bDown;
 			// Steve's crouch pose follows the duck button the frame it changes (c_steve_grid.cpp).
-			if ( pPlayer )
-				pPlayer->SetSteveSneaking( ( pPlayer->m_nButtons & IN_DUCK ) != 0 );
+			if (pPlayer)
+				pPlayer->SetSteveSneaking((pPlayer->m_nButtons & IN_DUCK) != 0);
 		}
-		if ( gpGlobals->curtime < m_flNextTick )
+		if (gpGlobals->curtime < m_flNextTick)
 			return;
 		m_flNextTick = gpGlobals->curtime + STEVE_TICK_INTERVAL;
-		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+		for (int i = 1; i <= gpGlobals->maxClients; ++i)
 		{
-			CTFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
-			if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+			CTFPlayer *pPlayer = ToTFPlayer(UTIL_PlayerByIndex(i));
+			if (!pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 			{
 				s_Weapon[i].bAmmoGiven = false;
 				// The client can't send "-steve_*" for a button released while Steve is dead, so don't
 				// carry a held right or left click (or a half-drawn bow) into the next life.
 				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;
 				s_Weapon[i].bMining = false;
-				if ( pPlayer )
-					pPlayer->SetSteveMining( false );
+				if (pPlayer)
+					pPlayer->SetSteveMining(false);
 				s_Weapon[i].flDrawStart = 0.0f;
 				s_Weapon[i].bCrossbowLoaded = false;
 				continue;
 			}
 			SteveWeaponState_t &w = s_Weapon[i];
-			if ( pPlayer->GetGroundEntity() != NULL )
+			if (pPlayer->GetGroundEntity() != NULL)
 				w.flLastGrounded = gpGlobals->curtime;
-			if ( !w.bAmmoGiven )
+			if (!w.bAmmoGiven)
 			{
 				w.bAmmoGiven = true;
-				pPlayer->SetAmmoCount( pPlayer->GetMaxAmmo( TF_AMMO_PRIMARY ), TF_AMMO_PRIMARY );
-				pPlayer->SetAmmoCount( pPlayer->GetMaxAmmo( TF_AMMO_SECONDARY ), TF_AMMO_SECONDARY );
-				pPlayer->SetAmmoCount( pPlayer->GetMaxAmmo( STEVE_AMMO_PEARLS ), STEVE_AMMO_PEARLS );
-				pPlayer->SetAmmoCount( pPlayer->GetMaxAmmo( STEVE_AMMO_FIREBALLS ), STEVE_AMMO_FIREBALLS );
+				pPlayer->SetAmmoCount(pPlayer->GetMaxAmmo(TF_AMMO_PRIMARY), TF_AMMO_PRIMARY);
+				pPlayer->SetAmmoCount(pPlayer->GetMaxAmmo(TF_AMMO_SECONDARY), TF_AMMO_SECONDARY);
+				pPlayer->SetAmmoCount(pPlayer->GetMaxAmmo(STEVE_AMMO_PEARLS), STEVE_AMMO_PEARLS);
+				pPlayer->SetAmmoCount(pPlayer->GetMaxAmmo(STEVE_AMMO_FIREBALLS), STEVE_AMMO_FIREBALLS);
 			}
-			if ( w.iSlot < 1 )
+			if (w.iSlot < 1)
 				w.iSlot = 1;
-			SteveSyncActiveWeapon( pPlayer, w );	// spawns and resupplies hand out fresh weapons
+			SteveSyncActiveWeapon(pPlayer, w); // spawns and resupplies hand out fresh weapons
 			// An egg coming off cooldown plays the jetpack's "gained a charge" sound (CTFRocketPack::OnResourceMeterFilled), to its owner only.
-			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
+			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
 			{
-				if ( w.bEggCooling[iMob] && gpGlobals->curtime >= w.flNextEgg[iMob] )
+				if (w.bEggCooling[iMob] && gpGlobals->curtime >= w.flNextEgg[iMob])
 				{
 					w.bEggCooling[iMob] = false;
-					CSingleUserRecipientFilter filter( pPlayer );
-					CBaseEntity::EmitSound( filter, pPlayer->entindex(), "TFPlayer.ReCharged" );
+					CSingleUserRecipientFilter filter(pPlayer);
+					CBaseEntity::EmitSound(filter, pPlayer->entindex(), "TFPlayer.ReCharged");
 				}
 			}
-			for ( int iSlot = 0; iSlot < 3; ++iSlot )
+			for (int iSlot = 0; iSlot < 3; ++iSlot)
 			{
 				float flEnd, flLength;
-				SteveSlotCooldown( pPlayer, w, iSlot, flEnd, flLength );
-				pPlayer->SetSteveCooldown( iSlot, flEnd, flLength );
+				SteveSlotCooldown(pPlayer, w, iSlot, flEnd, flLength);
+				pPlayer->SetSteveCooldown(iSlot, flEnd, flLength);
 			}
 			// Every egg's cooldown, for the HUD's egg grid.
-			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
-				pPlayer->SetSteveCooldown( 3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat() );
-			for ( int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob )
-				pPlayer->SetSteveMobCount( iMob, SteveServer_CountMobs( pPlayer, iMob ) );
-			pPlayer->SetSteveCrossbowLoaded( w.bCrossbowLoaded );
-			pPlayer->SetSteveDrawStart( w.flDrawStart );
-			const SteveHeld_t held = SteveHeldItem( pPlayer, w.iSlot );
-			if ( held != STEVE_HELD_LEAD )
-				SteveServer_DropLeashes( pPlayer );	// putting the lead away lets every mob go
-			if ( w.bPrimary && held != STEVE_HELD_SWORD )	// the sword's repeat runs per usercmd (SteveServer_RunCommand)
-				SteveMineStep( pPlayer, w );
+			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
+				pPlayer->SetSteveCooldown(3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat());
+			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
+				pPlayer->SetSteveMobCount(iMob, SteveServer_CountMobs(pPlayer, iMob));
+			pPlayer->SetSteveCrossbowLoaded(w.bCrossbowLoaded);
+			pPlayer->SetSteveDrawStart(w.flDrawStart);
+			const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
+			if (held != STEVE_HELD_LEAD)
+				SteveServer_DropLeashes(pPlayer);		// putting the lead away lets every mob go
+			if (w.bPrimary && held != STEVE_HELD_SWORD) // the sword's repeat runs per usercmd (SteveServer_RunCommand)
+				SteveMineStep(pPlayer, w);
 			// CrossbowItem.onUseTick: the string creaks back at 20% of the charge and clicks at 50%.
-			if ( held == STEVE_HELD_CROSSBOW && w.flDrawStart > 0.0f && !w.bCrossbowLoaded )
+			if (held == STEVE_HELD_CROSSBOW && w.flDrawStart > 0.0f && !w.bCrossbowLoaded)
 			{
-				const float flCharge = ( gpGlobals->curtime - w.flDrawStart ) / STEVE_TICK_INTERVAL / steve::kCrossbowChargeTicks;
-				if ( flCharge < 0.2f )
+				const float flCharge = (gpGlobals->curtime - w.flDrawStart) / STEVE_TICK_INTERVAL / steve::kCrossbowChargeTicks;
+				if (flCharge < 0.2f)
 					w.bLoadStartPlayed = w.bLoadMidPlayed = false;
-				if ( flCharge >= 0.2f && !w.bLoadStartPlayed )
+				if (flCharge >= 0.2f && !w.bLoadStartPlayed)
 				{
 					w.bLoadStartPlayed = true;
-					pPlayer->EmitSound( "Steve.item.crossbow.loading_start" );
+					pPlayer->EmitSound("Steve.item.crossbow.loading_start");
 				}
-				if ( flCharge >= 0.5f && !w.bLoadMidPlayed )
+				if (flCharge >= 0.5f && !w.bLoadMidPlayed)
 				{
 					w.bLoadMidPlayed = true;
-					pPlayer->EmitSound( "Steve.item.crossbow.loading_middle" );
+					pPlayer->EmitSound("Steve.item.crossbow.loading_middle");
 				}
 			}
 		}
 	}
+
 private:
 	float m_flNextTick;
-	bool m_bPrevAttack2[ MAX_PLAYERS + 1 ];
+	bool m_bPrevAttack2[MAX_PLAYERS + 1];
 };
 static CSteveWeaponSystem s_SteveWeaponSystem;

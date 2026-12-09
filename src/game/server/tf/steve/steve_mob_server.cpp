@@ -42,78 +42,88 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar steve_mob_speed_scale( "steve_mob_speed_scale", "1", FCVAR_NOTIFY, "Scale on mobs' Minecraft walking speed (a zombie walks about 112 Hammer units a second)." );
-ConVar steve_mob_max( "steve_mob_max", "32", FCVAR_NOTIFY, "Most of Steve's mobs alive on the server at once; spawning past it removes the oldest." );
-ConVar steve_mob_knockback_scale( "steve_mob_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the knockback a mob's hit gives (Minecraft's LivingEntity.knockback, strength 0.4)." );
-ConVar steve_mob_zombie_damage_scale( "steve_mob_zombie_damage_scale", "1", FCVAR_NOTIFY, "Scale on a zombie's hit (Minecraft's 3 half-hearts, scaled like Steve's hearts: 24)." );
-ConVar steve_mob_skeleton_damage_scale( "steve_mob_skeleton_damage_scale", "1", FCVAR_NOTIFY, "Scale on a skeleton's arrows (Minecraft's 3-4 half-hearts at full draw, scaled like Steve's hearts)." );
-ConVar steve_mob_wither_skeleton_damage_scale( "steve_mob_wither_skeleton_damage_scale", "1", FCVAR_NOTIFY, "Scale on a wither skeleton's sword (8 half-hearts with its stone sword: 64) and its Wither bleed." );
-ConVar steve_mob_creeper_damage_scale( "steve_mob_creeper_damage_scale", "1", FCVAR_NOTIFY, "Scale on a creeper's explosion (up to 43 half-hearts point blank: 344)." );
-ConVar steve_mob_vindicator_damage_scale( "steve_mob_vindicator_damage_scale", "1", FCVAR_NOTIFY, "Scale on a vindicator's axe (13 half-hearts with its iron axe: 104)." );
-ConVar steve_mob_ghast_damage_scale( "steve_mob_ghast_damage_scale", "1", FCVAR_NOTIFY, "Scale on a ghast's fireball (6 half-hearts on a direct hit: 48, and its small explosion)." );
-ConVar steve_mob_wither_damage_scale( "steve_mob_wither_damage_scale", "1", FCVAR_NOTIFY, "Scale on the wither's skulls (8 half-hearts on a hit: 64, Wither, and their explosion) and its spawn blast." );
-ConVar steve_mob_creeper_fuse_speed( "steve_mob_creeper_fuse_speed", "2", FCVAR_NOTIFY, "Creeper fuse speed multiplier (whole number; 1 = Minecraft's 30-tick fuse, 2 = twice as fast).", true, 1, true, 30 );
-ConVar steve_mob_ghast_fire_rate( "steve_mob_ghast_fire_rate", "2", FCVAR_NOTIFY, "Ghast fireball rate multiplier (whole number; 1 = Minecraft's shot every 60 ticks, 2 = twice as often).", true, 1, true, 20 );
-ConVar steve_mob_skeleton_fire_rate( "steve_mob_skeleton_fire_rate", "1", FCVAR_NOTIFY, "Skeleton fire rate multiplier: divides the wait between a shot and the next draw (13 ticks at 1; 2 = about twice as often).", true, 0.1f, true, 13 );
-ConVar steve_mob_max_hull_height( "steve_mob_max_hull_height", "2.5", FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size." );
-ConVar steve_mob_ravager_damage_scale( "steve_mob_ravager_damage_scale", "1", FCVAR_NOTIFY, "Scale on a ravager's bite (12 half-hearts: 96) and roar (6: 48)." );
-ConVar steve_mob_max_hull( "steve_mob_max_hull", "1.25", FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size." );
-ConVar steve_mob_roar_knockback_max( "steve_mob_roar_knockback_max", "1.5", FCVAR_NOTIFY, "Cap on the ravager's strongKnockback, in blocks per tick (it's 4 / distance squared, unbounded up close)." );
+ConVar steve_mob_speed_scale("steve_mob_speed_scale", "1", FCVAR_NOTIFY, "Scale on mobs' Minecraft walking speed (a zombie walks about 112 Hammer units a second).");
+ConVar steve_mob_max("steve_mob_max", "32", FCVAR_NOTIFY, "Most of Steve's mobs alive on the server at once; spawning past it removes the oldest.");
+ConVar steve_mob_knockback_scale("steve_mob_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the knockback a mob's hit gives (Minecraft's LivingEntity.knockback, strength 0.4).");
+ConVar steve_mob_zombie_damage_scale("steve_mob_zombie_damage_scale", "1", FCVAR_NOTIFY, "Scale on a zombie's hit (Minecraft's 3 half-hearts, scaled like Steve's hearts: 24).");
+ConVar steve_mob_skeleton_damage_scale("steve_mob_skeleton_damage_scale", "1", FCVAR_NOTIFY, "Scale on a skeleton's arrows (Minecraft's 3-4 half-hearts at full draw, scaled like Steve's hearts).");
+ConVar steve_mob_wither_skeleton_damage_scale("steve_mob_wither_skeleton_damage_scale", "1", FCVAR_NOTIFY, "Scale on a wither skeleton's sword (8 half-hearts with its stone sword: 64) and its Wither bleed.");
+ConVar steve_mob_creeper_damage_scale("steve_mob_creeper_damage_scale", "1", FCVAR_NOTIFY, "Scale on a creeper's explosion (up to 43 half-hearts point blank: 344).");
+ConVar steve_mob_vindicator_damage_scale("steve_mob_vindicator_damage_scale", "1", FCVAR_NOTIFY, "Scale on a vindicator's axe (13 half-hearts with its iron axe: 104).");
+ConVar steve_mob_ghast_damage_scale("steve_mob_ghast_damage_scale", "1", FCVAR_NOTIFY, "Scale on a ghast's fireball (6 half-hearts on a direct hit: 48, and its small explosion).");
+ConVar steve_mob_wither_damage_scale("steve_mob_wither_damage_scale", "1", FCVAR_NOTIFY, "Scale on the wither's skulls (8 half-hearts on a hit: 64, Wither, and their explosion) and its spawn blast.");
+ConVar steve_mob_creeper_fuse_speed("steve_mob_creeper_fuse_speed", "2", FCVAR_NOTIFY, "Creeper fuse speed multiplier (whole number; 1 = Minecraft's 30-tick fuse, 2 = twice as fast).", true, 1, true, 30);
+ConVar steve_mob_ghast_fire_rate("steve_mob_ghast_fire_rate", "2", FCVAR_NOTIFY, "Ghast fireball rate multiplier (whole number; 1 = Minecraft's shot every 60 ticks, 2 = twice as often).", true, 1, true, 20);
+ConVar steve_mob_skeleton_fire_rate("steve_mob_skeleton_fire_rate", "1", FCVAR_NOTIFY, "Skeleton fire rate multiplier: divides the wait between a shot and the next draw (13 ticks at 1; 2 = about twice as often).", true, 0.1f, true, 13);
+ConVar steve_mob_max_hull_height("steve_mob_max_hull_height", "2.5", FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size.");
+ConVar steve_mob_ravager_damage_scale("steve_mob_ravager_damage_scale", "1", FCVAR_NOTIFY, "Scale on a ravager's bite (12 half-hearts: 96) and roar (6: 48).");
+ConVar steve_mob_max_hull("steve_mob_max_hull", "1.25", FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size.");
+ConVar steve_mob_roar_knockback_max("steve_mob_roar_knockback_max", "1.5", FCVAR_NOTIFY, "Cap on the ravager's strongKnockback, in blocks per tick (it's 4 / distance squared, unbounded up close).");
 
 // Each mob's damage scale (steve::MobType order); NULL until the mob is added.
-static ConVar *s_pMobDamageScales[(int)steve::MobType::Total] = { &steve_mob_zombie_damage_scale, &steve_mob_skeleton_damage_scale,
-	&steve_mob_wither_skeleton_damage_scale, &steve_mob_creeper_damage_scale, &steve_mob_vindicator_damage_scale, &steve_mob_ravager_damage_scale,
-	&steve_mob_ghast_damage_scale, &steve_mob_wither_damage_scale };
+static ConVar *s_pMobDamageScales[(int)steve::MobType::Total] = {&steve_mob_zombie_damage_scale, &steve_mob_skeleton_damage_scale,
+																 &steve_mob_wither_skeleton_damage_scale, &steve_mob_creeper_damage_scale, &steve_mob_vindicator_damage_scale, &steve_mob_ravager_damage_scale,
+																 &steve_mob_ghast_damage_scale, &steve_mob_wither_damage_scale};
 
 // The sounds each mob has (Steve.entity.<mob>.<event>, extract_minecraft_assets.py's SOUND_EVENTS).
-static const char *SteveMobSoundEvents( steve::MobType type )
+static const char *SteveMobSoundEvents(steve::MobType type)
 {
-	switch ( type )
+	switch (type)
 	{
-	case steve::MobType::Zombie:			return " ambient hurt death step ";
-	case steve::MobType::Skeleton:			return " ambient hurt death step shoot ";
-	case steve::MobType::WitherSkeleton:	return " ambient hurt death step ";
-	case steve::MobType::Creeper:			return " hurt death primed ";
-	case steve::MobType::Vindicator:		return " ambient hurt death ";
-	case steve::MobType::Ravager:			return " ambient hurt death step attack stunned roar ";
-	case steve::MobType::Ghast:				return " ambient hurt death warn shoot ";
-	case steve::MobType::Wither:			return " ambient hurt death shoot spawn break_block ";
-	case steve::MobType::Chicken:			return " ambient hurt death step ";
-	default:								return " ";
+	case steve::MobType::Zombie:
+		return " ambient hurt death step ";
+	case steve::MobType::Skeleton:
+		return " ambient hurt death step shoot ";
+	case steve::MobType::WitherSkeleton:
+		return " ambient hurt death step ";
+	case steve::MobType::Creeper:
+		return " hurt death primed ";
+	case steve::MobType::Vindicator:
+		return " ambient hurt death ";
+	case steve::MobType::Ravager:
+		return " ambient hurt death step attack stunned roar ";
+	case steve::MobType::Ghast:
+		return " ambient hurt death warn shoot ";
+	case steve::MobType::Wither:
+		return " ambient hurt death shoot spawn break_block ";
+	case steve::MobType::Chicken:
+		return " ambient hurt death step ";
+	default:
+		return " ";
 	}
 }
 
-static bool SteveMobHasSound( steve::MobType type, const char *pszEvent )
+static bool SteveMobHasSound(steve::MobType type, const char *pszEvent)
 {
-	return V_strstr( SteveMobSoundEvents( type ), CFmtStr( " %s ", pszEvent ) ) != NULL;
+	return V_strstr(SteveMobSoundEvents(type), CFmtStr(" %s ", pszEvent)) != NULL;
 }
-static float SteveMobDamageScale( steve::MobType type )
+static float SteveMobDamageScale(steve::MobType type)
 {
-	const ConVar *pVar = s_pMobDamageScales[ (int)type ];
+	const ConVar *pVar = s_pMobDamageScales[(int)type];
 	return pVar ? pVar->GetFloat() : 1.0f;
 }
 
 // The height a mob moves (and spawns) with: its Minecraft height, capped by steve_mob_max_hull_height.
-static float SteveMobMoveHeight( steve::MobType type )
+static float SteveMobMoveHeight(steve::MobType type)
 {
-	return MIN( steve::mobStats( type ).height, steve_mob_max_hull_height.GetFloat() ) * STEVE_BLOCK_HU;
+	return MIN(steve::mobStats(type).height, steve_mob_max_hull_height.GetFloat()) * STEVE_BLOCK_HU;
 }
 
 // Minecraft's blocks-per-tick motion as a Source direction (x, z up, y = -Minecraft z).
-static inline Vector SteveMotionToSource( const steve::Vec3d &v )
+static inline Vector SteveMotionToSource(const steve::Vec3d &v)
 {
-	return Vector( (float)v.x, (float)-v.z, (float)v.y ) * STEVE_BLOCK_HU;
+	return Vector((float)v.x, (float)-v.z, (float)v.y) * STEVE_BLOCK_HU;
 }
 
 // Half the width a mob moves (and spawns) with: its Minecraft width, capped by steve_mob_max_hull.
-static float SteveMobMoveHalfWidth( steve::MobType type )
+static float SteveMobMoveHalfWidth(steve::MobType type)
 {
-	return MIN( steve::mobStats( type ).width, steve_mob_max_hull.GetFloat() ) * 0.5f * STEVE_BLOCK_HU;
+	return MIN(steve::mobStats(type).width, steve_mob_max_hull.GetFloat()) * 0.5f * STEVE_BLOCK_HU;
 }
 extern ConVar steve_ignore_nobuild;
-ConVar steve_mob_debug( "steve_mob_debug", "0", FCVAR_CHEAT, "Log mob hits, damage taken and deaths." );
-ConVar steve_mob_jockey_chance( "steve_mob_jockey_chance", "0.05", FCVAR_NOTIFY, "Chance (0 to 1) that a zombie egg raises a chicken jockey: a baby zombie on an invincible chicken, which stays on the map when the baby dies." );
-ConVar steve_mob_spawn_reach( "steve_mob_spawn_reach", "5", FCVAR_NOTIFY, "How far away (in blocks) Steve can place a mob with a spawn egg." );
+ConVar steve_mob_debug("steve_mob_debug", "0", FCVAR_CHEAT, "Log mob hits, damage taken and deaths.");
+ConVar steve_mob_jockey_chance("steve_mob_jockey_chance", "0.05", FCVAR_NOTIFY, "Chance (0 to 1) that a zombie egg raises a chicken jockey: a baby zombie on an invincible chicken, which stays on the map when the baby dies.");
+ConVar steve_mob_spawn_reach("steve_mob_spawn_reach", "5", FCVAR_NOTIFY, "How far away (in blocks) Steve can place a mob with a spawn egg.");
 
 class CSteveMob;
 
@@ -122,10 +132,10 @@ class CSteveMob;
 // height is avoided; one they partly fill costs more, so a single block in a
 // corridor doesn't close it. Cached for a second per area.
 //-----------------------------------------------------------------------------
-static float SteveAreaBlockage( const CNavArea *area )
+static float SteveAreaBlockage(const CNavArea *area)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid || !area )
+	if (!pGrid || !area)
 		return 0.0f;
 
 	struct Cache_t
@@ -133,33 +143,33 @@ static float SteveAreaBlockage( const CNavArea *area )
 		float flTime;
 		float flBlocked;
 	};
-	static CUtlMap< unsigned int, Cache_t > s_Cache( DefLessFunc( unsigned int ) );
-	const unsigned short iCached = s_Cache.Find( area->GetID() );
-	if ( s_Cache.IsValidIndex( iCached ) )
+	static CUtlMap<unsigned int, Cache_t> s_Cache(DefLessFunc(unsigned int));
+	const unsigned short iCached = s_Cache.Find(area->GetID());
+	if (s_Cache.IsValidIndex(iCached))
 	{
-		const Cache_t &c = s_Cache[ iCached ];
-		if ( c.flTime <= gpGlobals->curtime && gpGlobals->curtime - c.flTime < 1.0f )
+		const Cache_t &c = s_Cache[iCached];
+		if (c.flTime <= gpGlobals->curtime && gpGlobals->curtime - c.flTime < 1.0f)
 			return c.flBlocked;
 	}
 
 	Extent ext;
-	area->GetExtent( &ext );
-	const int x0 = (int)floorf( ext.lo.x / STEVE_BLOCK_HU ), x1 = (int)floorf( ext.hi.x / STEVE_BLOCK_HU );
-	const int z0 = (int)floorf( -ext.hi.y / STEVE_BLOCK_HU ), z1 = (int)floorf( -ext.lo.y / STEVE_BLOCK_HU );
+	area->GetExtent(&ext);
+	const int x0 = (int)floorf(ext.lo.x / STEVE_BLOCK_HU), x1 = (int)floorf(ext.hi.x / STEVE_BLOCK_HU);
+	const int z0 = (int)floorf(-ext.hi.y / STEVE_BLOCK_HU), z1 = (int)floorf(-ext.lo.y / STEVE_BLOCK_HU);
 	// Very large areas are sampled rather than checked cell by cell.
-	const int nStep = MAX( 1, MAX( x1 - x0 + 1, z1 - z0 + 1 ) / 16 );
+	const int nStep = MAX(1, MAX(x1 - x0 + 1, z1 - z0 + 1) / 16);
 	int nColumns = 0, nBlocked = 0;
-	for ( int x = x0; x <= x1; x += nStep )
+	for (int x = x0; x <= x1; x += nStep)
 	{
-		for ( int z = z0; z <= z1; z += nStep )
+		for (int z = z0; z <= z1; z += nStep)
 		{
-			const Vector vecColumn( ( x + 0.5f ) * STEVE_BLOCK_HU, -( z + 0.5f ) * STEVE_BLOCK_HU, 0.0f );
-			const int yFeet = (int)floorf( area->GetZ( vecColumn ) / STEVE_BLOCK_HU + 0.01f );
+			const Vector vecColumn((x + 0.5f) * STEVE_BLOCK_HU, -(z + 0.5f) * STEVE_BLOCK_HU, 0.0f);
+			const int yFeet = (int)floorf(area->GetZ(vecColumn) / STEVE_BLOCK_HU + 0.01f);
 			++nColumns;
 			// A mob two blocks tall needs both cells above the floor free.
-			for ( int y = yFeet; y <= yFeet + 1; ++y )
+			for (int y = yFeet; y <= yFeet + 1; ++y)
 			{
-				if ( pGrid->Grid().getBlockState( steve::BlockPos{ x, y, z } ).isFullBlock() )
+				if (pGrid->Grid().getBlockState(steve::BlockPos{x, y, z}).isFullBlock())
 				{
 					++nBlocked;
 					break;
@@ -170,7 +180,7 @@ static float SteveAreaBlockage( const CNavArea *area )
 	Cache_t c;
 	c.flTime = gpGlobals->curtime;
 	c.flBlocked = nColumns > 0 ? (float)nBlocked / nColumns : 0.0f;
-	s_Cache.InsertOrReplace( area->GetID(), c );
+	s_Cache.InsertOrReplace(area->GetID(), c);
 	return c.flBlocked;
 }
 
@@ -180,20 +190,20 @@ static float SteveAreaBlockage( const CNavArea *area )
 class CSteveMobLocomotion : public NextBotGroundLocomotion
 {
 public:
-	CSteveMobLocomotion( INextBot *bot ) : NextBotGroundLocomotion( bot ) {}
+	CSteveMobLocomotion(INextBot *bot) : NextBotGroundLocomotion(bot) {}
 	// Flying mobs (the ghast, the wither) move themselves (CSteveMob::FlyMove): no walking, no gravity.
-	virtual void Update( void ) OVERRIDE;
+	virtual void Update(void) OVERRIDE;
 
-	virtual float GetRunSpeed( void ) const OVERRIDE;
-	virtual float GetWalkSpeed( void ) const OVERRIDE { return GetRunSpeed(); }
-	virtual float GetStepHeight( void ) const OVERRIDE;		// Entity.maxUpStep
-	virtual float GetMaxJumpHeight( void ) const OVERRIDE;	// a mob's jump clears a block
-	virtual float GetDeathDropHeight( void ) const OVERRIDE { return 3.0f * STEVE_BLOCK_HU; }	// PathNavigator's getMaxFallDistance
-	virtual bool ShouldCollideWith( const CBaseEntity *object ) const OVERRIDE { return false; }
-	virtual bool IsAreaTraversable( const CNavArea *baseArea ) const OVERRIDE;
+	virtual float GetRunSpeed(void) const OVERRIDE;
+	virtual float GetWalkSpeed(void) const OVERRIDE { return GetRunSpeed(); }
+	virtual float GetStepHeight(void) const OVERRIDE;										// Entity.maxUpStep
+	virtual float GetMaxJumpHeight(void) const OVERRIDE;									// a mob's jump clears a block
+	virtual float GetDeathDropHeight(void) const OVERRIDE { return 3.0f * STEVE_BLOCK_HU; } // PathNavigator's getMaxFallDistance
+	virtual bool ShouldCollideWith(const CBaseEntity *object) const OVERRIDE { return false; }
+	virtual bool IsAreaTraversable(const CNavArea *baseArea) const OVERRIDE;
 
 private:
-	virtual float GetMaxYawRate( void ) const OVERRIDE { return 720.0f; }
+	virtual float GetMaxYawRate(void) const OVERRIDE { return 720.0f; }
 };
 
 //-----------------------------------------------------------------------------
@@ -202,137 +212,147 @@ private:
 class CSteveMobBody : public IBody
 {
 public:
-	CSteveMobBody( INextBot *bot ) : IBody( bot ) {}
-	virtual float GetHullWidth( void ) const OVERRIDE;
-	virtual float GetStandHullHeight( void ) const OVERRIDE;
-	virtual float GetCrouchHullHeight( void ) const OVERRIDE { return GetStandHullHeight(); }
-	virtual unsigned int GetSolidMask( void ) const OVERRIDE { return MASK_NPCSOLID | CONTENTS_PLAYERCLIP; }
+	CSteveMobBody(INextBot *bot) : IBody(bot) {}
+	virtual float GetHullWidth(void) const OVERRIDE;
+	virtual float GetStandHullHeight(void) const OVERRIDE;
+	virtual float GetCrouchHullHeight(void) const OVERRIDE { return GetStandHullHeight(); }
+	virtual unsigned int GetSolidMask(void) const OVERRIDE { return MASK_NPCSOLID | CONTENTS_PLAYERCLIP; }
 };
 
 //-----------------------------------------------------------------------------
 class CSteveMobIntention : public IIntention
 {
 public:
-	CSteveMobIntention( CSteveMob *me );
+	CSteveMobIntention(CSteveMob *me);
 	virtual ~CSteveMobIntention();
-	virtual void Reset( void ) OVERRIDE;
-	virtual void Update( void ) OVERRIDE;
-	virtual INextBotEventResponder *FirstContainedResponder( void ) const OVERRIDE { return m_behavior; }
-	virtual INextBotEventResponder *NextContainedResponder( INextBotEventResponder *current ) const OVERRIDE { return NULL; }
+	virtual void Reset(void) OVERRIDE;
+	virtual void Update(void) OVERRIDE;
+	virtual INextBotEventResponder *FirstContainedResponder(void) const OVERRIDE { return m_behavior; }
+	virtual INextBotEventResponder *NextContainedResponder(INextBotEventResponder *current) const OVERRIDE { return NULL; }
+
 private:
-	Behavior< CSteveMob > *m_behavior;
+	Behavior<CSteveMob> *m_behavior;
 };
 
 //-----------------------------------------------------------------------------
-DECLARE_AUTO_LIST( ISteveMobAutoList );
+DECLARE_AUTO_LIST(ISteveMobAutoList);
 
 class CSteveMob : public NextBotCombatCharacter, public ISteveMobAutoList
 {
 public:
-	DECLARE_CLASS( CSteveMob, NextBotCombatCharacter );
+	DECLARE_CLASS(CSteveMob, NextBotCombatCharacter);
 	DECLARE_SERVERCLASS();
 
 	CSteveMob();
 	virtual ~CSteveMob();
 
-	static CSteveMob *Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby = false );
+	static CSteveMob *Create(steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby = false);
 	// A chicken jockey (ZombieEntity.finalizeSpawn): a baby zombie seated on a chicken. The zombie picks the targets and the
 	// chicken carries it to them (a vanilla rider drives its mount's navigation); the chicken can't be hurt and stays on the
 	// map when the baby is gone. Returns the baby.
-	static CSteveMob *CreateJockey( const Vector &vecPos, float flYaw, CTFPlayer *pOwner );
-	bool IsBaby( void ) const { return m_bBaby; }
-	bool IsRiding( void ) const { return m_bRiding; }
-	CSteveMob *GetRider( void ) const { return m_hRider.Get(); }
-	bool UpdateRiding( void );	// whether its mount is still under it
-	void RideMount( void );		// ChickenEntity.positionRider
-	void Dismount( void );
+	static CSteveMob *CreateJockey(const Vector &vecPos, float flYaw, CTFPlayer *pOwner);
+	bool IsBaby(void) const { return m_bBaby; }
+	bool IsRiding(void) const { return m_bRiding; }
+	CSteveMob *GetRider(void) const { return m_hRider.Get(); }
+	bool UpdateRiding(void); // whether its mount is still under it
+	void RideMount(void);	 // ChickenEntity.positionRider
+	void Dismount(void);
 
-	virtual void Precache( void ) OVERRIDE;
-	virtual void Spawn( void ) OVERRIDE;
+	virtual void Precache(void) OVERRIDE;
+	virtual void Spawn(void) OVERRIDE;
 	// A Wither's boss bar shows wherever it is, so it is sent to everyone, not just those who can see it.
-	virtual int UpdateTransmitState( void ) OVERRIDE { return SetTransmitState( GetMobType() == steve::MobType::Wither ? FL_EDICT_ALWAYS : FL_EDICT_PVSCHECK ); }
-	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info ) OVERRIDE;
-	virtual void TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator = NULL ) OVERRIDE;
-	virtual void Event_Killed( const CTakeDamageInfo &info ) OVERRIDE;
-	virtual void UpdateOnRemove( void ) OVERRIDE;
-	virtual Vector EyePosition( void ) OVERRIDE { return GetAbsOrigin() + Vector( 0, 0, ( m_bBaby ? steve::kBabyEyeHeight : Stats().eyeHeight ) * STEVE_BLOCK_HU ); }
+	virtual int UpdateTransmitState(void) OVERRIDE { return SetTransmitState(GetMobType() == steve::MobType::Wither ? FL_EDICT_ALWAYS : FL_EDICT_PVSCHECK); }
+	virtual int OnTakeDamage_Alive(const CTakeDamageInfo &info) OVERRIDE;
+	virtual void TraceAttack(const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator = NULL) OVERRIDE;
+	virtual void Event_Killed(const CTakeDamageInfo &info) OVERRIDE;
+	virtual void UpdateOnRemove(void) OVERRIDE;
+	virtual Vector EyePosition(void) OVERRIDE { return GetAbsOrigin() + Vector(0, 0, (m_bBaby ? steve::kBabyEyeHeight : Stats().eyeHeight) * STEVE_BLOCK_HU); }
 
-	virtual CSteveMobIntention *GetIntentionInterface( void ) const OVERRIDE { return m_pIntention; }
-	virtual CSteveMobLocomotion *GetLocomotionInterface( void ) const OVERRIDE { return m_pLocomotor; }
-	virtual CSteveMobBody *GetBodyInterface( void ) const OVERRIDE { return m_pBody; }
+	virtual CSteveMobIntention *GetIntentionInterface(void) const OVERRIDE { return m_pIntention; }
+	virtual CSteveMobLocomotion *GetLocomotionInterface(void) const OVERRIDE { return m_pLocomotor; }
+	virtual CSteveMobBody *GetBodyInterface(void) const OVERRIDE { return m_pBody; }
 
-	int m_nDebugUpdates;	// testing (steve_mobs): behavior updates so far
+	int m_nDebugUpdates; // testing (steve_mobs): behavior updates so far
 	// MOVEMENT_SPEED as it is now (the ravager's eases toward its chase speed, and drops to 0 while it can't move).
-	float GetSpeedAttribute( void ) const { return m_flSpeedAttr; }
+	float GetSpeedAttribute(void) const { return m_flSpeedAttr; }
 	// RavagerEntity.isImmobile / canSee: biting, stunned or roaring.
-	bool IsImmobile( void ) const { return m_Ravager.immobile() || m_Creeper.swelling; }
-	bool IsBlind( void ) const { return m_Ravager.blind(); }
+	bool IsImmobile(void) const { return m_Ravager.immobile() || m_Creeper.swelling; }
+	bool IsBlind(void) const { return m_Ravager.blind(); }
 	// Skeleton: what its bow goal wants this tick (walk in, stand, or strafe), for the behavior.
-	const steve::BowBrain::Result &GetBowMove( void ) const { return m_BowMove; }
+	const steve::BowBrain::Result &GetBowMove(void) const { return m_BowMove; }
 	// Strafing walks at 0.7 of its speed (MoveControl.strafe's inputs of 0.5 each way).
-	float GetMoveScale( void ) const { return m_flMoveScale; }
-	void SetMoveScale( float flScale ) { m_flMoveScale = flScale; }
+	float GetMoveScale(void) const { return m_flMoveScale; }
+	void SetMoveScale(float flScale) { m_flMoveScale = flScale; }
 	// Testing (steve_mob_test_stun): as if its bite were blocked and the roll came up "stunned".
-	void DebugStun( void ) { m_Ravager.blocked( 0.0 ); m_flStunTime = gpGlobals->curtime; EmitSound( "Steve.entity.ravager.stunned" ); }
-	steve::MobType GetMobType( void ) const { return (steve::MobType)m_nMobType.Get(); }
-	const steve::MobStats &Stats( void ) const { return steve::mobStats( GetMobType() ); }
-	CTFPlayer *GetOwnerPlayer( void ) const { return ToTFPlayer( GetOwnerEntity() ); }
+	void DebugStun(void)
+	{
+		m_Ravager.blocked(0.0);
+		m_flStunTime = gpGlobals->curtime;
+		EmitSound("Steve.entity.ravager.stunned");
+	}
+	steve::MobType GetMobType(void) const { return (steve::MobType)m_nMobType.Get(); }
+	const steve::MobStats &Stats(void) const { return steve::mobStats(GetMobType()); }
+	CTFPlayer *GetOwnerPlayer(void) const { return ToTFPlayer(GetOwnerEntity()); }
 	// Minecraft half-hearts to TF2 health, like Steve's hearts (mobs.h mobTf2Scale).
-	static float TfScale( void );
-	float GetSpawnTime( void ) const { return m_flSpawnTime; }
+	static float TfScale(void);
+	float GetSpawnTime(void) const { return m_flSpawnTime; }
 
-	bool IsDying( void ) const { return m_flDeathTime > 0.0f; }
-	float GetDeathTime( void ) const { return m_flDeathTime; }
-	bool ShouldRemove( void ) const;
-	bool IsValidTarget( CBaseCombatCharacter *pTarget ) const;
+	bool IsDying(void) const { return m_flDeathTime > 0.0f; }
+	float GetDeathTime(void) const { return m_flDeathTime; }
+	bool ShouldRemove(void) const;
+	bool IsValidTarget(CBaseCombatCharacter *pTarget) const;
 	// The ghast only goes for targets within 4 blocks of its own height (its NearestAttackableTargetGoal).
-	bool IsWithinTargetHeight( CBaseEntity *pTarget ) const;
+	bool IsWithinTargetHeight(CBaseEntity *pTarget) const;
 	// The wither's shield (WitherEntity.isPowered): at half health or below.
-	bool IsPowered( void ) const { return GetMobType() == steve::MobType::Wither && GetHealth() <= GetMaxHealth() / 2; }
+	bool IsPowered(void) const { return GetMobType() == steve::MobType::Wither && GetHealth() <= GetMaxHealth() / 2; }
 
 	// Lead (steve_core mobs.h leashTick): the player holding it, or NULL.
-	CTFPlayer *GetLeashHolder( void ) const { return m_hLeashHolder.Get(); }
-	void Leash( CTFPlayer *pHolder );
-	void DropLeash( void );
+	CTFPlayer *GetLeashHolder(void) const { return m_hLeashHolder.Get(); }
+	void Leash(CTFPlayer *pHolder);
+	void DropLeash(void);
 	// CreatureEntity.tickLeash, at 20 Hz: pulls, or sets the spot a ground mob walks to.
-	void TickLeash( void );
-	bool GetLeashWalkTo( Vector *pvecOut ) const { *pvecOut = m_vecLeashWalkTo; return m_bLeashWalk && !IsImmobile(); }
+	void TickLeash(void);
+	bool GetLeashWalkTo(Vector *pvecOut) const
+	{
+		*pvecOut = m_vecLeashWalkTo;
+		return m_bLeashWalk && !IsImmobile();
+	}
 
 	// One 20 Hz tick of the Minecraft AI against the current target (NULL when idle).
-	void AITick( CBaseCombatCharacter *pTarget );
-	void SetTarget( CBaseCombatCharacter *pTarget ) { m_hTarget = pTarget; }
-	CBaseCombatCharacter *GetTarget( void ) const { return m_hTarget.Get(); }
+	void AITick(CBaseCombatCharacter *pTarget);
+	void SetTarget(CBaseCombatCharacter *pTarget) { m_hTarget = pTarget; }
+	CBaseCombatCharacter *GetTarget(void) const { return m_hTarget.Get(); }
 
 private:
-	void Swing( void ) { m_flSwingTime = gpGlobals->curtime; }
-	void HitTarget( CBaseCombatCharacter *pTarget );
-	void Knockback( CBaseCombatCharacter *pVictim, const Vector &vecVelocity );
-	void RavagerBlocked( CBaseCombatCharacter *pTarget );
-	void RavagerRoar( void );
-	void SkeletonTick( CBaseCombatCharacter *pTarget );
-	void SkeletonShoot( CBaseCombatCharacter *pTarget, float flPower );
-	void CreeperTick( CBaseCombatCharacter *pTarget );
-	void CreeperExplode( void );
-	void EmitMobSound( const char *pszEvent );
-	void AnnounceDeath( const CTakeDamageInfo &info );
-	void ShoveFromCart( CBaseEntity *pCart );
-	friend bool SteveShoveMobFromTrain( CBaseEntity *pOther, CBaseEntity *pTrain );
-	void FlyMove( bool &bOnGround );
-	void SetMinecraftYaw( float flYaw );
-	float GetMinecraftYaw( void ) const { return -90.0f - GetAbsAngles().y; }
-	void GhastTick( CBaseCombatCharacter *pTarget );
-	void WitherTick( CBaseCombatCharacter *pTarget );
-	void WitherShootAt( int iHead, const steve::Vec3d &at, bool bDangerous );
-	CBaseCombatCharacter *WitherPickHeadTarget( void );
-	void WitherBreakBlocks( void );
-	void TickSounds( void );
-	const char *SoundName( const char *pszEvent ) const;
+	void Swing(void) { m_flSwingTime = gpGlobals->curtime; }
+	void HitTarget(CBaseCombatCharacter *pTarget);
+	void Knockback(CBaseCombatCharacter *pVictim, const Vector &vecVelocity);
+	void RavagerBlocked(CBaseCombatCharacter *pTarget);
+	void RavagerRoar(void);
+	void SkeletonTick(CBaseCombatCharacter *pTarget);
+	void SkeletonShoot(CBaseCombatCharacter *pTarget, float flPower);
+	void CreeperTick(CBaseCombatCharacter *pTarget);
+	void CreeperExplode(void);
+	void EmitMobSound(const char *pszEvent);
+	void AnnounceDeath(const CTakeDamageInfo &info);
+	void ShoveFromCart(CBaseEntity *pCart);
+	friend bool SteveShoveMobFromTrain(CBaseEntity *pOther, CBaseEntity *pTrain);
+	void FlyMove(bool &bOnGround);
+	void SetMinecraftYaw(float flYaw);
+	float GetMinecraftYaw(void) const { return -90.0f - GetAbsAngles().y; }
+	void GhastTick(CBaseCombatCharacter *pTarget);
+	void WitherTick(CBaseCombatCharacter *pTarget);
+	void WitherShootAt(int iHead, const steve::Vec3d &at, bool bDangerous);
+	CBaseCombatCharacter *WitherPickHeadTarget(void);
+	void WitherBreakBlocks(void);
+	void TickSounds(void);
+	const char *SoundName(const char *pszEvent) const;
 
-	CHandle< CSteveMob > m_hMount;			// a jockey's chicken
-	CHandle< CSteveMob > m_hRider;			// a chicken's jockey
+	CHandle<CSteveMob> m_hMount; // a jockey's chicken
+	CHandle<CSteveMob> m_hRider; // a chicken's jockey
 
-	CHandle< CTFPlayer > m_hLeashHolder;
-	CHandle< CRopeKeyframe > m_hLeashRope;
+	CHandle<CTFPlayer> m_hLeashHolder;
+	CHandle<CRopeKeyframe> m_hLeashRope;
 	bool m_bLeashWalk;
 	Vector m_vecLeashWalkTo;
 
@@ -349,128 +369,128 @@ private:
 	steve::GhastAttack m_GhastAttack;
 	steve::GhastFlight m_GhastFlight;
 	steve::WitherBrain m_Wither;
-	steve::Vec3d m_flyVelocity;				// a flyer's motion, blocks per tick (Minecraft axes)
-	CHandle< CBaseCombatCharacter > m_hHeadTarget[2];	// the wither's side heads' own targets
-	float m_flHeadYaw[2], m_flHeadPitch[2];	// and where they look (Minecraft degrees, absolute)
+	steve::Vec3d m_flyVelocity;						// a flyer's motion, blocks per tick (Minecraft axes)
+	CHandle<CBaseCombatCharacter> m_hHeadTarget[2]; // the wither's side heads' own targets
+	float m_flHeadYaw[2], m_flHeadPitch[2];			// and where they look (Minecraft degrees, absolute)
 	float m_flMoveScale;
 	float m_flSpeedAttr;
 	int m_iAmbientSoundTime;
 	float m_flWalkDist, m_flNextStep;
 	Vector m_vecLastPos;
 	float m_flSpawnTime;
-	bool m_bTeamOverride = false;	// spawned by steve_spawn_mob: kept even if its owner isn't a Crafter or on its team
+	bool m_bTeamOverride = false; // spawned by steve_spawn_mob: kept even if its owner isn't a Crafter or on its team
 
-	CNetworkVar( int, m_nMobType );
-	CNetworkVar( bool, m_bAggressive );
-	CNetworkVar( float, m_flSwingTime );	// when the current arm swing began, or 0
-	CNetworkVar( float, m_flHurtTime );		// when it was last hurt (the red flash), or 0
-	CNetworkVar( float, m_flDeathTime );	// when it died, or 0 while alive
-	CNetworkVar( float, m_flStunTime );		// ravager: when its last stun began, or 0 (the roar follows it)
-	CNetworkVar( float, m_flDrawStart );	// skeleton: when it began drawing its bow, or 0
-	CNetworkVar( float, m_flSwelling );		// creeper: getSwelling (0 until lit)
-	CNetworkVar( int, m_iMobMaxHealth );	// for the target ID's health bar (with m_iHealth)
-	CNetworkVar( bool, m_bCharging );		// ghast: charging a fireball (its open-mouthed face)
-	CNetworkVar( bool, m_bBaby );			// a jockey's zombie: half size, and faster
-	CNetworkVar( bool, m_bRiding );			// and seated on its chicken
-	CNetworkVar( float, m_flSpawnEnd );		// wither: when it finishes spawning (0 once done)
-	CNetworkArray( float, m_flSideHeads, 4 );	// wither: side heads' yaw and pitch relative to the body
-	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_iHealth );	// sent (DT_SteveMob), so changes must be noticed
-	CNetworkHandle( CBaseCombatCharacter, m_hTarget );	// what it's after; the client turns its head to it
+	CNetworkVar(int, m_nMobType);
+	CNetworkVar(bool, m_bAggressive);
+	CNetworkVar(float, m_flSwingTime);				 // when the current arm swing began, or 0
+	CNetworkVar(float, m_flHurtTime);				 // when it was last hurt (the red flash), or 0
+	CNetworkVar(float, m_flDeathTime);				 // when it died, or 0 while alive
+	CNetworkVar(float, m_flStunTime);				 // ravager: when its last stun began, or 0 (the roar follows it)
+	CNetworkVar(float, m_flDrawStart);				 // skeleton: when it began drawing its bow, or 0
+	CNetworkVar(float, m_flSwelling);				 // creeper: getSwelling (0 until lit)
+	CNetworkVar(int, m_iMobMaxHealth);				 // for the target ID's health bar (with m_iHealth)
+	CNetworkVar(bool, m_bCharging);					 // ghast: charging a fireball (its open-mouthed face)
+	CNetworkVar(bool, m_bBaby);						 // a jockey's zombie: half size, and faster
+	CNetworkVar(bool, m_bRiding);					 // and seated on its chicken
+	CNetworkVar(float, m_flSpawnEnd);				 // wither: when it finishes spawning (0 once done)
+	CNetworkArray(float, m_flSideHeads, 4);			 // wither: side heads' yaw and pitch relative to the body
+	IMPLEMENT_NETWORK_VAR_FOR_DERIVED(m_iHealth);	 // sent (DT_SteveMob), so changes must be noticed
+	CNetworkHandle(CBaseCombatCharacter, m_hTarget); // what it's after; the client turns its head to it
 };
 
-IMPLEMENT_AUTO_LIST( ISteveMobAutoList );
+IMPLEMENT_AUTO_LIST(ISteveMobAutoList);
 
 // One network class for every mob type; each type has its own entity name so kills name the mob.
-LINK_ENTITY_TO_CLASS( steve_zombie, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_skeleton, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_wither_skeleton, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_creeper, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_vindicator, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_ravager, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_ghast, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_wither, CSteveMob );
-LINK_ENTITY_TO_CLASS( steve_chicken, CSteveMob );
+LINK_ENTITY_TO_CLASS(steve_zombie, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_skeleton, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_wither_skeleton, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_creeper, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_vindicator, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_ravager, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_ghast, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_wither, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_chicken, CSteveMob);
 
-IMPLEMENT_SERVERCLASS_ST( CSteveMob, DT_SteveMob )
-	SendPropInt( SENDINFO( m_nMobType ), 4, SPROP_UNSIGNED ),
-	SendPropBool( SENDINFO( m_bAggressive ) ),
-	SendPropFloat( SENDINFO( m_flSwingTime ), 0, SPROP_NOSCALE ),
-	SendPropFloat( SENDINFO( m_flHurtTime ), 0, SPROP_NOSCALE ),
-	SendPropFloat( SENDINFO( m_flDeathTime ), 0, SPROP_NOSCALE ),
-	SendPropFloat( SENDINFO( m_flStunTime ), 0, SPROP_NOSCALE ),
-	SendPropFloat( SENDINFO( m_flDrawStart ), 0, SPROP_NOSCALE ),
-	SendPropFloat( SENDINFO( m_flSwelling ), 0, SPROP_NOSCALE ),
+IMPLEMENT_SERVERCLASS_ST(CSteveMob, DT_SteveMob)
+SendPropInt(SENDINFO(m_nMobType), 4, SPROP_UNSIGNED),
+	SendPropBool(SENDINFO(m_bAggressive)),
+	SendPropFloat(SENDINFO(m_flSwingTime), 0, SPROP_NOSCALE),
+	SendPropFloat(SENDINFO(m_flHurtTime), 0, SPROP_NOSCALE),
+	SendPropFloat(SENDINFO(m_flDeathTime), 0, SPROP_NOSCALE),
+	SendPropFloat(SENDINFO(m_flStunTime), 0, SPROP_NOSCALE),
+	SendPropFloat(SENDINFO(m_flDrawStart), 0, SPROP_NOSCALE),
+	SendPropFloat(SENDINFO(m_flSwelling), 0, SPROP_NOSCALE),
 	// Health for teammates' target ID, as a building's.
-	SendPropInt( SENDINFO( m_iHealth ), -1, SPROP_VARINT | SPROP_CHANGES_OFTEN ),
-	SendPropInt( SENDINFO( m_iMobMaxHealth ), -1, SPROP_VARINT | SPROP_UNSIGNED ),
-	SendPropBool( SENDINFO( m_bCharging ) ),
-	SendPropBool( SENDINFO( m_bBaby ) ),
-	SendPropBool( SENDINFO( m_bRiding ) ),
-	SendPropFloat( SENDINFO( m_flSpawnEnd ), 0, SPROP_NOSCALE ),
-	SendPropArray3( SENDINFO_ARRAY3( m_flSideHeads ), SendPropFloat( SENDINFO_ARRAY( m_flSideHeads ), 0, SPROP_NOSCALE ) ),
-	SendPropEHandle( SENDINFO( m_hTarget ) ),
-END_SEND_TABLE()
+	SendPropInt(SENDINFO(m_iHealth), -1, SPROP_VARINT | SPROP_CHANGES_OFTEN),
+	SendPropInt(SENDINFO(m_iMobMaxHealth), -1, SPROP_VARINT | SPROP_UNSIGNED),
+	SendPropBool(SENDINFO(m_bCharging)),
+	SendPropBool(SENDINFO(m_bBaby)),
+	SendPropBool(SENDINFO(m_bRiding)),
+	SendPropFloat(SENDINFO(m_flSpawnEnd), 0, SPROP_NOSCALE),
+	SendPropArray3(SENDINFO_ARRAY3(m_flSideHeads), SendPropFloat(SENDINFO_ARRAY(m_flSideHeads), 0, SPROP_NOSCALE)),
+	SendPropEHandle(SENDINFO(m_hTarget)),
+	END_SEND_TABLE()
 
-//-----------------------------------------------------------------------------
-float CSteveMobLocomotion::GetRunSpeed( void ) const
+	//-----------------------------------------------------------------------------
+	float CSteveMobLocomotion::GetRunSpeed(void) const
 {
-	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
 	// blocks per tick -> Hammer units per second
 	// The attack goal's speed modifier while it has a target (the wither skeleton's 1.2).
 	const float flModifier = me->GetTarget() ? me->Stats().chaseModifier : 1.0f;
 	// Deliberately not vanilla: a jockey's chicken gets the baby zombie's 1.5x speed bonus.
 	const CSteveMob *pRider = me->GetRider();
-	const float flAttr = me->GetSpeedAttribute() * ( pRider && !pRider->IsDying() ? 1.5f : 1.0f );
-	return steve::mobGroundSpeed( flAttr, flModifier ) * 20.0f * STEVE_BLOCK_HU * me->GetMoveScale() * steve_mob_speed_scale.GetFloat();
+	const float flAttr = me->GetSpeedAttribute() * (pRider && !pRider->IsDying() ? 1.5f : 1.0f);
+	return steve::mobGroundSpeed(flAttr, flModifier) * 20.0f * STEVE_BLOCK_HU * me->GetMoveScale() * steve_mob_speed_scale.GetFloat();
 }
 
-void CSteveMobLocomotion::Update( void )
+void CSteveMobLocomotion::Update(void)
 {
-	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
-	if ( steve::mobFlies( me->GetMobType() ) || me->IsRiding() )
-		return;	// a jockey is carried by its chicken (CSteveMob::RideMount)
-	NextBotGroundLocomotion::Update();	// not BaseClass: that is NextBotGroundLocomotion's own, ILocomotion
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	if (steve::mobFlies(me->GetMobType()) || me->IsRiding())
+		return;						   // a jockey is carried by its chicken (CSteveMob::RideMount)
+	NextBotGroundLocomotion::Update(); // not BaseClass: that is NextBotGroundLocomotion's own, ILocomotion
 }
 
-float CSteveMobLocomotion::GetStepHeight( void ) const
+float CSteveMobLocomotion::GetStepHeight(void) const
 {
-	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
 	return me->Stats().stepHeight * STEVE_BLOCK_HU;
 }
 
-float CSteveMobLocomotion::GetMaxJumpHeight( void ) const
+float CSteveMobLocomotion::GetMaxJumpHeight(void) const
 {
-	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
-	return MAX( 1.25f, me->Stats().stepHeight + 0.25f ) * STEVE_BLOCK_HU;
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	return MAX(1.25f, me->Stats().stepHeight + 0.25f) * STEVE_BLOCK_HU;
 }
 
-bool CSteveMobLocomotion::IsAreaTraversable( const CNavArea *baseArea ) const
+bool CSteveMobLocomotion::IsAreaTraversable(const CNavArea *baseArea) const
 {
-	const CTFNavArea *area = static_cast< const CTFNavArea * >( baseArea );
+	const CTFNavArea *area = static_cast<const CTFNavArea *>(baseArea);
 	const int iTeam = GetBot()->GetEntity()->GetTeamNumber();
-	if ( area->IsBlocked( iTeam ) )
+	if (area->IsBlocked(iTeam))
 		return false;
 	// Like TF2's bots, never into the enemy's spawn room (unless the round is over and we won).
-	if ( !TFGameRules() || !TFGameRules()->RoundHasBeenWon() || TFGameRules()->GetWinningTeam() != iTeam )
+	if (!TFGameRules() || !TFGameRules()->RoundHasBeenWon() || TFGameRules()->GetWinningTeam() != iTeam)
 	{
-		if ( area->HasAttributeTF( TF_NAV_SPAWN_ROOM_RED ) && iTeam == TF_TEAM_BLUE )
+		if (area->HasAttributeTF(TF_NAV_SPAWN_ROOM_RED) && iTeam == TF_TEAM_BLUE)
 			return false;
-		if ( area->HasAttributeTF( TF_NAV_SPAWN_ROOM_BLUE ) && iTeam == TF_TEAM_RED )
+		if (area->HasAttributeTF(TF_NAV_SPAWN_ROOM_BLUE) && iTeam == TF_TEAM_RED)
 			return false;
 	}
-	return SteveAreaBlockage( baseArea ) < 0.5f;
+	return SteveAreaBlockage(baseArea) < 0.5f;
 }
 
-float CSteveMobBody::GetHullWidth( void ) const
+float CSteveMobBody::GetHullWidth(void) const
 {
-	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
-	return SteveMobMoveHalfWidth( me->GetMobType() ) * 2.0f;
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	return SteveMobMoveHalfWidth(me->GetMobType()) * 2.0f;
 }
 
-float CSteveMobBody::GetStandHullHeight( void ) const
+float CSteveMobBody::GetStandHullHeight(void) const
 {
-	const CSteveMob *me = static_cast< const CSteveMob * >( GetBot()->GetEntity() );
-	return SteveMobMoveHeight( me->GetMobType() );
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	return SteveMobMoveHeight(me->GetMobType());
 }
 
 //-----------------------------------------------------------------------------
@@ -479,29 +499,29 @@ float CSteveMobBody::GetStandHullHeight( void ) const
 class CSteveMobPathCost : public IPathCost
 {
 public:
-	CSteveMobPathCost( CSteveMob *me ) : m_me( me ) {}
+	CSteveMobPathCost(CSteveMob *me) : m_me(me) {}
 
-	virtual float operator()( CNavArea *area, CNavArea *fromArea, const CNavLadder *ladder, const CFuncElevator *elevator, float length ) const OVERRIDE
+	virtual float operator()(CNavArea *area, CNavArea *fromArea, const CNavLadder *ladder, const CFuncElevator *elevator, float length) const OVERRIDE
 	{
-		if ( fromArea == NULL )
+		if (fromArea == NULL)
 			return 0.0f;
 		ILocomotion *mover = m_me->GetLocomotionInterface();
-		if ( !mover->IsAreaTraversable( area ) || ladder )
-			return -1.0f;	// Minecraft mobs don't climb ladders
+		if (!mover->IsAreaTraversable(area) || ladder)
+			return -1.0f; // Minecraft mobs don't climb ladders
 
-		float dist = length > 0.0f ? length : ( area->GetCenter() - fromArea->GetCenter() ).Length();
-		const float deltaZ = fromArea->ComputeAdjacentConnectionHeightChange( area );
-		if ( deltaZ >= mover->GetStepHeight() )
+		float dist = length > 0.0f ? length : (area->GetCenter() - fromArea->GetCenter()).Length();
+		const float deltaZ = fromArea->ComputeAdjacentConnectionHeightChange(area);
+		if (deltaZ >= mover->GetStepHeight())
 		{
-			if ( deltaZ >= mover->GetMaxJumpHeight() )
+			if (deltaZ >= mover->GetMaxJumpHeight())
 				return -1.0f;
-			dist *= 2.0f;	// jumping up is slower than walking
+			dist *= 2.0f; // jumping up is slower than walking
 		}
-		else if ( deltaZ < -mover->GetDeathDropHeight() )
+		else if (deltaZ < -mover->GetDeathDropHeight())
 		{
 			return -1.0f;
 		}
-		dist *= 1.0f + 4.0f * SteveAreaBlockage( area );
+		dist *= 1.0f + 4.0f * SteveAreaBlockage(area);
 		return dist + fromArea->GetCostSoFar();
 	}
 
@@ -512,255 +532,255 @@ private:
 //-----------------------------------------------------------------------------
 // Behavior: chase and hit the target, wander when there's none, and die.
 //-----------------------------------------------------------------------------
-class CSteveMobBehavior : public Action< CSteveMob >
+class CSteveMobBehavior : public Action<CSteveMob>
 {
 public:
-	virtual ActionResult< CSteveMob > OnStart( CSteveMob *me, Action< CSteveMob > *priorAction ) OVERRIDE
+	virtual ActionResult<CSteveMob> OnStart(CSteveMob *me, Action<CSteveMob> *priorAction) OVERRIDE
 	{
-		m_path.SetMinLookAheadDistance( 0.5f * STEVE_BLOCK_HU );
+		m_path.SetMinLookAheadDistance(0.5f * STEVE_BLOCK_HU);
 		m_flNextAITick = gpGlobals->curtime;
 		m_flLastSeen = 0.0f;
 		return Continue();
 	}
 
-	virtual ActionResult< CSteveMob > Update( CSteveMob *me, float interval ) OVERRIDE
+	virtual ActionResult<CSteveMob> Update(CSteveMob *me, float interval) OVERRIDE
 	{
-		if ( me->IsDying() )
+		if (me->IsDying())
 		{
 			// LivingEntity.tickDeath: removed when deathTime reaches 20.
-			if ( gpGlobals->curtime - me->GetDeathTime() >= steve::kMobDeathTicks * STEVE_TICK_INTERVAL )
+			if (gpGlobals->curtime - me->GetDeathTime() >= steve::kMobDeathTicks * STEVE_TICK_INTERVAL)
 			{
-				UTIL_Remove( me );
+				UTIL_Remove(me);
 				return Done();
 			}
 			return Continue();
 		}
-		if ( me->ShouldRemove() )
+		if (me->ShouldRemove())
 		{
-			UTIL_Remove( me );
+			UTIL_Remove(me);
 			return Done();
 		}
 
 		// Like CBaseObject::UpdateDisabledState: once a round is won, the losing team's mobs go inert
 		// (no targeting, moving or attacking). A stalemate has no winner, so nobody is disabled.
-		if ( TFGameRules() && TFGameRules()->RoundHasBeenWon() && TFGameRules()->GetWinningTeam() != me->GetTeamNumber() )
+		if (TFGameRules() && TFGameRules()->RoundHasBeenWon() && TFGameRules()->GetWinningTeam() != me->GetTeamNumber())
 		{
-			m_flNextAITick = gpGlobals->curtime;	// no backlog of ticks to run when the next round starts
+			m_flNextAITick = gpGlobals->curtime; // no backlog of ticks to run when the next round starts
 			return Continue();
 		}
 
 		++me->m_nDebugUpdates;
-		SelectTarget( me );
+		SelectTarget(me);
 		CBaseCombatCharacter *pTarget = me->GetTarget();
 		Vector vecLeashTo;
 		const bool bRiding = me->UpdateRiding();
-		if ( steve::mobFlies( me->GetMobType() ) )
+		if (steve::mobFlies(me->GetMobType()))
 		{
 			// The ghast and the wither steer themselves in AITick (no nav mesh in the air).
 		}
-		else if ( bRiding )
+		else if (bRiding)
 		{
-			me->RideMount();	// its chicken does the walking
+			me->RideMount(); // its chicken does the walking
 		}
-		else if ( me->GetLeashWalkTo( &vecLeashTo ) )
+		else if (me->GetLeashWalkTo(&vecLeashTo))
 		{
 			// CreatureEntity.tickLeash's moveTo runs after the goals, so it wins over chasing and wandering
 			// (the mob still attacks what it reaches: AITick below). Near the spot it stays put.
-			if ( ( vecLeashTo - me->GetAbsOrigin() ).AsVector2D().IsLengthGreaterThan( 0.5f * STEVE_BLOCK_HU ) )
+			if ((vecLeashTo - me->GetAbsOrigin()).AsVector2D().IsLengthGreaterThan(0.5f * STEVE_BLOCK_HU))
 			{
-				if ( m_path.GetAge() > 0.5f || !m_path.IsValid() )
+				if (m_path.GetAge() > 0.5f || !m_path.IsValid())
 				{
-					CSteveMobPathCost cost( me );
-					m_path.Compute( me, vecLeashTo, cost );
+					CSteveMobPathCost cost(me);
+					m_path.Compute(me, vecLeashTo, cost);
 				}
-				m_path.Update( me );
+				m_path.Update(me);
 			}
-			if ( pTarget )
-				me->GetLocomotionInterface()->FaceTowards( pTarget->GetAbsOrigin() );
+			if (pTarget)
+				me->GetLocomotionInterface()->FaceTowards(pTarget->GetAbsOrigin());
 			m_wanderPath.Invalidate();
 		}
-		else if ( pTarget )
+		else if (pTarget)
 		{
 			// MeleeAttackGoal: keep walking at the target until well inside the reach the attack checks
 			// (feet to feet, in blocks), as Minecraft's mobs walk right up to you.
-			const float flDistSq = ( pTarget->GetAbsOrigin() - me->GetAbsOrigin() ).LengthSqr() / ( STEVE_BLOCK_HU * STEVE_BLOCK_HU );
-			const float flReachSq = (float)steve::mobMeleeReachSqr( me->GetMobType(), 0.6f );
-			me->SetMoveScale( 1.0f );
-			if ( me->IsImmobile() )
-				;	// biting, stunned or roaring (the ravager), swelling (the creeper): it stands still
-			else if ( me->GetMobType() == steve::MobType::Skeleton && !me->GetBowMove().moveToTarget )
-				SkeletonStrafe( me, pTarget );
-			else if ( me->GetMobType() == steve::MobType::Skeleton || flDistSq > flReachSq * 0.64f || !me->IsLineOfSightClear( pTarget ) )
+			const float flDistSq = (pTarget->GetAbsOrigin() - me->GetAbsOrigin()).LengthSqr() / (STEVE_BLOCK_HU * STEVE_BLOCK_HU);
+			const float flReachSq = (float)steve::mobMeleeReachSqr(me->GetMobType(), 0.6f);
+			me->SetMoveScale(1.0f);
+			if (me->IsImmobile())
+				; // biting, stunned or roaring (the ravager), swelling (the creeper): it stands still
+			else if (me->GetMobType() == steve::MobType::Skeleton && !me->GetBowMove().moveToTarget)
+				SkeletonStrafe(me, pTarget);
+			else if (me->GetMobType() == steve::MobType::Skeleton || flDistSq > flReachSq * 0.64f || !me->IsLineOfSightClear(pTarget))
 			{
-				if ( m_path.GetAge() > 0.5f || !m_path.IsValid() )
+				if (m_path.GetAge() > 0.5f || !m_path.IsValid())
 				{
-					CSteveMobPathCost cost( me );
-					m_path.Compute( me, pTarget, cost );
+					CSteveMobPathCost cost(me);
+					m_path.Compute(me, pTarget, cost);
 				}
-				m_path.Update( me );
+				m_path.Update(me);
 			}
-			me->GetLocomotionInterface()->FaceTowards( pTarget->GetAbsOrigin() );
+			me->GetLocomotionInterface()->FaceTowards(pTarget->GetAbsOrigin());
 			m_wanderPath.Invalidate();
 		}
 		else
 		{
-			me->SetMoveScale( 1.0f );
-			if ( !me->IsImmobile() )
-				Wander( me );
+			me->SetMoveScale(1.0f);
+			if (!me->IsImmobile())
+				Wander(me);
 		}
 
 		// The Minecraft side runs at 20 Hz.
-		while ( m_flNextAITick <= gpGlobals->curtime )
+		while (m_flNextAITick <= gpGlobals->curtime)
 		{
 			m_flNextAITick += STEVE_TICK_INTERVAL;
 			me->TickLeash();
-			me->AITick( me->GetTarget() );
+			me->AITick(me->GetTarget());
 		}
 		return Continue();
 	}
 
-	virtual EventDesiredResult< CSteveMob > OnStuck( CSteveMob *me ) OVERRIDE
+	virtual EventDesiredResult<CSteveMob> OnStuck(CSteveMob *me) OVERRIDE
 	{
 		// Try another route rather than giving up (TF2's skeletons kill themselves here).
 		m_path.Invalidate();
 		m_wanderPath.Invalidate();
 		me->GetLocomotionInterface()->Jump();
-		me->GetLocomotionInterface()->ClearStuckStatus( "repath" );
+		me->GetLocomotionInterface()->ClearStuckStatus("repath");
 		return TryContinue();
 	}
 
-	virtual EventDesiredResult< CSteveMob > OnKilled( CSteveMob *me, const CTakeDamageInfo &info ) OVERRIDE
+	virtual EventDesiredResult<CSteveMob> OnKilled(CSteveMob *me, const CTakeDamageInfo &info) OVERRIDE
 	{
-		return TryContinue();	// the body stays for the death animation (Update removes it)
+		return TryContinue(); // the body stays for the death animation (Update removes it)
 	}
 
-	virtual const char *GetName( void ) const OVERRIDE { return "SteveMob"; }
+	virtual const char *GetName(void) const OVERRIDE { return "SteveMob"; }
 
 private:
 	// NearestAttackableTargetGoal: the nearest enemy it can see within its follow range. A target is
 	// kept while it stays in range and has been seen in the last 3 seconds (TargetGoal's memory).
-	void SelectTarget( CSteveMob *me )
+	void SelectTarget(CSteveMob *me)
 	{
-		if ( me->GetMobType() == steve::MobType::Chicken )
+		if (me->GetMobType() == steve::MobType::Chicken)
 		{
 			// A jockey's chicken goes where its rider wants (a vanilla rider drives its mount's navigation); alone it wanders.
 			CSteveMob *pRider = me->GetRider();
 			CBaseCombatCharacter *pRiderTarget = pRider && !pRider->IsDying() ? pRider->GetTarget() : NULL;
-			if ( pRiderTarget != me->GetTarget() )
+			if (pRiderTarget != me->GetTarget())
 				m_path.Invalidate();
-			me->SetTarget( pRiderTarget );
+			me->SetTarget(pRiderTarget);
 			return;
 		}
 		const float flRange = me->Stats().followRange * STEVE_BLOCK_HU;
 		CBaseCombatCharacter *pCurrent = me->GetTarget();
-		if ( pCurrent && me->IsValidTarget( pCurrent ) && !me->IsRangeGreaterThan( pCurrent, flRange ) )
+		if (pCurrent && me->IsValidTarget(pCurrent) && !me->IsRangeGreaterThan(pCurrent, flRange))
 		{
-			if ( !me->IsBlind() && me->IsLineOfSightClear( pCurrent ) )
+			if (!me->IsBlind() && me->IsLineOfSightClear(pCurrent))
 				m_flLastSeen = gpGlobals->curtime;
-			if ( gpGlobals->curtime - m_flLastSeen < 3.0f )
+			if (gpGlobals->curtime - m_flLastSeen < 3.0f)
 			{
-				if ( !m_retargetTimer.IsElapsed() )
+				if (!m_retargetTimer.IsElapsed())
 					return;
 			}
 		}
 
 		// NearestAttackableTargetGoal looks again every 10 ticks or so.
-		if ( !m_retargetTimer.IsElapsed() && pCurrent )
+		if (!m_retargetTimer.IsElapsed() && pCurrent)
 			return;
-		m_retargetTimer.Start( 0.5f );
-		if ( me->IsBlind() )
+		m_retargetTimer.Start(0.5f);
+		if (me->IsBlind())
 		{
 			// RavagerEntity.canSee: nothing new while stunned or roaring; the current target is kept
 			// while it's remembered.
-			if ( pCurrent && ( !me->IsValidTarget( pCurrent ) || gpGlobals->curtime - m_flLastSeen >= 3.0f ) )
-				me->SetTarget( NULL );
+			if (pCurrent && (!me->IsValidTarget(pCurrent) || gpGlobals->curtime - m_flLastSeen >= 3.0f))
+				me->SetTarget(NULL);
 			return;
 		}
 
 		CBaseCombatCharacter *pBest = NULL;
 		float flBestSq = flRange * flRange;
-		CUtlVector< CTFPlayer * > players;
-		CollectPlayers( &players, me->GetTeamNumber() == TF_TEAM_RED ? TF_TEAM_BLUE : TF_TEAM_RED, COLLECT_ONLY_LIVING_PLAYERS );
-		for ( int i = 0; i < players.Count(); ++i )
+		CUtlVector<CTFPlayer *> players;
+		CollectPlayers(&players, me->GetTeamNumber() == TF_TEAM_RED ? TF_TEAM_BLUE : TF_TEAM_RED, COLLECT_ONLY_LIVING_PLAYERS);
+		for (int i = 0; i < players.Count(); ++i)
 		{
-			const float flSq = me->GetRangeSquaredTo( players[i] );
-			if ( flSq < flBestSq && me->IsValidTarget( players[i] ) && me->IsWithinTargetHeight( players[i] ) && me->IsLineOfSightClear( players[i] ) )
+			const float flSq = me->GetRangeSquaredTo(players[i]);
+			if (flSq < flBestSq && me->IsValidTarget(players[i]) && me->IsWithinTargetHeight(players[i]) && me->IsLineOfSightClear(players[i]))
 			{
 				pBest = players[i];
 				flBestSq = flSq;
 			}
 		}
-		for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+		for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 		{
-			CSteveMob *pOther = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[i] );
-			const float flSq = me->GetRangeSquaredTo( pOther );
-			if ( pOther != me && flSq < flBestSq && me->IsValidTarget( pOther ) && me->IsWithinTargetHeight( pOther ) && me->IsLineOfSightClear( pOther ) )
+			CSteveMob *pOther = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+			const float flSq = me->GetRangeSquaredTo(pOther);
+			if (pOther != me && flSq < flBestSq && me->IsValidTarget(pOther) && me->IsWithinTargetHeight(pOther) && me->IsLineOfSightClear(pOther))
 			{
 				pBest = pOther;
 				flBestSq = flSq;
 			}
 		}
-		if ( pBest )
+		if (pBest)
 		{
-			if ( pBest != pCurrent )
+			if (pBest != pCurrent)
 				m_path.Invalidate();
 			m_flLastSeen = gpGlobals->curtime;
-			me->SetTarget( pBest );
+			me->SetTarget(pBest);
 		}
-		else if ( !pCurrent || !me->IsValidTarget( pCurrent ) || gpGlobals->curtime - m_flLastSeen >= 3.0f ||
-				  me->IsRangeGreaterThan( pCurrent, flRange ) )
+		else if (!pCurrent || !me->IsValidTarget(pCurrent) || gpGlobals->curtime - m_flLastSeen >= 3.0f ||
+				 me->IsRangeGreaterThan(pCurrent, flRange))
 		{
-			me->SetTarget( NULL );
+			me->SetTarget(NULL);
 		}
 	}
 
 	// RangedBowAttackGoal in range: stand, or strafe round the target (MoveControl.strafe), staying on the
 	// nav mesh (it won't strafe off an edge: MoveControl checks the spot is walkable).
-	void SkeletonStrafe( CSteveMob *me, CBaseCombatCharacter *pTarget )
+	void SkeletonStrafe(CSteveMob *me, CBaseCombatCharacter *pTarget)
 	{
 		m_path.Invalidate();
 		const steve::BowBrain::Result &r = me->GetBowMove();
-		if ( !r.strafe )
+		if (!r.strafe)
 			return;
 		Vector vecFwd = pTarget->GetAbsOrigin() - me->GetAbsOrigin();
 		vecFwd.z = 0.0f;
-		if ( vecFwd.NormalizeInPlace() < 1.0f )
+		if (vecFwd.NormalizeInPlace() < 1.0f)
 			return;
-		const Vector vecSide( -vecFwd.y, vecFwd.x, 0.0f );	// to its left (Minecraft's xxa)
+		const Vector vecSide(-vecFwd.y, vecFwd.x, 0.0f); // to its left (Minecraft's xxa)
 		Vector vecDir = vecFwd * r.strafeForward + vecSide * r.strafeRight;
 		vecDir.NormalizeInPlace();
 		const Vector vecGoal = me->GetAbsOrigin() + vecDir * STEVE_BLOCK_HU;
-		if ( !TheNavMesh->GetNavArea( vecGoal + Vector( 0, 0, 0.5f * STEVE_BLOCK_HU ), 1.5f * STEVE_BLOCK_HU ) )
+		if (!TheNavMesh->GetNavArea(vecGoal + Vector(0, 0, 0.5f * STEVE_BLOCK_HU), 1.5f * STEVE_BLOCK_HU))
 			return;
-		me->SetMoveScale( 0.7071f );
-		me->GetLocomotionInterface()->Approach( vecGoal );
+		me->SetMoveScale(0.7071f);
+		me->GetLocomotionInterface()->Approach(vecGoal);
 	}
 
 	// WaterAvoidingRandomWalkingGoal: about once every 6 seconds, a walk to a random spot
 	// within 10 blocks.
-	void Wander( CSteveMob *me )
+	void Wander(CSteveMob *me)
 	{
-		if ( m_wanderPath.IsValid() )
+		if (m_wanderPath.IsValid())
 		{
-			m_wanderPath.Update( me );
-			if ( ( m_wanderPath.GetEndPosition() - me->GetAbsOrigin() ).AsVector2D().IsLengthLessThan( 0.5f * STEVE_BLOCK_HU ) )
+			m_wanderPath.Update(me);
+			if ((m_wanderPath.GetEndPosition() - me->GetAbsOrigin()).AsVector2D().IsLengthLessThan(0.5f * STEVE_BLOCK_HU))
 				m_wanderPath.Invalidate();
 			return;
 		}
-		if ( RandomInt( 0, 120 * 3 ) != 0 )	// 1 in 120 per Minecraft tick; Update runs about 3 times a tick
+		if (RandomInt(0, 120 * 3) != 0) // 1 in 120 per Minecraft tick; Update runs about 3 times a tick
 			return;
 		CNavArea *pStart = me->GetLastKnownArea();
-		if ( !pStart )
+		if (!pStart)
 			return;
-		CUtlVector< CNavArea * > areas;
-		CollectSurroundingAreas( &areas, pStart, 10.0f * STEVE_BLOCK_HU, me->GetLocomotionInterface()->GetStepHeight(), me->GetLocomotionInterface()->GetDeathDropHeight() );
-		if ( areas.Count() == 0 )
+		CUtlVector<CNavArea *> areas;
+		CollectSurroundingAreas(&areas, pStart, 10.0f * STEVE_BLOCK_HU, me->GetLocomotionInterface()->GetStepHeight(), me->GetLocomotionInterface()->GetDeathDropHeight());
+		if (areas.Count() == 0)
 			return;
-		CNavArea *pGoal = areas[ RandomInt( 0, areas.Count() - 1 ) ];
-		if ( !me->GetLocomotionInterface()->IsAreaTraversable( pGoal ) )
+		CNavArea *pGoal = areas[RandomInt(0, areas.Count() - 1)];
+		if (!me->GetLocomotionInterface()->IsAreaTraversable(pGoal))
 			return;
-		CSteveMobPathCost cost( me );
-		m_wanderPath.Compute( me, pGoal->GetRandomPoint(), cost );
+		CSteveMobPathCost cost(me);
+		m_wanderPath.Compute(me, pGoal->GetRandomPoint(), cost);
 	}
 
 	PathFollower m_path;
@@ -770,9 +790,9 @@ private:
 	float m_flLastSeen;
 };
 
-CSteveMobIntention::CSteveMobIntention( CSteveMob *me ) : IIntention( me )
+CSteveMobIntention::CSteveMobIntention(CSteveMob *me) : IIntention(me)
 {
-	m_behavior = new Behavior< CSteveMob >( new CSteveMobBehavior );
+	m_behavior = new Behavior<CSteveMob>(new CSteveMobBehavior);
 }
 
 CSteveMobIntention::~CSteveMobIntention()
@@ -780,15 +800,15 @@ CSteveMobIntention::~CSteveMobIntention()
 	delete m_behavior;
 }
 
-void CSteveMobIntention::Reset( void )
+void CSteveMobIntention::Reset(void)
 {
 	delete m_behavior;
-	m_behavior = new Behavior< CSteveMob >( new CSteveMobBehavior );
+	m_behavior = new Behavior<CSteveMob>(new CSteveMobBehavior);
 }
 
-void CSteveMobIntention::Update( void )
+void CSteveMobIntention::Update(void)
 {
-	m_behavior->Update( static_cast< CSteveMob * >( GetBot() ), GetUpdateInterval() );
+	m_behavior->Update(static_cast<CSteveMob *>(GetBot()), GetUpdateInterval());
 }
 
 //-----------------------------------------------------------------------------
@@ -796,9 +816,9 @@ void CSteveMobIntention::Update( void )
 //-----------------------------------------------------------------------------
 CSteveMob::CSteveMob()
 {
-	m_pIntention = new CSteveMobIntention( this );
-	m_pLocomotor = new CSteveMobLocomotion( this );
-	m_pBody = new CSteveMobBody( this );
+	m_pIntention = new CSteveMobIntention(this);
+	m_pLocomotor = new CSteveMobLocomotion(this);
+	m_pBody = new CSteveMobBody(this);
 	m_nMobType = (int)steve::MobType::Zombie;
 	m_bAggressive = false;
 	m_flSwingTime = 0.0f;
@@ -812,9 +832,9 @@ CSteveMob::CSteveMob()
 	m_bBaby = false;
 	m_bRiding = false;
 	m_flSpawnEnd = 0.0f;
-	for ( int i = 0; i < 4; ++i )
-		m_flSideHeads.Set( i, 0.0f );
-	m_flyVelocity = steve::Vec3d{ 0.0, 0.0, 0.0 };
+	for (int i = 0; i < 4; ++i)
+		m_flSideHeads.Set(i, 0.0f);
+	m_flyVelocity = steve::Vec3d{0.0, 0.0, 0.0};
 	m_bLeashWalk = false;
 	m_vecLeashWalkTo = vec3_origin;
 	m_flHeadYaw[0] = m_flHeadYaw[1] = m_flHeadPitch[0] = m_flHeadPitch[1] = 0.0f;
@@ -835,102 +855,102 @@ CSteveMob::~CSteveMob()
 	delete m_pBody;
 }
 
-float CSteveMob::TfScale( void )
+float CSteveMob::TfScale(void)
 {
-	return steve::mobTf2Scale( GetPlayerClassData( TF_CLASS_STEVE )->m_nMaxHealth );
+	return steve::mobTf2Scale(GetPlayerClassData(TF_CLASS_STEVE)->m_nMaxHealth);
 }
 
-const char *CSteveMob::SoundName( const char *pszEvent ) const
+const char *CSteveMob::SoundName(const char *pszEvent) const
 {
 	// Used straight away by EmitSound / PrecacheScriptSound (the server is single-threaded).
 	static char s_szName[128];
-	V_sprintf_safe( s_szName, "Steve.entity.%s.%s", Stats().name, pszEvent );
+	V_sprintf_safe(s_szName, "Steve.entity.%s.%s", Stats().name, pszEvent);
 	return s_szName;
 }
 
 // Precaches every mob's sounds. Mobs spawn from eggs at runtime, which doesn't run their Precache(), so the grid calls this at level start.
-void SteveMob_PrecacheSounds( void )
+void SteveMob_PrecacheSounds(void)
 {
-	for ( int i = 0; i < (int)steve::MobType::Total; ++i )
+	for (int i = 0; i < (int)steve::MobType::Total; ++i)
 	{
 		const steve::MobType type = (steve::MobType)i;
 		CUtlStringList events;
-		V_SplitString( SteveMobSoundEvents( type ), " ", events );
-		FOR_EACH_VEC( events, e )
+		V_SplitString(SteveMobSoundEvents(type), " ", events);
+		FOR_EACH_VEC(events, e)
 		{
-			if ( events[e][0] )
-				CBaseEntity::PrecacheScriptSound( CFmtStr( "Steve.entity.%s.%s", steve::mobStats( type ).name, events[e] ) );
+			if (events[e][0])
+				CBaseEntity::PrecacheScriptSound(CFmtStr("Steve.entity.%s.%s", steve::mobStats(type).name, events[e]));
 		}
 	}
 }
 
-void CSteveMob::Precache( void )
+void CSteveMob::Precache(void)
 {
 	BaseClass::Precache();
-	PrecacheModel( "cable/rope.vmt" );	// the lead
+	PrecacheModel("cable/rope.vmt"); // the lead
 	SteveMob_PrecacheSounds();
 }
 
-void CSteveMob::EmitMobSound( const char *pszEvent )
+void CSteveMob::EmitMobSound(const char *pszEvent)
 {
-	if ( !SteveMobHasSound( GetMobType(), pszEvent ) )
+	if (!SteveMobHasSound(GetMobType(), pszEvent))
 		return;
-	if ( GetMobType() == steve::MobType::Wither && ( !V_strcmp( pszEvent, "spawn" ) || !V_strcmp( pszEvent, "death" ) ) )
+	if (GetMobType() == steve::MobType::Wither && (!V_strcmp(pszEvent, "spawn") || !V_strcmp(pszEvent, "death")))
 	{
 		// A warning for the other team only, heard map-wide (the script's soundlevel is SNDLVL_NONE).
 		CRecipientFilter filter;
 		filter.MakeReliable();
-		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+		for (int i = 1; i <= gpGlobals->maxClients; ++i)
 		{
-			CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
-			if ( pPlayer && pPlayer->GetTeamNumber() == GetEnemyTeam( GetTeamNumber() ) )
-				filter.AddRecipient( pPlayer );
+			CBasePlayer *pPlayer = UTIL_PlayerByIndex(i);
+			if (pPlayer && pPlayer->GetTeamNumber() == GetEnemyTeam(GetTeamNumber()))
+				filter.AddRecipient(pPlayer);
 		}
-		CBaseEntity::EmitSound( filter, entindex(), SoundName( pszEvent ) );
+		CBaseEntity::EmitSound(filter, entindex(), SoundName(pszEvent));
 		return;
 	}
-	EmitSound( SoundName( pszEvent ) );
+	EmitSound(SoundName(pszEvent));
 }
 
-void CSteveMob::Spawn( void )
+void CSteveMob::Spawn(void)
 {
 	Precache();
 	BaseClass::Spawn();
 
 	Vector mins, maxs;
-	SteveMobBounds( GetMobType(), mins, maxs );
-	if ( m_bBaby )
+	SteveMobBounds(GetMobType(), mins, maxs);
+	if (m_bBaby)
 	{
 		mins *= steve::kBabyScale;
 		maxs *= steve::kBabyScale;
 	}
 	// The wither's outer heads stick out past its 0.9-block body: its hitbox is wide enough to hit them.
-	const float flReach = (float)steve::mobHeadReach( GetMobType() ) * STEVE_BLOCK_HU;
-	if ( flReach > maxs.x )
+	const float flReach = (float)steve::mobHeadReach(GetMobType()) * STEVE_BLOCK_HU;
+	if (flReach > maxs.x)
 	{
 		mins.x = mins.y = -flReach;
 		maxs.x = maxs.y = flReach;
 	}
-	SetSize( mins, maxs );
-	CollisionProp()->SetSurroundingBoundsType( USE_OBB_COLLISION_BOUNDS );
+	SetSize(mins, maxs);
+	CollisionProp()->SetSurroundingBoundsType(USE_OBB_COLLISION_BOUNDS);
 
-	const int iHealth = MAX( 1, (int)( Stats().maxHealth * TfScale() + 0.5f ) );
-	SetMaxHealth( iHealth );
-	SetHealth( iHealth );
+	const int iHealth = MAX(1, (int)(Stats().maxHealth * TfScale() + 0.5f));
+	SetMaxHealth(iHealth);
+	SetHealth(iHealth);
 	m_iMobMaxHealth = iHealth;
-	if ( GetMobType() == steve::MobType::Wither )
+	if (GetMobType() == steve::MobType::Wither)
 	{
 		// WitherEntity.makeInvulnerable: a third of its health, 220 ticks of growing before the blast.
-		SetHealth( MAX( 1, iHealth / 3 ) );
+		SetHealth(MAX(1, iHealth / 3));
 		m_flSpawnEnd = gpGlobals->curtime + steve::WitherBrain::kSpawnTicks * STEVE_TICK_INTERVAL;
 		DispatchUpdateTransmitState();
 		m_flHeadYaw[0] = m_flHeadYaw[1] = GetMinecraftYaw();
 	}
-	AddFlag( FL_NPC );
+	AddFlag(FL_NPC);
 	m_flSpawnTime = gpGlobals->curtime;
-	m_flSpeedAttr = Stats().movementSpeed * ( m_bBaby ? 1.5f : 1.0f );	// ZombieEntity.SPEED_MODIFIER_BABY: MULTIPLY_BASE 0.5
+	m_flSpeedAttr = Stats().movementSpeed * (m_bBaby ? 1.5f : 1.0f); // ZombieEntity.SPEED_MODIFIER_BABY: MULTIPLY_BASE 0.5
 	m_vecLastPos = GetAbsOrigin();
-	m_iAmbientSoundTime = -80;	// Mob.getAmbientSoundInterval
+	m_iAmbientSoundTime = -80; // Mob.getAmbientSoundInterval
 }
 
 // Set by steve_spawn_mob around one spawn: the team the mob joins instead of its owner's (0 = the owner's).
@@ -938,46 +958,47 @@ static int s_iSpawnTeam = 0;
 // Set with it: how far steve_spawn_mob reaches, in blocks (a spawn egg uses steve_mob_spawn_reach).
 static float s_flSpawnReach = 0.0f;
 
-CSteveMob *CSteveMob::Create( steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby )
+CSteveMob *CSteveMob::Create(steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby)
 {
 	// Over the server's limit: the oldest mob goes.
-	const int nOver = ISteveMobAutoList::AutoList().Count() + 1 - MAX( 1, steve_mob_max.GetInt() );
-	for ( int n = 0; n < nOver; ++n )
+	const int nOver = ISteveMobAutoList::AutoList().Count() + 1 - MAX(1, steve_mob_max.GetInt());
+	for (int n = 0; n < nOver; ++n)
 	{
 		CSteveMob *pOldest = NULL;
-		for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+		for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 		{
-			CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[i] );
-			if ( !pMob->IsMarkedForDeletion() && ( !pOldest || pMob->GetSpawnTime() < pOldest->GetSpawnTime() ) )
+			CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+			if (!pMob->IsMarkedForDeletion() && (!pOldest || pMob->GetSpawnTime() < pOldest->GetSpawnTime()))
 				pOldest = pMob;
 		}
-		if ( pOldest )
-			UTIL_Remove( pOldest );
+		if (pOldest)
+			UTIL_Remove(pOldest);
 	}
 
-	CSteveMob *pMob = (CSteveMob *)CreateEntityByName( SteveMobClassname( type ) );
-	if ( !pMob )
+	CSteveMob *pMob = (CSteveMob *)CreateEntityByName(SteveMobClassname(type));
+	if (!pMob)
 		return NULL;
 	pMob->m_nMobType = (int)type;
 	pMob->m_bBaby = bBaby && type == steve::MobType::Zombie;
-	pMob->ChangeTeam( s_iSpawnTeam ? s_iSpawnTeam : pOwner ? pOwner->GetTeamNumber() : TEAM_UNASSIGNED );
+	pMob->ChangeTeam(s_iSpawnTeam ? s_iSpawnTeam : pOwner ? pOwner->GetTeamNumber()
+														  : TEAM_UNASSIGNED);
 	pMob->m_bTeamOverride = s_iSpawnTeam != 0;
-	pMob->SetOwnerEntity( pOwner );
-	pMob->SetAbsOrigin( vecPos );
-	pMob->SetAbsAngles( QAngle( 0, flYaw, 0 ) );
-	DispatchSpawn( pMob );
-	pMob->SetAbsOrigin( vecPos );
+	pMob->SetOwnerEntity(pOwner);
+	pMob->SetAbsOrigin(vecPos);
+	pMob->SetAbsAngles(QAngle(0, flYaw, 0));
+	DispatchSpawn(pMob);
+	pMob->SetAbsOrigin(vecPos);
 	return pMob;
 }
 
-CSteveMob *CSteveMob::CreateJockey( const Vector &vecPos, float flYaw, CTFPlayer *pOwner )
+CSteveMob *CSteveMob::CreateJockey(const Vector &vecPos, float flYaw, CTFPlayer *pOwner)
 {
-	CSteveMob *pChicken = Create( steve::MobType::Chicken, vecPos, flYaw, pOwner );
-	if ( !pChicken )
+	CSteveMob *pChicken = Create(steve::MobType::Chicken, vecPos, flYaw, pOwner);
+	if (!pChicken)
 		return NULL;
-	CSteveMob *pBaby = Create( steve::MobType::Zombie, vecPos, flYaw, pOwner, true );
-	if ( !pBaby )
-		return pChicken;	// it couldn't be made: the chicken alone
+	CSteveMob *pBaby = Create(steve::MobType::Zombie, vecPos, flYaw, pOwner, true);
+	if (!pBaby)
+		return pChicken; // it couldn't be made: the chicken alone
 	pBaby->m_hMount = pChicken;
 	pChicken->m_hRider = pBaby;
 	pBaby->UpdateRiding();
@@ -985,216 +1006,216 @@ CSteveMob *CSteveMob::CreateJockey( const Vector &vecPos, float flYaw, CTFPlayer
 	return pBaby;
 }
 
-bool CSteveMob::UpdateRiding( void )
+bool CSteveMob::UpdateRiding(void)
 {
 	CSteveMob *pMount = m_hMount.Get();
 	m_bRiding = pMount && pMount->IsAlive();
-	if ( !m_bRiding )
+	if (!m_bRiding)
 		Dismount();
 	return m_bRiding;
 }
 
 // Off the chicken, staying where it is in the world.
-void CSteveMob::Dismount( void )
+void CSteveMob::Dismount(void)
 {
-	if ( !GetMoveParent() )
+	if (!GetMoveParent())
 		return;
 	const Vector vecPos = GetAbsOrigin();
 	const QAngle ang = GetAbsAngles();
-	SetParent( NULL );
-	SetAbsOrigin( vecPos );
-	SetAbsAngles( ang );
+	SetParent(NULL);
+	SetAbsOrigin(vecPos);
+	SetAbsAngles(ang);
 }
 
 // ChickenEntity.positionRider: half the chicken's height up its back and 0.1 blocks behind its middle, facing the way it does.
-void CSteveMob::RideMount( void )
+void CSteveMob::RideMount(void)
 {
 	CSteveMob *pMount = m_hMount.Get();
-	if ( !pMount )
+	if (!pMount)
 		return;
 	// Parented, so it moves and turns with the chicken every frame (and interpolates with it on clients),
 	// instead of being teleported to where the chicken was at the last behavior update.
-	if ( GetMoveParent() == pMount )
+	if (GetMoveParent() == pMount)
 		return;
-	SetParent( pMount );
-	SetLocalOrigin( Vector( -steve::kChickenRiderBehind * STEVE_BLOCK_HU, 0.0f, pMount->Stats().height * 0.5f * STEVE_BLOCK_HU ) );
-	SetLocalAngles( vec3_angle );
-	SetAbsVelocity( vec3_origin );
+	SetParent(pMount);
+	SetLocalOrigin(Vector(-steve::kChickenRiderBehind * STEVE_BLOCK_HU, 0.0f, pMount->Stats().height * 0.5f * STEVE_BLOCK_HU));
+	SetLocalAngles(vec3_angle);
+	SetAbsVelocity(vec3_origin);
 }
 
-bool CSteveMob::ShouldRemove( void ) const
+bool CSteveMob::ShouldRemove(void) const
 {
 	// The owner left, changed team or stopped being Steve.
-	if ( m_bTeamOverride )
+	if (m_bTeamOverride)
 		return false;
 	CTFPlayer *pOwner = GetOwnerPlayer();
-	return !pOwner || pOwner->GetTeamNumber() != GetTeamNumber() || !pOwner->IsPlayerClass( TF_CLASS_STEVE );
+	return !pOwner || pOwner->GetTeamNumber() != GetTeamNumber() || !pOwner->IsPlayerClass(TF_CLASS_STEVE);
 }
 
-bool CSteveMob::IsValidTarget( CBaseCombatCharacter *pTarget ) const
+bool CSteveMob::IsValidTarget(CBaseCombatCharacter *pTarget) const
 {
-	if ( !pTarget || !pTarget->IsAlive() || pTarget->GetTeamNumber() == GetTeamNumber() )
+	if (!pTarget || !pTarget->IsAlive() || pTarget->GetTeamNumber() == GetTeamNumber())
 		return false;
-	if ( pTarget->GetTeamNumber() != TF_TEAM_RED && pTarget->GetTeamNumber() != TF_TEAM_BLUE )
+	if (pTarget->GetTeamNumber() != TF_TEAM_RED && pTarget->GetTeamNumber() != TF_TEAM_BLUE)
 		return false;
 
-	CSteveMob *pMob = dynamic_cast< CSteveMob * >( pTarget );
-	if ( pMob && ( pMob->IsDying() || pMob->GetMobType() == steve::MobType::Chicken ) )
-		return false;	// (a chicken can't be hurt, so it isn't worth chasing)
+	CSteveMob *pMob = dynamic_cast<CSteveMob *>(pTarget);
+	if (pMob && (pMob->IsDying() || pMob->GetMobType() == steve::MobType::Chicken))
+		return false; // (a chicken can't be hurt, so it isn't worth chasing)
 
 	// Out of reach: in a spawn room, or off the nav mesh (CZombieAttack::IsPotentiallyChaseable).
 	CTFNavArea *pArea = (CTFNavArea *)pTarget->GetLastKnownArea();
-	if ( !pArea || pArea->HasAttributeTF( TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED ) )
+	if (!pArea || pArea->HasAttributeTF(TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED))
 		return false;
 
-	CTFPlayer *pPlayer = ToTFPlayer( pTarget );
-	if ( pPlayer )
+	CTFPlayer *pPlayer = ToTFPlayer(pTarget);
+	if (pPlayer)
 	{
 		// As TF2's skeletons: cloaked spies are invisible unless something gives them away, and a
 		// spy disguised as our team is left alone.
-		if ( pPlayer->m_Shared.IsStealthed() && !pPlayer->m_Shared.InCond( TF_COND_BURNING ) && !pPlayer->m_Shared.InCond( TF_COND_URINE ) &&
-			 !pPlayer->m_Shared.InCond( TF_COND_STEALTHED_BLINK ) && !pPlayer->m_Shared.InCond( TF_COND_BLEEDING ) )
+		if (pPlayer->m_Shared.IsStealthed() && !pPlayer->m_Shared.InCond(TF_COND_BURNING) && !pPlayer->m_Shared.InCond(TF_COND_URINE) &&
+			!pPlayer->m_Shared.InCond(TF_COND_STEALTHED_BLINK) && !pPlayer->m_Shared.InCond(TF_COND_BLEEDING))
 			return false;
-		if ( pPlayer->m_Shared.InCond( TF_COND_DISGUISED ) && pPlayer->m_Shared.GetDisguiseTeam() == GetTeamNumber() )
+		if (pPlayer->m_Shared.InCond(TF_COND_DISGUISED) && pPlayer->m_Shared.GetDisguiseTeam() == GetTeamNumber())
 			return false;
-		if ( pPlayer->m_Shared.InCond( TF_COND_HALLOWEEN_GHOST_MODE ) )
+		if (pPlayer->m_Shared.InCond(TF_COND_HALLOWEEN_GHOST_MODE))
 			return false;
 	}
 	return true;
 }
 
-bool CSteveMob::IsWithinTargetHeight( CBaseEntity *pTarget ) const
+bool CSteveMob::IsWithinTargetHeight(CBaseEntity *pTarget) const
 {
-	if ( GetMobType() != steve::MobType::Ghast )
+	if (GetMobType() != steve::MobType::Ghast)
 		return true;
-	return fabs( pTarget->GetAbsOrigin().z - GetAbsOrigin().z ) <= 4.0f * STEVE_BLOCK_HU;
+	return fabs(pTarget->GetAbsOrigin().z - GetAbsOrigin().z) <= 4.0f * STEVE_BLOCK_HU;
 }
 
-void CSteveMob::AITick( CBaseCombatCharacter *pTarget )
+void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 {
 	TickSounds();
-	if ( GetMobType() == steve::MobType::Chicken )
-		return;	// it never attacks
-	if ( GetMobType() == steve::MobType::Skeleton )
+	if (GetMobType() == steve::MobType::Chicken)
+		return; // it never attacks
+	if (GetMobType() == steve::MobType::Skeleton)
 	{
-		SkeletonTick( pTarget );
+		SkeletonTick(pTarget);
 		return;
 	}
-	if ( GetMobType() == steve::MobType::Creeper )
+	if (GetMobType() == steve::MobType::Creeper)
 	{
-		CreeperTick( pTarget );
+		CreeperTick(pTarget);
 		return;
 	}
-	if ( GetMobType() == steve::MobType::Ghast )
+	if (GetMobType() == steve::MobType::Ghast)
 	{
-		GhastTick( pTarget );
+		GhastTick(pTarget);
 		return;
 	}
-	if ( GetMobType() == steve::MobType::Wither )
+	if (GetMobType() == steve::MobType::Wither)
 	{
-		WitherTick( pTarget );
+		WitherTick(pTarget);
 		return;
 	}
 	const bool bRavager = GetMobType() == steve::MobType::Ravager;
-	if ( bRavager )
+	if (bRavager)
 	{
 		// RavagerEntity.aiStep: the stun wears off into a roar, whose blast comes 10 ticks in.
 		const bool bWasStunned = m_Ravager.stunnedTick > 0;
-		if ( m_Ravager.tick() )
+		if (m_Ravager.tick())
 			RavagerRoar();
-		if ( bWasStunned && m_Ravager.stunnedTick == 0 )
-			EmitSound( "Steve.entity.ravager.roar" );
+		if (bWasStunned && m_Ravager.stunnedTick == 0)
+			EmitSound("Steve.entity.ravager.roar");
 		// Its speed eases toward 0.35 with a target (0.3 without), and is 0 while it can't move.
 		const float flWant = pTarget ? Stats().targetSpeed : Stats().movementSpeed;
-		m_flSpeedAttr = m_Ravager.immobile() ? 0.0f : m_flSpeedAttr + ( flWant - m_flSpeedAttr ) * 0.1f;
+		m_flSpeedAttr = m_Ravager.immobile() ? 0.0f : m_flSpeedAttr + (flWant - m_flSpeedAttr) * 0.1f;
 	}
 	// LivingEntity.aiStep: while immobile (the ravager biting, stunned or roaring) no goal runs, so no attacks.
-	if ( pTarget && !m_Ravager.immobile() )
+	if (pTarget && !m_Ravager.immobile())
 	{
 		// MeleeAttackGoal measures from the mob to the target's feet, in blocks.
-		const double flDistSq = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() / ( STEVE_BLOCK_HU * STEVE_BLOCK_HU );
-		const double flReachSq = steve::mobMeleeReachSqr( GetMobType(), 0.6f );
+		const double flDistSq = (pTarget->GetAbsOrigin() - GetAbsOrigin()).LengthSqr() / (STEVE_BLOCK_HU * STEVE_BLOCK_HU);
+		const double flReachSq = steve::mobMeleeReachSqr(GetMobType(), 0.6f);
 		const bool bZombieArms = GetMobType() == steve::MobType::Zombie;
-		if ( m_Brain.tick( flDistSq, flReachSq, bZombieArms ) && IsLineOfSightClear( pTarget ) )
+		if (m_Brain.tick(flDistSq, flReachSq, bZombieArms) && IsLineOfSightClear(pTarget))
 		{
 			Swing();
-			CTFPlayer *pPlayer = ToTFPlayer( pTarget );
-			if ( bRavager )
+			CTFPlayer *pPlayer = ToTFPlayer(pTarget);
+			if (bRavager)
 			{
 				// doHurtTarget: the bite, whether or not it gets through.
 				m_Ravager.bite();
-				EmitSound( "Steve.entity.ravager.attack" );
+				EmitSound("Steve.entity.ravager.attack");
 			}
 			// A shield block in Minecraft; TF2 has no shields that block, so it's an Ubercharge or Bonk!
-			if ( bRavager && pPlayer && pPlayer->m_Shared.IsInvulnerable() )
-				RavagerBlocked( pTarget );
+			if (bRavager && pPlayer && pPlayer->m_Shared.IsInvulnerable())
+				RavagerBlocked(pTarget);
 			else
-				HitTarget( pTarget );
+				HitTarget(pTarget);
 		}
 		m_bAggressive = m_Brain.aggressive;
 	}
-	else if ( !pTarget && m_Brain.active )
+	else if (!pTarget && m_Brain.active)
 	{
 		m_Brain.stop();
 		m_bAggressive = false;
 	}
 }
 
-void CSteveMob::HitTarget( CBaseCombatCharacter *pTarget )
+void CSteveMob::HitTarget(CBaseCombatCharacter *pTarget)
 {
 	// MobEntity.doHurtTarget: the mob's attack damage, scaled like Steve's hearts. The owner gets the
 	// credit (and the kill); the mob is the inflictor, so the kill feed names it.
-	const float flDamage = Stats().attackDamage * TfScale() * SteveMobDamageScale( GetMobType() );
+	const float flDamage = Stats().attackDamage * TfScale() * SteveMobDamageScale(GetMobType());
 	CBaseEntity *pAttacker = GetOwnerPlayer() ? (CBaseEntity *)GetOwnerPlayer() : (CBaseEntity *)this;
 
 	Vector vecDir = pTarget->WorldSpaceCenter() - WorldSpaceCenter();
 	vecDir.z = 0.0f;
 	vecDir.NormalizeInPlace();
-	CTakeDamageInfo info( this, pAttacker, flDamage, DMG_CLUB );
-	info.SetDamagePosition( pTarget->WorldSpaceCenter() );
-	CalculateMeleeDamageForce( &info, vecDir, WorldSpaceCenter(), 1.0f );
-	pTarget->TakeDamage( info );
-	if ( steve_mob_debug.GetBool() )
-		Msg( "steve_mob: %s #%d hit %s for %.0f (now %d hp)\n", Stats().name, entindex(), pTarget->IsPlayer() ? ToBasePlayer( pTarget )->GetPlayerName() : pTarget->GetClassname(), flDamage, pTarget->GetHealth() );
+	CTakeDamageInfo info(this, pAttacker, flDamage, DMG_CLUB);
+	info.SetDamagePosition(pTarget->WorldSpaceCenter());
+	CalculateMeleeDamageForce(&info, vecDir, WorldSpaceCenter(), 1.0f);
+	pTarget->TakeDamage(info);
+	if (steve_mob_debug.GetBool())
+		Msg("steve_mob: %s #%d hit %s for %.0f (now %d hp)\n", Stats().name, entindex(), pTarget->IsPlayer() ? ToBasePlayer(pTarget)->GetPlayerName() : pTarget->GetClassname(), flDamage, pTarget->GetHealth());
 
 	// LivingEntity.knockback: 0.4 from the hit, plus half the mob's ATTACK_KNOCKBACK; pushed away, and up
 	// off the ground by at most 0.4.
-	const float flStrength = steve::mobHitKnockback( GetMobType() );
-	Knockback( pTarget, Vector( vecDir.x * flStrength, vecDir.y * flStrength, MIN( 0.4f, flStrength ) ) );
+	const float flStrength = steve::mobHitKnockback(GetMobType());
+	Knockback(pTarget, Vector(vecDir.x * flStrength, vecDir.y * flStrength, MIN(0.4f, flStrength)));
 
 	// WitherSkeletonEntity.doHurtTarget: Wither, 1 half-heart every 40 ticks. As TF2's bleed (a tick every
 	// 0.5 s): the same damage a second, for 5 seconds (vanilla's 10 shortened for TF2's pace).
-	CTFPlayer *pVictim = ToTFPlayer( pTarget );
-	if ( GetMobType() == steve::MobType::WitherSkeleton && pVictim && pVictim->IsAlive() && GetOwnerPlayer() )
+	CTFPlayer *pVictim = ToTFPlayer(pTarget);
+	if (GetMobType() == steve::MobType::WitherSkeleton && pVictim && pVictim->IsAlive() && GetOwnerPlayer())
 	{
-		const int nBleed = MAX( 1, (int)( TfScale() * SteveMobDamageScale( GetMobType() ) / 4.0f + 0.5f ) );
-		pVictim->m_Shared.MakeBleed( GetOwnerPlayer(), NULL, 5.0f, nBleed );
+		const int nBleed = MAX(1, (int)(TfScale() * SteveMobDamageScale(GetMobType()) / 4.0f + 0.5f));
+		pVictim->m_Shared.MakeBleed(GetOwnerPlayer(), NULL, 5.0f, nBleed);
 	}
 }
 
 // A push in Minecraft blocks per tick (Source x/y horizontal, z up), on players only: NextBots steer
 // their own velocity.
-void CSteveMob::Knockback( CBaseCombatCharacter *pVictim, const Vector &vecVelocity )
+void CSteveMob::Knockback(CBaseCombatCharacter *pVictim, const Vector &vecVelocity)
 {
-	CTFPlayer *pPlayer = ToTFPlayer( pVictim );
-	if ( !pPlayer || !pPlayer->IsAlive() )
+	CTFPlayer *pPlayer = ToTFPlayer(pVictim);
+	if (!pPlayer || !pPlayer->IsAlive())
 		return;
-	const float flScale = 20.0f * STEVE_BLOCK_HU * steve_mob_knockback_scale.GetFloat();	// blocks/tick -> HU/s
+	const float flScale = 20.0f * STEVE_BLOCK_HU * steve_mob_knockback_scale.GetFloat(); // blocks/tick -> HU/s
 	Vector vecImpulse = vecVelocity * flScale;
-	if ( pPlayer->GetGroundEntity() )
-		pPlayer->SetGroundEntity( NULL );
+	if (pPlayer->GetGroundEntity())
+		pPlayer->SetGroundEntity(NULL);
 	else
 		vecImpulse.z = 0.0f;
-	pPlayer->ApplyAbsVelocityImpulse( vecImpulse );
+	pPlayer->ApplyAbsVelocityImpulse(vecImpulse);
 }
 
 // RavagerEntity.strongKnockback, capped (steve_mob_roar_knockback_max): Source x/y/z from Minecraft x/z/y.
-static Vector SteveRavagerStrongKnockback( const Vector &vecDeltaBlocks )
+static Vector SteveRavagerStrongKnockback(const Vector &vecDeltaBlocks)
 {
-	const steve::Vec3d kb = steve::ravagerStrongKnockback( vecDeltaBlocks.x, vecDeltaBlocks.y );
-	Vector vecKb( (float)kb.x, (float)kb.z, (float)kb.y );
+	const steve::Vec3d kb = steve::ravagerStrongKnockback(vecDeltaBlocks.x, vecDeltaBlocks.y);
+	Vector vecKb((float)kb.x, (float)kb.z, (float)kb.y);
 	const float flLen = vecKb.AsVector2D().Length(), flMax = steve_mob_roar_knockback_max.GetFloat();
-	if ( flLen > flMax )
+	if (flLen > flMax)
 	{
 		vecKb.x *= flMax / flLen;
 		vecKb.y *= flMax / flLen;
@@ -1204,306 +1225,306 @@ static Vector SteveRavagerStrongKnockback( const Vector &vecDeltaBlocks )
 
 // RavagerEntity.blockedByShield: half the time it's stunned (and the blocker pushed off it);
 // otherwise the blocker is thrown back hard. Nothing while it's roaring.
-void CSteveMob::RavagerBlocked( CBaseCombatCharacter *pTarget )
+void CSteveMob::RavagerBlocked(CBaseCombatCharacter *pTarget)
 {
-	if ( m_Ravager.roarTick != 0 )
+	if (m_Ravager.roarTick != 0)
 		return;
-	const Vector vecDelta = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ) / STEVE_BLOCK_HU;
-	if ( m_Ravager.blocked( RandomFloat( 0.0f, 1.0f ) ) )
+	const Vector vecDelta = (pTarget->GetAbsOrigin() - GetAbsOrigin()) / STEVE_BLOCK_HU;
+	if (m_Ravager.blocked(RandomFloat(0.0f, 1.0f)))
 	{
 		m_flStunTime = gpGlobals->curtime;
-		EmitSound( "Steve.entity.ravager.stunned" );
-		Vector vecPush( vecDelta.x, vecDelta.y, 0.0f );
+		EmitSound("Steve.entity.ravager.stunned");
+		Vector vecPush(vecDelta.x, vecDelta.y, 0.0f);
 		vecPush.NormalizeInPlace();
-		Knockback( pTarget, vecPush * 0.4f );	// Entity.push: the two bodies shove apart
+		Knockback(pTarget, vecPush * 0.4f); // Entity.push: the two bodies shove apart
 	}
 	else
 	{
-		Knockback( pTarget, SteveRavagerStrongKnockback( vecDelta ) );
+		Knockback(pTarget, SteveRavagerStrongKnockback(vecDelta));
 	}
-	if ( steve_mob_debug.GetBool() )
-		Msg( "steve_mob: ravager #%d blocked by %s: %s\n", entindex(), ToBasePlayer( pTarget ) ? ToBasePlayer( pTarget )->GetPlayerName() : pTarget->GetClassname(),
-			 m_Ravager.stunnedTick > 0 ? "stunned" : "knocked back" );
+	if (steve_mob_debug.GetBool())
+		Msg("steve_mob: ravager #%d blocked by %s: %s\n", entindex(), ToBasePlayer(pTarget) ? ToBasePlayer(pTarget)->GetPlayerName() : pTarget->GetClassname(),
+			m_Ravager.stunnedTick > 0 ? "stunned" : "knocked back");
 }
 
 // RavagerEntity.roar: everything within 4 blocks of its box takes 6 damage and is thrown back.
 // Other ravagers are left alone, and so are its teammates (TF2's friendly fire is off).
-void CSteveMob::RavagerRoar( void )
+void CSteveMob::RavagerRoar(void)
 {
-	if ( !IsAlive() || IsDying() )
+	if (!IsAlive() || IsDying())
 		return;
 	const float flRange = steve::RavagerBrain::kRoarRange * STEVE_BLOCK_HU;
-	const Vector vecMins = GetAbsOrigin() + WorldAlignMins() - Vector( flRange, flRange, flRange );
-	const Vector vecMaxs = GetAbsOrigin() + WorldAlignMaxs() + Vector( flRange, flRange, flRange );
-	CUtlVector< CBaseCombatCharacter * > victims;
-	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	const Vector vecMins = GetAbsOrigin() + WorldAlignMins() - Vector(flRange, flRange, flRange);
+	const Vector vecMaxs = GetAbsOrigin() + WorldAlignMaxs() + Vector(flRange, flRange, flRange);
+	CUtlVector<CBaseCombatCharacter *> victims;
+	for (int i = 1; i <= gpGlobals->maxClients; ++i)
 	{
-		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
-		if ( pPlayer && pPlayer->IsAlive() )
-			victims.AddToTail( pPlayer );
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex(i);
+		if (pPlayer && pPlayer->IsAlive())
+			victims.AddToTail(pPlayer);
 	}
-	SteveServer_CollectMobs( &victims );
+	SteveServer_CollectMobs(&victims);
 	CBaseEntity *pAttacker = GetOwnerPlayer() ? (CBaseEntity *)GetOwnerPlayer() : (CBaseEntity *)this;
-	const float flDamage = steve::RavagerBrain::kRoarDamage * TfScale() * SteveMobDamageScale( GetMobType() );
+	const float flDamage = steve::RavagerBrain::kRoarDamage * TfScale() * SteveMobDamageScale(GetMobType());
 	int nHit = 0;
-	FOR_EACH_VEC( victims, i )
+	FOR_EACH_VEC(victims, i)
 	{
 		CBaseCombatCharacter *pVictim = victims[i];
-		CSteveMob *pMob = dynamic_cast< CSteveMob * >( pVictim );
-		if ( pVictim == this || pVictim->GetTeamNumber() == GetTeamNumber() || ( pMob && pMob->GetMobType() == steve::MobType::Ravager ) )
+		CSteveMob *pMob = dynamic_cast<CSteveMob *>(pVictim);
+		if (pVictim == this || pVictim->GetTeamNumber() == GetTeamNumber() || (pMob && pMob->GetMobType() == steve::MobType::Ravager))
 			continue;
 		const Vector vecVictimMins = pVictim->GetAbsOrigin() + pVictim->WorldAlignMins();
 		const Vector vecVictimMaxs = pVictim->GetAbsOrigin() + pVictim->WorldAlignMaxs();
-		if ( !IsBoxIntersectingBox( vecMins, vecMaxs, vecVictimMins, vecVictimMaxs ) )
+		if (!IsBoxIntersectingBox(vecMins, vecMaxs, vecVictimMins, vecVictimMaxs))
 			continue;
-		CTakeDamageInfo info( this, pAttacker, flDamage, DMG_CLUB );
-		info.SetDamagePosition( WorldSpaceCenter() );
-		pVictim->TakeDamage( info );
-		Knockback( pVictim, SteveRavagerStrongKnockback( ( pVictim->GetAbsOrigin() - GetAbsOrigin() ) / STEVE_BLOCK_HU ) );
+		CTakeDamageInfo info(this, pAttacker, flDamage, DMG_CLUB);
+		info.SetDamagePosition(WorldSpaceCenter());
+		pVictim->TakeDamage(info);
+		Knockback(pVictim, SteveRavagerStrongKnockback((pVictim->GetAbsOrigin() - GetAbsOrigin()) / STEVE_BLOCK_HU));
 		++nHit;
 	}
-	if ( steve_mob_debug.GetBool() )
-		Msg( "steve_mob: ravager #%d roared, hitting %d for %.0f\n", entindex(), nHit, flDamage );
+	if (steve_mob_debug.GetBool())
+		Msg("steve_mob: ravager #%d roared, hitting %d for %.0f\n", entindex(), nHit, flDamage);
 }
 
-void CSteveMob::TickSounds( void )
+void CSteveMob::TickSounds(void)
 {
 	// Mob.baseTick: an ambient sound now and then (getAmbientSoundInterval 80 ticks).
-	if ( RandomInt( 0, 999 ) < m_iAmbientSoundTime++ )
+	if (RandomInt(0, 999) < m_iAmbientSoundTime++)
 	{
 		m_iAmbientSoundTime = -80;
-		EmitMobSound( "ambient" );
+		EmitMobSound("ambient");
 	}
 	// Entity.move: a step sound every block walked on the ground.
 	const Vector vecPos = GetAbsOrigin();
-	if ( !m_bRiding && GetLocomotionInterface()->IsOnGround() )	// (a rider's chicken makes the steps)
-		m_flWalkDist += ( vecPos - m_vecLastPos ).Length2D() / STEVE_BLOCK_HU;
+	if (!m_bRiding && GetLocomotionInterface()->IsOnGround()) // (a rider's chicken makes the steps)
+		m_flWalkDist += (vecPos - m_vecLastPos).Length2D() / STEVE_BLOCK_HU;
 	m_vecLastPos = vecPos;
-	if ( m_flWalkDist > m_flNextStep )
+	if (m_flWalkDist > m_flNextStep)
 	{
 		m_flNextStep = m_flWalkDist + 1.0f;
-		EmitMobSound( "step" );
+		EmitMobSound("step");
 	}
 }
 
 // A shot that lands in a head counts as a headshot for the weapons that care (DMG_USE_HITLOCATIONS: the
 // sniper rifle, Ambassador and the like), as CTFPlayer::TraceAttack does: a crit, which OnTakeDamage_Alive triples.
-void CSteveMob::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
+void CSteveMob::TraceAttack(const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator)
 {
 	CTakeDamageInfo adjusted = info;
-	CTFPlayer *pAttacker = ToTFPlayer( info.GetAttacker() );
-	if ( ( info.GetDamageType() & DMG_USE_HITLOCATIONS ) && pAttacker && !IsDying() &&
-		 steve::mobHeadHit( GetMobType(), m_bBaby, SourceToSteve( GetAbsOrigin() ), GetMinecraftYaw(), SourceToSteve( ptr->endpos ), 0.05 ) )
+	CTFPlayer *pAttacker = ToTFPlayer(info.GetAttacker());
+	if ((info.GetDamageType() & DMG_USE_HITLOCATIONS) && pAttacker && !IsDying() &&
+		steve::mobHeadHit(GetMobType(), m_bBaby, SourceToSteve(GetAbsOrigin()), GetMinecraftYaw(), SourceToSteve(ptr->endpos), 0.05))
 	{
 		CTFWeaponBase *pWeapon = pAttacker->GetActiveTFWeapon();
-		if ( !pWeapon || pWeapon->CanFireCriticalShot( true, this ) )
+		if (!pWeapon || pWeapon->CanFireCriticalShot(true, this))
 		{
-			adjusted.AddDamageType( DMG_CRITICAL );
-			adjusted.SetDamageCustom( TF_DMG_CUSTOM_HEADSHOT );
-			if ( pWeapon )
-				pWeapon->WeaponSound( BURST );
+			adjusted.AddDamageType(DMG_CRITICAL);
+			adjusted.SetDamageCustom(TF_DMG_CUSTOM_HEADSHOT);
+			if (pWeapon)
+				pWeapon->WeaponSound(BURST);
 		}
 	}
-	BaseClass::TraceAttack( adjusted, vecDir, ptr, pAccumulator );
+	BaseClass::TraceAttack(adjusted, vecDir, ptr, pAccumulator);
 }
 
-int CSteveMob::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+int CSteveMob::OnTakeDamage_Alive(const CTakeDamageInfo &info)
 {
 	// Teammates can't hurt it.
-	if ( info.GetAttacker() && info.GetAttacker() != this && info.GetAttacker()->GetTeamNumber() == GetTeamNumber() )
+	if (info.GetAttacker() && info.GetAttacker() != this && info.GetAttacker()->GetTeamNumber() == GetTeamNumber())
 		return 0;
-	if ( IsDying() )
+	if (IsDying())
 		return 0;
 	// The payload cart: func_tracktrain crushes whatever blocks it (Blocked), sparing only players. Mobs are
 	// spared too, and shoved out of its way as it would push a player, so they can't hold it up either.
 	// (Hurt triggers riding on the cart, which some maps have, are ignored.)
 	CBaseEntity *pInflictor = info.GetInflictor();
-	if ( pInflictor )
+	if (pInflictor)
 	{
-		if ( dynamic_cast< CFuncTrackTrain * >( pInflictor ) )
+		if (dynamic_cast<CFuncTrackTrain *>(pInflictor))
 		{
-			ShoveFromCart( pInflictor );
+			ShoveFromCart(pInflictor);
 			return 0;
 		}
-		if ( FClassnameIs( pInflictor, "trigger_hurt" ) && dynamic_cast< CFuncTrackTrain * >( pInflictor->GetMoveParent() ) )
+		if (FClassnameIs(pInflictor, "trigger_hurt") && dynamic_cast<CFuncTrackTrain *>(pInflictor->GetMoveParent()))
 			return 0;
 	}
 	// The chicken outlives its rider (and the map's kill triggers): nothing hurts it.
-	if ( GetMobType() == steve::MobType::Chicken )
+	if (GetMobType() == steve::MobType::Chicken)
 		return 0;
 	// EntityType.WITHER_SKELETON and WITHER are fireImmune.
-	if ( ( GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither ) && ( info.GetDamageType() & DMG_BURN ) )
+	if ((GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither) && (info.GetDamageType() & DMG_BURN))
 		return 0;
 
 	CTakeDamageInfo adjusted = info;
-	if ( GetMobType() == steve::MobType::Wither )
+	if (GetMobType() == steve::MobType::Wither)
 	{
 		// WitherEntity.hurt: nothing hurts it while it spawns. Hurt, it breaks out of whatever is round it.
-		if ( m_Wither.invulnerable() )
+		if (m_Wither.invulnerable())
 			return 0;
 		m_Wither.hurt();
 		// Its shield, below half health: bullets do half (explosions are the way to finish it).
-		if ( IsPowered() && ( info.GetDamageType() & ( DMG_BULLET | DMG_BUCKSHOT ) ) )
-			adjusted.SetDamage( adjusted.GetDamage() * 0.5f );
+		if (IsPowered() && (info.GetDamageType() & (DMG_BULLET | DMG_BUCKSHOT)))
+			adjusted.SetDamage(adjusted.GetDamage() * 0.5f);
 	}
 	// GhastEntity.hurt: a fireball sent by a player (Steve's fire charge, or one a Pyro reflected) kills it.
-	if ( GetMobType() == steve::MobType::Ghast && pInflictor && FClassnameIs( pInflictor, "steve_fireball" ) && ToBasePlayer( info.GetAttacker() ) )
-		adjusted.SetDamage( 1000.0f * TfScale() );
+	if (GetMobType() == steve::MobType::Ghast && pInflictor && FClassnameIs(pInflictor, "steve_fireball") && ToBasePlayer(info.GetAttacker()))
+		adjusted.SetDamage(1000.0f * TfScale());
 
 	// Crits: only CTFPlayer applies them itself, so do it here (full crit 3x, mini-crit 1.35x).
-	if ( info.GetDamageType() & DMG_CRITICAL )
-		adjusted.SetDamage( adjusted.GetDamage() * 3.0f );
-	else if ( info.GetCritType() == CTakeDamageInfo::CRIT_MINI )
-		adjusted.SetDamage( adjusted.GetDamage() * 1.35f );
+	if (info.GetDamageType() & DMG_CRITICAL)
+		adjusted.SetDamage(adjusted.GetDamage() * 3.0f);
+	else if (info.GetCritType() == CTakeDamageInfo::CRIT_MINI)
+		adjusted.SetDamage(adjusted.GetDamage() * 1.35f);
 
 	// CombatRules.getDamageAfterAbsorb: its Minecraft armor, in half-hearts.
 	const float flScale = TfScale();
-	adjusted.SetDamage( steve::damageAfterArmor( adjusted.GetDamage() / flScale, Stats().armor ) * flScale );
-	if ( adjusted.GetDamage() > 0.0f )
+	adjusted.SetDamage(steve::damageAfterArmor(adjusted.GetDamage() / flScale, Stats().armor) * flScale);
+	if (adjusted.GetDamage() > 0.0f)
 	{
 		m_flHurtTime = gpGlobals->curtime;
-		if ( GetHealth() > adjusted.GetDamage() )
-			EmitMobSound( "hurt" );
+		if (GetHealth() > adjusted.GetDamage())
+			EmitMobSound("hurt");
 	}
-	return BaseClass::OnTakeDamage_Alive( adjusted );
+	return BaseClass::OnTakeDamage_Alive(adjusted);
 }
 
-void CSteveMob::Leash( CTFPlayer *pHolder )
+void CSteveMob::Leash(CTFPlayer *pHolder)
 {
 	DropLeash();
 	m_hLeashHolder = pHolder;
-	int iAttachment = pHolder->LookupAttachment( "effect_hand_R" );
-	m_hLeashRope = CRopeKeyframe::Create( pHolder, this, MAX( iAttachment, 0 ), 0, 2, "cable/rope.vmt", 5 );
+	int iAttachment = pHolder->LookupAttachment("effect_hand_R");
+	m_hLeashRope = CRopeKeyframe::Create(pHolder, this, MAX(iAttachment, 0), 0, 2, "cable/rope.vmt", 5);
 }
 
-void CSteveMob::DropLeash( void )
+void CSteveMob::DropLeash(void)
 {
-	if ( m_hLeashRope )
-		UTIL_Remove( m_hLeashRope );
+	if (m_hLeashRope)
+		UTIL_Remove(m_hLeashRope);
 	m_hLeashRope = NULL;
 	m_hLeashHolder = NULL;
 	m_bLeashWalk = false;
 }
 
-void CSteveMob::TickLeash( void )
+void CSteveMob::TickLeash(void)
 {
 	m_bLeashWalk = false;
 	CTFPlayer *pHolder = GetLeashHolder();
-	if ( !pHolder )
+	if (!pHolder)
 	{
-		if ( m_hLeashRope )
-			DropLeash();	// the holder is gone
+		if (m_hLeashRope)
+			DropLeash(); // the holder is gone
 		return;
 	}
-	if ( !pHolder->IsAlive() || !pHolder->IsPlayerClass( TF_CLASS_STEVE ) )
+	if (!pHolder->IsAlive() || !pHolder->IsPlayerClass(TF_CLASS_STEVE))
 	{
 		DropLeash();
 		return;
 	}
-	const steve::LeashTick t = steve::leashTick( SourceToSteve( GetAbsOrigin() ), SourceToSteve( pHolder->GetAbsOrigin() ) );
-	if ( steve::mobFlies( GetMobType() ) )
+	const steve::LeashTick t = steve::leashTick(SourceToSteve(GetAbsOrigin()), SourceToSteve(pHolder->GetAbsOrigin()));
+	if (steve::mobFlies(GetMobType()))
 	{
 		// A flyer has no nav mesh to walk: within the pull distance it drifts toward the spot a walker would go to.
 		m_flyVelocity = m_flyVelocity + t.pull;
 		// The Wither sinks to the ground without a target and snags on uneven floor there, so a leashed one
 		// hovers: it keeps up to 2 blocks above the ground, scaled from none beside its holder to full at 4 blocks.
-		if ( GetMobType() == steve::MobType::Wither )
+		if (GetMobType() == steve::MobType::Wither)
 		{
-			const float flHover = 2.0f * STEVE_BLOCK_HU * MIN( 1.0f, ( pHolder->GetAbsOrigin() - GetAbsOrigin() ).Length() / ( 4.0f * STEVE_BLOCK_HU ) );
-			if ( flHover > 0.0f )
+			const float flHover = 2.0f * STEVE_BLOCK_HU * MIN(1.0f, (pHolder->GetAbsOrigin() - GetAbsOrigin()).Length() / (4.0f * STEVE_BLOCK_HU));
+			if (flHover > 0.0f)
 			{
-				const float flHalf = SteveMobMoveHalfWidth( GetMobType() );
+				const float flHalf = SteveMobMoveHalfWidth(GetMobType());
 				trace_t tr;
-				CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
-				UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, flHover ), Vector( -flHalf, -flHalf, 0 ),
-								Vector( flHalf, flHalf, 1 ), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
-				if ( tr.fraction < 1.0f || tr.startsolid )
+				CTraceFilterSimple filter(this, COLLISION_GROUP_NONE);
+				UTIL_TraceHull(GetAbsOrigin(), GetAbsOrigin() - Vector(0, 0, flHover), Vector(-flHalf, -flHalf, 0),
+							   Vector(flHalf, flHalf, 1), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr);
+				if (tr.fraction < 1.0f || tr.startsolid)
 					m_flyVelocity.y += 0.12;
 			}
 		}
-		const steve::Vec3d toSpot = t.walkTo - SourceToSteve( GetAbsOrigin() );
-		const double flLen = std::sqrt( toSpot.x * toSpot.x + toSpot.y * toSpot.y + toSpot.z * toSpot.z );
-		if ( t.walk && flLen > 0.5 )
-			m_flyVelocity = m_flyVelocity + toSpot * ( 0.08 / flLen );
+		const steve::Vec3d toSpot = t.walkTo - SourceToSteve(GetAbsOrigin());
+		const double flLen = std::sqrt(toSpot.x * toSpot.x + toSpot.y * toSpot.y + toSpot.z * toSpot.z);
+		if (t.walk && flLen > 0.5)
+			m_flyVelocity = m_flyVelocity + toSpot * (0.08 / flLen);
 	}
 	else
 	{
 		// Always walk to the holder: a NextBot with no approach zeroes its velocity every frame, so a pull alone
 		// is lost and a mob left behind by a minecart would stand still.
 		m_bLeashWalk = true;
-		m_vecLeashWalkTo = SteveToSource( t.walkTo );
-		if ( t.pull.x != 0.0 || t.pull.y != 0.0 || t.pull.z != 0.0 )
+		m_vecLeashWalkTo = SteveToSource(t.walkTo);
+		if (t.pull.x != 0.0 || t.pull.y != 0.0 || t.pull.z != 0.0)
 		{
 			// The catch-up beyond the walking speed (blocks/tick -> Hammer units/s), capped at one tick's
 			// strongest pull so repeated ticks can't build up speed.
-			Vector vecVel = GetLocomotionInterface()->GetVelocity() + SteveMotionToSource( t.pull ) * 20.0f;
+			Vector vecVel = GetLocomotionInterface()->GetVelocity() + SteveMotionToSource(t.pull) * 20.0f;
 			const float flMax = 0.4f * 20.0f * STEVE_BLOCK_HU;
 			const float flSpeed = vecVel.Length2D();
-			if ( flSpeed > flMax )
+			if (flSpeed > flMax)
 			{
 				vecVel.x *= flMax / flSpeed;
 				vecVel.y *= flMax / flSpeed;
 			}
-			GetLocomotionInterface()->SetVelocity( vecVel );
+			GetLocomotionInterface()->SetVelocity(vecVel);
 		}
 	}
 }
 
-void CSteveMob::UpdateOnRemove( void )
+void CSteveMob::UpdateOnRemove(void)
 {
 	DropLeash();
 	BaseClass::UpdateOnRemove();
 }
 
-void CSteveMob::Event_Killed( const CTakeDamageInfo &info )
+void CSteveMob::Event_Killed(const CTakeDamageInfo &info)
 {
 	DropLeash();
-	AnnounceDeath( info );
-	EmitMobSound( "death" );
+	AnnounceDeath(info);
+	EmitMobSound("death");
 	m_flDeathTime = gpGlobals->curtime;
 	Dismount();
-	m_hMount = NULL;	// a dead jockey falls off its chicken, which carries on without it
+	m_hMount = NULL; // a dead jockey falls off its chicken, which carries on without it
 	m_bRiding = false;
 	m_bAggressive = false;
 	m_hTarget = NULL;
-	AddSolidFlags( FSOLID_NOT_SOLID );
+	AddSolidFlags(FSOLID_NOT_SOLID);
 	m_takedamage = DAMAGE_NO;
-	BaseClass::Event_Killed( info );
+	BaseClass::Event_Killed(info);
 	// LivingEntity.tickDeath: removed when deathTime reaches 20. NextBot stops updating the dead,
 	// so this can't wait for the behavior.
-	SetContextThink( &CBaseEntity::SUB_Remove, gpGlobals->curtime + steve::kMobDeathTicks * STEVE_TICK_INTERVAL, "SteveMobRemove" );
+	SetContextThink(&CBaseEntity::SUB_Remove, gpGlobals->curtime + steve::kMobDeathTicks * STEVE_TICK_INTERVAL, "SteveMobRemove");
 }
 
 // Out of the payload cart's way (it calls this every tick it's blocked by the mob): a step to the side
 // of the track the mob is already on, else ahead of the cart, else to the other side, wherever its box fits.
-void CSteveMob::ShoveFromCart( CBaseEntity *pCart )
+void CSteveMob::ShoveFromCart(CBaseEntity *pCart)
 {
 	Vector vecAway = WorldSpaceCenter() - pCart->WorldSpaceCenter();
 	vecAway.z = 0.0f;
 	vecAway.NormalizeInPlace();
 	Vector vecAhead = pCart->GetAbsVelocity();
 	vecAhead.z = 0.0f;
-	if ( vecAhead.NormalizeInPlace() < 1.0f )
+	if (vecAhead.NormalizeInPlace() < 1.0f)
 		vecAhead = vecAway;
-	Vector vecSide( -vecAhead.y, vecAhead.x, 0.0f );
-	if ( vecSide.Dot( vecAway ) < 0.0f )
+	Vector vecSide(-vecAhead.y, vecAhead.x, 0.0f);
+	if (vecSide.Dot(vecAway) < 0.0f)
 		vecSide = -vecSide;
-	const Vector vecDirs[] = { vecSide, vecAhead, -vecSide, Vector( 0, 0, 1 ) };
-	CTraceFilterSkipTwoEntities filter( this, pCart, COLLISION_GROUP_NONE );
+	const Vector vecDirs[] = {vecSide, vecAhead, -vecSide, Vector(0, 0, 1)};
+	CTraceFilterSkipTwoEntities filter(this, pCart, COLLISION_GROUP_NONE);
 	// A big mob (the wither) needs a longer step than a zombie to be clear of the cart, so widen it until
 	// the box fits somewhere rather than leaving the cart stuck behind it.
-	const float flSteps[] = { 16.0f, 32.0f, 64.0f, 128.0f, 256.0f };
-	for ( int s = 0; s < ARRAYSIZE( flSteps ); ++s )
+	const float flSteps[] = {16.0f, 32.0f, 64.0f, 128.0f, 256.0f};
+	for (int s = 0; s < ARRAYSIZE(flSteps); ++s)
 	{
-		for ( int i = 0; i < ARRAYSIZE( vecDirs ); ++i )
+		for (int i = 0; i < ARRAYSIZE(vecDirs); ++i)
 		{
-			const Vector vecFrom = GetAbsOrigin() + Vector( 0, 0, 1.0f );
+			const Vector vecFrom = GetAbsOrigin() + Vector(0, 0, 1.0f);
 			const Vector vecTo = vecFrom + vecDirs[i] * flSteps[s];
 			trace_t tr;
-			UTIL_TraceHull( vecFrom, vecTo, WorldAlignMins(), WorldAlignMaxs(), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
-			if ( !tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f )
+			UTIL_TraceHull(vecFrom, vecTo, WorldAlignMins(), WorldAlignMaxs(), MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr);
+			if (!tr.startsolid && !tr.allsolid && tr.fraction >= 1.0f)
 			{
-				SetAbsOrigin( vecTo );
+				SetAbsOrigin(vecTo);
 				return;
 			}
 		}
@@ -1512,62 +1533,62 @@ void CSteveMob::ShoveFromCart( CBaseEntity *pCart )
 
 // Called from CFuncTrackTrain::Blocked: a mob in the cart's way is shoved aside instead of stopping it.
 // Returns true if pOther is a mob (handled; the train must not damage or push it further).
-bool SteveShoveMobFromTrain( CBaseEntity *pOther, CBaseEntity *pTrain )
+bool SteveShoveMobFromTrain(CBaseEntity *pOther, CBaseEntity *pTrain)
 {
-	CSteveMob *pMob = dynamic_cast< CSteveMob * >( pOther );
-	if ( !pMob )
+	CSteveMob *pMob = dynamic_cast<CSteveMob *>(pOther);
+	if (!pMob)
 		return false;
-	pMob->ShoveFromCart( pTrain );
+	pMob->ShoveFromCart(pTrain);
 	return true;
 }
 
 // The kill feed, as when an Engineer's building is destroyed (CBaseObject::Killed): "<killer> [weapon]
 // <Mob> (<owner>)". Only for a player's kill; the death notice names the mob from its objecttype.
-void CSteveMob::AnnounceDeath( const CTakeDamageInfo &info )
+void CSteveMob::AnnounceDeath(const CTakeDamageInfo &info)
 {
 	CTFPlayer *pOwner = GetOwnerPlayer();
-	CTFPlayer *pScorer = ToTFPlayer( info.GetAttacker() );
-	if ( !pOwner || !pScorer || pScorer == pOwner || !TFGameRules() )
+	CTFPlayer *pScorer = ToTFPlayer(info.GetAttacker());
+	if (!pOwner || !pScorer || pScorer == pOwner || !TFGameRules())
 		return;
-	IGameEvent *event = gameeventmanager->CreateEvent( "object_destroyed" );
-	if ( !event )
+	IGameEvent *event = gameeventmanager->CreateEvent("object_destroyed");
+	if (!event)
 		return;
 
 	int iWeaponID = TF_WEAPON_NONE;
-	const char *pszWeapon = TFGameRules()->GetKillingWeaponName( info, NULL, &iWeaponID );
+	const char *pszWeapon = TFGameRules()->GetKillingWeaponName(info, NULL, &iWeaponID);
 	const char *pszWeaponLog = pszWeapon;
-	CTFWeaponBase *pWeapon = dynamic_cast< CTFWeaponBase * >( pScorer->Weapon_OwnsThisID( iWeaponID ) );
+	CTFWeaponBase *pWeapon = dynamic_cast<CTFWeaponBase *>(pScorer->Weapon_OwnsThisID(iWeaponID));
 	CEconItemView *pItem = pWeapon ? pWeapon->GetAttributeContainer()->GetItem() : NULL;
-	if ( pItem && pItem->GetStaticData() )
+	if (pItem && pItem->GetStaticData())
 	{
-		if ( pItem->GetStaticData()->GetIconClassname() )
+		if (pItem->GetStaticData()->GetIconClassname())
 			pszWeapon = pItem->GetStaticData()->GetIconClassname();
-		if ( pItem->GetStaticData()->GetLogClassname() )
+		if (pItem->GetStaticData()->GetLogClassname())
 			pszWeaponLog = pItem->GetStaticData()->GetLogClassname();
 	}
 
-	event->SetInt( "userid", pOwner->GetUserID() );
-	event->SetInt( "attacker", pScorer->GetUserID() );
-	event->SetString( "weapon", pszWeapon );
-	event->SetString( "weapon_logclassname", pszWeaponLog );
-	event->SetInt( "weaponid", iWeaponID );
-	event->SetInt( "priority", 6 );
-	event->SetInt( "objecttype", STEVE_MOB_OBJECTTYPE_BASE + (int)GetMobType() );
-	event->SetInt( "index", entindex() );
-	event->SetBool( "was_building", false );
-	event->SetInt( "team", GetTeamNumber() );
-	gameeventmanager->FireEvent( event );
+	event->SetInt("userid", pOwner->GetUserID());
+	event->SetInt("attacker", pScorer->GetUserID());
+	event->SetString("weapon", pszWeapon);
+	event->SetString("weapon_logclassname", pszWeaponLog);
+	event->SetInt("weaponid", iWeaponID);
+	event->SetInt("priority", 6);
+	event->SetInt("objecttype", STEVE_MOB_OBJECTTYPE_BASE + (int)GetMobType());
+	event->SetInt("index", entindex());
+	event->SetBool("was_building", false);
+	event->SetInt("team", GetTeamNumber());
+	gameeventmanager->FireEvent(event);
 }
 
 //-----------------------------------------------------------------------------
 // Skeleton: RangedBowAttackGoal. The goal runs while it has a target; it draws for 20 ticks, shoots,
 // and waits 40 (Normal), strafing round targets within 15 blocks it has seen for a second.
 //-----------------------------------------------------------------------------
-void CSteveMob::SkeletonTick( CBaseCombatCharacter *pTarget )
+void CSteveMob::SkeletonTick(CBaseCombatCharacter *pTarget)
 {
-	if ( !pTarget )
+	if (!pTarget)
 	{
-		if ( m_bBowActive )
+		if (m_bBowActive)
 			m_Bow.stop();
 		m_bBowActive = false;
 		m_bAggressive = false;
@@ -1576,137 +1597,141 @@ void CSteveMob::SkeletonTick( CBaseCombatCharacter *pTarget )
 		return;
 	}
 	m_bBowActive = true;
-	m_bAggressive = true;	// the bow pose
+	m_bAggressive = true; // the bow pose
 	// distanceToSqr(target.x, target.minY, target.z), in blocks.
-	const double flDistSq = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() / ( STEVE_BLOCK_HU * STEVE_BLOCK_HU );
+	const double flDistSq = (pTarget->GetAbsOrigin() - GetAbsOrigin()).LengthSqr() / (STEVE_BLOCK_HU * STEVE_BLOCK_HU);
 	const bool bWasDrawing = m_Bow.useTicks >= 0;
-	m_BowMove = m_Bow.tick( flDistSq, IsLineOfSightClear( pTarget ), RandomFloat( 0.0f, 1.0f ), RandomFloat( 0.0f, 1.0f ),
-		Max( 1, RoundFloatToInt( steve::BowBrain::kAttackInterval / steve_mob_skeleton_fire_rate.GetFloat() ) ) );
-	if ( m_Bow.useTicks < 0 )
+	m_BowMove = m_Bow.tick(flDistSq, IsLineOfSightClear(pTarget), RandomFloat(0.0f, 1.0f), RandomFloat(0.0f, 1.0f),
+						   Max(1, RoundFloatToInt(steve::BowBrain::kAttackInterval / steve_mob_skeleton_fire_rate.GetFloat())));
+	if (m_Bow.useTicks < 0)
 		m_flDrawStart = 0.0f;
-	else if ( !bWasDrawing )
+	else if (!bWasDrawing)
 		m_flDrawStart = gpGlobals->curtime;
-	if ( m_BowMove.shoot )
-		SkeletonShoot( pTarget, m_BowMove.power );
+	if (m_BowMove.shoot)
+		SkeletonShoot(pTarget, m_BowMove.power);
 }
 
 // AbstractSkeletonEntity.performRangedAttack: one of Steve's arrows, from its eye less 0.1, credited to its
 // owner and scaled like the other mobs' hits.
-void CSteveMob::SkeletonShoot( CBaseCombatCharacter *pTarget, float flPower )
+void CSteveMob::SkeletonShoot(CBaseCombatCharacter *pTarget, float flPower)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid )
+	if (!pGrid)
 		return;
 	steve::JavaRandom &random = pGrid->World().random();
-	const steve::Vec3d from = SourceToSteve( EyePosition() ) - steve::Vec3d{ 0.0, 0.1, 0.0 };
-	const double flHeight = ( pTarget->WorldAlignMaxs().z - pTarget->WorldAlignMins().z ) / STEVE_BLOCK_HU;
-	const steve::Vec3d v = steve::skeletonArrowVelocity( from, SourceToSteve( pTarget->GetAbsOrigin() ), flHeight, random );
-	const double flBase = steve::skeletonArrowBaseDamage( flPower, random );
-	CSteveArrowEntity::Launch( this, GetOwnerPlayer(), from.x, from.y, from.z, v.x, v.y, v.z, false, flBase,
-							   TfScale() * SteveMobDamageScale( GetMobType() ) );
-	EmitMobSound( "shoot" );
-	if ( steve_mob_debug.GetBool() )
-		Msg( "steve_mob: skeleton #%d shot at %s (power %.2f)\n", entindex(), pTarget->IsPlayer() ? ToBasePlayer( pTarget )->GetPlayerName() : pTarget->GetClassname(), flPower );
+	const steve::Vec3d from = SourceToSteve(EyePosition()) - steve::Vec3d{0.0, 0.1, 0.0};
+	const double flHeight = (pTarget->WorldAlignMaxs().z - pTarget->WorldAlignMins().z) / STEVE_BLOCK_HU;
+	const steve::Vec3d v = steve::skeletonArrowVelocity(from, SourceToSteve(pTarget->GetAbsOrigin()), flHeight, random);
+	const double flBase = steve::skeletonArrowBaseDamage(flPower, random);
+	CSteveArrowEntity::Launch(this, GetOwnerPlayer(), from.x, from.y, from.z, v.x, v.y, v.z, false, flBase,
+							  TfScale() * SteveMobDamageScale(GetMobType()));
+	EmitMobSound("shoot");
+	if (steve_mob_debug.GetBool())
+		Msg("steve_mob: skeleton #%d shot at %s (power %.2f)\n", entindex(), pTarget->IsPlayer() ? ToBasePlayer(pTarget)->GetPlayerName() : pTarget->GetClassname(), flPower);
 }
 
 //-----------------------------------------------------------------------------
 // Creeper: CreeperSwellGoal and the fuse. It walks up (MeleeAttackGoal), stops within 3 blocks to swell,
 // and goes off 30 ticks later, unless its target gets 7 blocks away or out of sight first.
 //-----------------------------------------------------------------------------
-void CSteveMob::CreeperTick( CBaseCombatCharacter *pTarget )
+void CSteveMob::CreeperTick(CBaseCombatCharacter *pTarget)
 {
-	const double flDistSq = pTarget ? ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() / ( STEVE_BLOCK_HU * STEVE_BLOCK_HU ) : -1.0;
-	const steve::CreeperBrain::Result r = m_Creeper.tick( pTarget != NULL, flDistSq, pTarget && IsLineOfSightClear( pTarget ), steve_mob_creeper_fuse_speed.GetInt() );
-	m_flSwelling = (float)m_Creeper.swell / (float)( steve::CreeperBrain::kMaxSwell - 2 );
+	const double flDistSq = pTarget ? (pTarget->GetAbsOrigin() - GetAbsOrigin()).LengthSqr() / (STEVE_BLOCK_HU * STEVE_BLOCK_HU) : -1.0;
+	const steve::CreeperBrain::Result r = m_Creeper.tick(pTarget != NULL, flDistSq, pTarget && IsLineOfSightClear(pTarget), steve_mob_creeper_fuse_speed.GetInt());
+	m_flSwelling = (float)m_Creeper.swell / (float)(steve::CreeperBrain::kMaxSwell - 2);
 	m_bAggressive = false;
-	if ( r.primed )
-		EmitMobSound( "primed" );
-	if ( r.explode )
+	if (r.primed)
+		EmitMobSound("primed");
+	if (r.explode)
 		CreeperExplode();
 }
 
 // CreeperEntity.explodeCreeper: a radius-3 blast that breaks blocks, credited to its owner (so his team is
 // spared, as from his TNT), then it's gone. The damage is scaled like a mob's hit, not like TNT.
-void CSteveMob::CreeperExplode( void )
+void CSteveMob::CreeperExplode(void)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
 	steve::BlockOwner owner;
 	CTFPlayer *pOwner = GetOwnerPlayer();
 	owner.playerId = pOwner ? pOwner->entindex() : -1;
 	owner.team = GetTeamNumber();
-	const steve::Vec3d center = SourceToSteve( GetAbsOrigin() );
-	const float flScale = TfScale() * SteveMobDamageScale( GetMobType() );
+	const steve::Vec3d center = SourceToSteve(GetAbsOrigin());
+	const float flScale = TfScale() * SteveMobDamageScale(GetMobType());
 	// Out of the way first: the blast mustn't count it. (It's still there to be the inflictor, so the kill
 	// feed shows the creeper; UTIL_Remove takes it at the end of the frame.)
 	m_takedamage = DAMAGE_NO;
-	AddSolidFlags( FSOLID_NOT_SOLID );
-	UTIL_Remove( this );
-	if ( pGrid )
-		pGrid->World().explode( center, steve::CreeperBrain::kExplosionRadius, owner, flScale, entindex() );
-	if ( steve_mob_debug.GetBool() )
-		Msg( "steve_mob: creeper #%d exploded\n", entindex() );
+	AddSolidFlags(FSOLID_NOT_SOLID);
+	UTIL_Remove(this);
+	if (pGrid)
+		pGrid->World().explode(center, steve::CreeperBrain::kExplosionRadius, owner, flScale, entindex());
+	if (steve_mob_debug.GetBool())
+		Msg("steve_mob: creeper #%d exploded\n", entindex());
 }
 
 //-----------------------------------------------------------------------------
 // Flying (the ghast and the wither): Entity.move with its motion for this tick, Y first, then X and Z,
 // each stopped by whatever its movement hull hits (that part of the motion is lost, as in Minecraft).
 //-----------------------------------------------------------------------------
-void CSteveMob::FlyMove( bool &bOnGround )
+void CSteveMob::FlyMove(bool &bOnGround)
 {
-	const float flHalf = SteveMobMoveHalfWidth( GetMobType() );
-	const Vector vecMins( -flHalf, -flHalf, 0.0f ), vecMaxs( flHalf, flHalf, SteveMobMoveHeight( GetMobType() ) );
-	CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
-	const Vector vecMotion = SteveMotionToSource( m_flyVelocity );
+	const float flHalf = SteveMobMoveHalfWidth(GetMobType());
+	const Vector vecMins(-flHalf, -flHalf, 0.0f), vecMaxs(flHalf, flHalf, SteveMobMoveHeight(GetMobType()));
+	CTraceFilterSimple filter(this, COLLISION_GROUP_NONE);
+	const Vector vecMotion = SteveMotionToSource(m_flyVelocity);
 	Vector vecPos = GetAbsOrigin();
 	bOnGround = false;
-	for ( int axis = 0; axis < 3; ++axis )
+	for (int axis = 0; axis < 3; ++axis)
 	{
-		const int c = axis == 0 ? 2 : axis == 1 ? 0 : 1;	// Source z (Minecraft y), then x, then y (Minecraft z)
-		if ( vecMotion[c] == 0.0f )
+		const int c = axis == 0 ? 2 : axis == 1 ? 0
+												: 1; // Source z (Minecraft y), then x, then y (Minecraft z)
+		if (vecMotion[c] == 0.0f)
 			continue;
 		Vector vecTo = vecPos;
 		vecTo[c] += vecMotion[c];
 		trace_t tr;
-		UTIL_TraceHull( vecPos, vecTo, vecMins, vecMaxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr );
-		if ( tr.startsolid )
+		UTIL_TraceHull(vecPos, vecTo, vecMins, vecMaxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &tr);
+		if (tr.startsolid)
 			continue;
 		vecPos = tr.endpos;
-		if ( tr.fraction < 1.0f )
+		if (tr.fraction < 1.0f)
 		{
-			if ( c == 2 && vecMotion[c] < 0.0f )
+			if (c == 2 && vecMotion[c] < 0.0f)
 				bOnGround = true;
 			// Lose that part of the motion.
-			if ( c == 2 ) m_flyVelocity.y = 0.0;
-			else if ( c == 0 ) m_flyVelocity.x = 0.0;
-			else m_flyVelocity.z = 0.0;
+			if (c == 2)
+				m_flyVelocity.y = 0.0;
+			else if (c == 0)
+				m_flyVelocity.x = 0.0;
+			else
+				m_flyVelocity.z = 0.0;
 		}
 	}
-	SetAbsOrigin( vecPos );
+	SetAbsOrigin(vecPos);
 }
 
-void CSteveMob::SetMinecraftYaw( float flYaw )
+void CSteveMob::SetMinecraftYaw(float flYaw)
 {
-	SetAbsAngles( QAngle( 0.0f, AngleNormalize( -90.0f - flYaw ), 0.0f ) );
+	SetAbsAngles(QAngle(0.0f, AngleNormalize(-90.0f - flYaw), 0.0f));
 }
 
 //-----------------------------------------------------------------------------
 // Ghast: RandomFlyGoal and its move controller drift it about; LookAroundGoal faces its target (or the way
 // it's going); FireballAttackGoal charges and spits fireballs at targets in sight within 64 blocks.
 //-----------------------------------------------------------------------------
-void CSteveMob::GhastTick( CBaseCombatCharacter *pTarget )
+void CSteveMob::GhastTick(CBaseCombatCharacter *pTarget)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid )
+	if (!pGrid)
 		return;
 	steve::JavaRandom &random = pGrid->World().random();
 
 	// MoveHelperController.canReach: its box, stepped a block at a time toward the spot, stays clear.
-	const float flHalf = SteveMobMoveHalfWidth( GetMobType() );
-	const Vector vecMins( -flHalf, -flHalf, 0.0f ), vecMaxs( flHalf, flHalf, SteveMobMoveHeight( GetMobType() ) );
-	CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
+	const float flHalf = SteveMobMoveHalfWidth(GetMobType());
+	const Vector vecMins(-flHalf, -flHalf, 0.0f), vecMaxs(flHalf, flHalf, SteveMobMoveHeight(GetMobType()));
+	CTraceFilterSimple filter(this, COLLISION_GROUP_NONE);
 	const Vector vecStart = GetAbsOrigin();
-	const steve::Vec3d impulse = m_GhastFlight.tick( SourceToSteve( vecStart ), random, [&]( const steve::Vec3d &dir, int nBlocks )
-	{
+	const steve::Vec3d impulse = m_GhastFlight.tick(SourceToSteve(vecStart), random, [&](const steve::Vec3d &dir, int nBlocks)
+													{
 		const Vector vecStep = SteveMotionToSource( dir );
 		Vector vecAt = vecStart;
 		for ( int i = 1; i < nBlocks; ++i )
@@ -1717,40 +1742,39 @@ void CSteveMob::GhastTick( CBaseCombatCharacter *pTarget )
 			if ( tr.startsolid || tr.allsolid )
 				return false;
 		}
-		return true;
-	} );
+		return true; });
 	m_flyVelocity = m_flyVelocity + impulse;
 	bool bOnGround = false;
-	FlyMove( bOnGround );
+	FlyMove(bOnGround);
 	m_flyVelocity = m_flyVelocity * steve::kFlyingFriction;
 
 	// LookAroundGoal.
-	const double flDistSq = pTarget ? ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() / ( STEVE_BLOCK_HU * STEVE_BLOCK_HU ) : 0.0;
-	if ( pTarget && flDistSq < 4096.0 )
+	const double flDistSq = pTarget ? (pTarget->GetAbsOrigin() - GetAbsOrigin()).LengthSqr() / (STEVE_BLOCK_HU * STEVE_BLOCK_HU) : 0.0;
+	if (pTarget && flDistSq < 4096.0)
 	{
 		const Vector vecTo = pTarget->GetAbsOrigin() - GetAbsOrigin();
-		SetMinecraftYaw( (float)( -atan2( (double)vecTo.x, (double)-vecTo.y ) * 180.0 / M_PI ) );
+		SetMinecraftYaw((float)(-atan2((double)vecTo.x, (double)-vecTo.y) * 180.0 / M_PI));
 	}
-	else if ( !pTarget && ( m_flyVelocity.x * m_flyVelocity.x + m_flyVelocity.z * m_flyVelocity.z ) > 1.0e-6 )
+	else if (!pTarget && (m_flyVelocity.x * m_flyVelocity.x + m_flyVelocity.z * m_flyVelocity.z) > 1.0e-6)
 	{
-		SetMinecraftYaw( (float)( -atan2( m_flyVelocity.x, m_flyVelocity.z ) * 180.0 / M_PI ) );
+		SetMinecraftYaw((float)(-atan2(m_flyVelocity.x, m_flyVelocity.z) * 180.0 / M_PI));
 	}
 
 	// FireballAttackGoal.
-	const steve::GhastAttack::Result r = m_GhastAttack.tick( pTarget != NULL, flDistSq, pTarget && IsLineOfSightClear( pTarget ), steve_mob_ghast_fire_rate.GetInt() );
+	const steve::GhastAttack::Result r = m_GhastAttack.tick(pTarget != NULL, flDistSq, pTarget && IsLineOfSightClear(pTarget), steve_mob_ghast_fire_rate.GetInt());
 	m_bCharging = pTarget && m_GhastAttack.charging();
-	if ( r.warn )
-		EmitMobSound( "warn" );
-	if ( r.shoot && pTarget )
+	if (r.warn)
+		EmitMobSound("warn");
+	if (r.shoot && pTarget)
 	{
 		steve::Vec3d from, toward;
-		const double flHeight = ( pTarget->WorldAlignMaxs().z - pTarget->WorldAlignMins().z ) / STEVE_BLOCK_HU;
-		steve::ghastFireballAim( SourceToSteve( GetAbsOrigin() ), GetMinecraftYaw(), SourceToSteve( pTarget->GetAbsOrigin() ), flHeight, from, toward );
-		CSteveFireballEntity::LaunchMob( this, GetOwnerPlayer(), STEVE_FIREBALL_GHAST, SteveToSource( from ), SteveMotionToSource( toward ),
-										 TfScale() * SteveMobDamageScale( GetMobType() ) );
-		EmitMobSound( "shoot" );
-		if ( steve_mob_debug.GetBool() )
-			Msg( "steve_mob: ghast #%d fired at %s\n", entindex(), pTarget->IsPlayer() ? ToBasePlayer( pTarget )->GetPlayerName() : pTarget->GetClassname() );
+		const double flHeight = (pTarget->WorldAlignMaxs().z - pTarget->WorldAlignMins().z) / STEVE_BLOCK_HU;
+		steve::ghastFireballAim(SourceToSteve(GetAbsOrigin()), GetMinecraftYaw(), SourceToSteve(pTarget->GetAbsOrigin()), flHeight, from, toward);
+		CSteveFireballEntity::LaunchMob(this, GetOwnerPlayer(), STEVE_FIREBALL_GHAST, SteveToSource(from), SteveMotionToSource(toward),
+										TfScale() * SteveMobDamageScale(GetMobType()));
+		EmitMobSound("shoot");
+		if (steve_mob_debug.GetBool())
+			Msg("steve_mob: ghast #%d fired at %s\n", entindex(), pTarget->IsPlayer() ? ToBasePlayer(pTarget)->GetPlayerName() : pTarget->GetClassname());
 	}
 }
 
@@ -1759,155 +1783,155 @@ void CSteveMob::GhastTick( CBaseCombatCharacter *pTarget )
 // head's RangedAttackGoal, and aiStep's flight: it hangs 5 blocks over its target (level with it once
 // shielded), closing in to within 3 blocks, under gravity.
 //-----------------------------------------------------------------------------
-void CSteveMob::WitherTick( CBaseCombatCharacter *pTarget )
+void CSteveMob::WitherTick(CBaseCombatCharacter *pTarget)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid )
+	if (!pGrid)
 		return;
 	steve::JavaRandom &random = pGrid->World().random();
-	const steve::Vec3d feet = SourceToSteve( GetAbsOrigin() );
+	const steve::Vec3d feet = SourceToSteve(GetAbsOrigin());
 	const bool bSpawning = m_Wither.invulnerable();
 
-	const double flDistSq = pTarget ? ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() / ( STEVE_BLOCK_HU * STEVE_BLOCK_HU ) : 0.0;
-	const steve::WitherBrain::Result r = m_Wither.tick( pTarget != NULL, flDistSq, pTarget && IsLineOfSightClear( pTarget ) );
-	if ( r.heal > 0.0f )
-		TakeHealth( r.heal * TfScale(), DMG_GENERIC );
-	if ( r.spawnBlast )
+	const double flDistSq = pTarget ? (pTarget->GetAbsOrigin() - GetAbsOrigin()).LengthSqr() / (STEVE_BLOCK_HU * STEVE_BLOCK_HU) : 0.0;
+	const steve::WitherBrain::Result r = m_Wither.tick(pTarget != NULL, flDistSq, pTarget && IsLineOfSightClear(pTarget));
+	if (r.heal > 0.0f)
+		TakeHealth(r.heal * TfScale(), DMG_GENERIC);
+	if (r.spawnBlast)
 	{
 		m_flSpawnEnd = 0.0f;
-		EmitMobSound( "spawn" );
-		const steve::Vec3d eye = SourceToSteve( EyePosition() );
+		EmitMobSound("spawn");
+		const steve::Vec3d eye = SourceToSteve(EyePosition());
 		CTFPlayer *pOwner = GetOwnerPlayer();
-		pGrid->World().explode( eye, steve::WitherBrain::kSpawnExplosionRadius,
-								steve::BlockOwner{ pOwner ? pOwner->entindex() : -1, GetTeamNumber() },
-								TfScale() * SteveMobDamageScale( GetMobType() ), entindex() );
+		pGrid->World().explode(eye, steve::WitherBrain::kSpawnExplosionRadius,
+							   steve::BlockOwner{pOwner ? pOwner->entindex() : -1, GetTeamNumber()},
+							   TfScale() * SteveMobDamageScale(GetMobType()), entindex());
 	}
-	if ( r.destroyBlocks )
+	if (r.destroyBlocks)
 		WitherBreakBlocks();
-	if ( r.mainShot && pTarget )
+	if (r.mainShot && pTarget)
 	{
 		// performRangedAttack(0, target): at half its eye height; one in a thousand is a dangerous skull.
-		const Vector vecAt = pTarget->GetAbsOrigin() + Vector( 0, 0, ( pTarget->EyePosition().z - pTarget->GetAbsOrigin().z ) * 0.5f );
-		WitherShootAt( 0, SourceToSteve( vecAt ), random.nextFloat() < 0.001f );
+		const Vector vecAt = pTarget->GetAbsOrigin() + Vector(0, 0, (pTarget->EyePosition().z - pTarget->GetAbsOrigin().z) * 0.5f);
+		WitherShootAt(0, SourceToSteve(vecAt), random.nextFloat() < 0.001f);
 	}
 
 	// The side heads.
-	for ( int i = 0; i < 2; ++i )
+	for (int i = 0; i < 2; ++i)
 	{
 		CBaseCombatCharacter *pHead = m_hHeadTarget[i].Get();
-		const bool bUsable = pHead && IsValidTarget( pHead ) &&
-							 ( pHead->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= 900.0f * STEVE_BLOCK_HU * STEVE_BLOCK_HU &&
-							 IsLineOfSightClear( pHead );
-		const steve::WitherBrain::HeadAction a = m_Wither.headTick( i, pHead != NULL, bUsable, random );
-		if ( a.idleShot )
+		const bool bUsable = pHead && IsValidTarget(pHead) &&
+							 (pHead->GetAbsOrigin() - GetAbsOrigin()).LengthSqr() <= 900.0f * STEVE_BLOCK_HU * STEVE_BLOCK_HU &&
+							 IsLineOfSightClear(pHead);
+		const steve::WitherBrain::HeadAction a = m_Wither.headTick(i, pHead != NULL, bUsable, random);
+		if (a.idleShot)
 		{
-			const steve::Vec3d at{ feet.x + ( random.nextDouble() * 2.0 - 1.0 ) * 10.0, feet.y + ( random.nextDouble() * 2.0 - 1.0 ) * 5.0,
-								   feet.z + ( random.nextDouble() * 2.0 - 1.0 ) * 10.0 };
-			WitherShootAt( i + 1, at, true );
+			const steve::Vec3d at{feet.x + (random.nextDouble() * 2.0 - 1.0) * 10.0, feet.y + (random.nextDouble() * 2.0 - 1.0) * 5.0,
+								  feet.z + (random.nextDouble() * 2.0 - 1.0) * 10.0};
+			WitherShootAt(i + 1, at, true);
 		}
-		if ( a.shoot && pHead )
+		if (a.shoot && pHead)
 		{
-			const Vector vecAt = pHead->GetAbsOrigin() + Vector( 0, 0, ( pHead->EyePosition().z - pHead->GetAbsOrigin().z ) * 0.5f );
-			WitherShootAt( i + 1, SourceToSteve( vecAt ), false );
+			const Vector vecAt = pHead->GetAbsOrigin() + Vector(0, 0, (pHead->EyePosition().z - pHead->GetAbsOrigin().z) * 0.5f);
+			WitherShootAt(i + 1, SourceToSteve(vecAt), false);
 		}
-		if ( a.dropTarget )
+		if (a.dropTarget)
 			m_hHeadTarget[i] = NULL;
-		if ( a.pickTarget )
+		if (a.pickTarget)
 			m_hHeadTarget[i] = WitherPickHeadTarget();
 	}
 
 	// aiStep: steer, then move and fall (LivingEntity.travel).
-	steve::Vec3d targetFeet{ 0.0, 0.0, 0.0 };
-	if ( pTarget )
-		targetFeet = SourceToSteve( pTarget->GetAbsOrigin() );
-	m_flyVelocity = steve::witherSteer( m_flyVelocity, feet, pTarget && !bSpawning, targetFeet, IsPowered() );
-	if ( m_flyVelocity.x * m_flyVelocity.x + m_flyVelocity.z * m_flyVelocity.z > 0.05 )
-		SetMinecraftYaw( (float)( atan2( m_flyVelocity.z, m_flyVelocity.x ) * 180.0 / M_PI ) - 90.0f );
+	steve::Vec3d targetFeet{0.0, 0.0, 0.0};
+	if (pTarget)
+		targetFeet = SourceToSteve(pTarget->GetAbsOrigin());
+	m_flyVelocity = steve::witherSteer(m_flyVelocity, feet, pTarget && !bSpawning, targetFeet, IsPowered());
+	if (m_flyVelocity.x * m_flyVelocity.x + m_flyVelocity.z * m_flyVelocity.z > 0.05)
+		SetMinecraftYaw((float)(atan2(m_flyVelocity.z, m_flyVelocity.x) * 180.0 / M_PI) - 90.0f);
 	bool bOnGround = false;
-	FlyMove( bOnGround );
-	m_flyVelocity = steve::witherDrag( m_flyVelocity, bOnGround );
+	FlyMove(bOnGround);
+	m_flyVelocity = steve::witherDrag(m_flyVelocity, bOnGround);
 
 	// Where the side heads look: at their targets, else ahead (turning 10 degrees a tick, 40 up or down).
 	const float flBodyYaw = GetMinecraftYaw();
-	for ( int i = 0; i < 2; ++i )
+	for (int i = 0; i < 2; ++i)
 	{
 		CBaseCombatCharacter *pHead = m_hHeadTarget[i].Get();
-		if ( pHead )
+		if (pHead)
 		{
-			const steve::Vec3d head = steve::witherHeadPos( i + 1, SourceToSteve( GetAbsOrigin() ), flBodyYaw );
-			const steve::Vec3d eye = SourceToSteve( pHead->EyePosition() );
+			const steve::Vec3d head = steve::witherHeadPos(i + 1, SourceToSteve(GetAbsOrigin()), flBodyYaw);
+			const steve::Vec3d eye = SourceToSteve(pHead->EyePosition());
 			const double dx = eye.x - head.x, dy = eye.y - head.y, dz = eye.z - head.z;
-			const float flYaw = (float)( atan2( dz, dx ) * 180.0 / M_PI ) - 90.0f;
-			const float flPitch = (float)-( atan2( dy, sqrt( dx * dx + dz * dz ) ) * 180.0 / M_PI );
-			m_flHeadPitch[i] = steve::witherRotlerp( m_flHeadPitch[i], flPitch, 40.0f );
-			m_flHeadYaw[i] = steve::witherRotlerp( m_flHeadYaw[i], flYaw, 10.0f );
+			const float flYaw = (float)(atan2(dz, dx) * 180.0 / M_PI) - 90.0f;
+			const float flPitch = (float)-(atan2(dy, sqrt(dx * dx + dz * dz)) * 180.0 / M_PI);
+			m_flHeadPitch[i] = steve::witherRotlerp(m_flHeadPitch[i], flPitch, 40.0f);
+			m_flHeadYaw[i] = steve::witherRotlerp(m_flHeadYaw[i], flYaw, 10.0f);
 		}
 		else
 		{
-			m_flHeadYaw[i] = steve::witherRotlerp( m_flHeadYaw[i], flBodyYaw, 10.0f );
+			m_flHeadYaw[i] = steve::witherRotlerp(m_flHeadYaw[i], flBodyYaw, 10.0f);
 		}
-		m_flSideHeads.Set( i * 2, AngleNormalize( m_flHeadYaw[i] - flBodyYaw ) );
-		m_flSideHeads.Set( i * 2 + 1, m_flHeadPitch[i] );
+		m_flSideHeads.Set(i * 2, AngleNormalize(m_flHeadYaw[i] - flBodyYaw));
+		m_flSideHeads.Set(i * 2 + 1, m_flHeadPitch[i]);
 	}
 }
 
 // WitherEntity.performRangedAttack(head, x, y, z, dangerous): a skull from that head toward the point.
-void CSteveMob::WitherShootAt( int iHead, const steve::Vec3d &at, bool bDangerous )
+void CSteveMob::WitherShootAt(int iHead, const steve::Vec3d &at, bool bDangerous)
 {
-	const steve::Vec3d from = steve::witherHeadPos( iHead, SourceToSteve( GetAbsOrigin() ), GetMinecraftYaw() );
-	const steve::Vec3d toward{ at.x - from.x, at.y - from.y, at.z - from.z };
-	CSteveFireballEntity::LaunchMob( this, GetOwnerPlayer(), bDangerous ? STEVE_FIREBALL_SKULL_DANGEROUS : STEVE_FIREBALL_SKULL,
-									 SteveToSource( from ), SteveMotionToSource( toward ), TfScale() * SteveMobDamageScale( GetMobType() ) );
-	EmitMobSound( "shoot" );
+	const steve::Vec3d from = steve::witherHeadPos(iHead, SourceToSteve(GetAbsOrigin()), GetMinecraftYaw());
+	const steve::Vec3d toward{at.x - from.x, at.y - from.y, at.z - from.z};
+	CSteveFireballEntity::LaunchMob(this, GetOwnerPlayer(), bDangerous ? STEVE_FIREBALL_SKULL_DANGEROUS : STEVE_FIREBALL_SKULL,
+									SteveToSource(from), SteveMotionToSource(toward), TfScale() * SteveMobDamageScale(GetMobType()));
+	EmitMobSound("shoot");
 }
 
 // A side head's new target: a random enemy it can see within 20 blocks across and 8 up or down of its box
 // (up to ten tries, as the vanilla loop does).
-CBaseCombatCharacter *CSteveMob::WitherPickHeadTarget( void )
+CBaseCombatCharacter *CSteveMob::WitherPickHeadTarget(void)
 {
-	CUtlVector< CBaseCombatCharacter * > candidates;
-	const Vector vecMins = GetAbsOrigin() + WorldAlignMins() - Vector( 20, 20, 8 ) * STEVE_BLOCK_HU;
-	const Vector vecMaxs = GetAbsOrigin() + WorldAlignMaxs() + Vector( 20, 20, 8 ) * STEVE_BLOCK_HU;
-	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	CUtlVector<CBaseCombatCharacter *> candidates;
+	const Vector vecMins = GetAbsOrigin() + WorldAlignMins() - Vector(20, 20, 8) * STEVE_BLOCK_HU;
+	const Vector vecMaxs = GetAbsOrigin() + WorldAlignMaxs() + Vector(20, 20, 8) * STEVE_BLOCK_HU;
+	for (int i = 1; i <= gpGlobals->maxClients; ++i)
 	{
-		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
-		if ( pPlayer && pPlayer->IsAlive() )
-			candidates.AddToTail( pPlayer );
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex(i);
+		if (pPlayer && pPlayer->IsAlive())
+			candidates.AddToTail(pPlayer);
 	}
-	SteveServer_CollectMobs( &candidates );
-	for ( int i = candidates.Count() - 1; i >= 0; --i )
+	SteveServer_CollectMobs(&candidates);
+	for (int i = candidates.Count() - 1; i >= 0; --i)
 	{
 		CBaseCombatCharacter *p = candidates[i];
 		const Vector &o = p->GetAbsOrigin();
-		if ( p == this || !IsValidTarget( p ) || o.x < vecMins.x || o.y < vecMins.y || o.z < vecMins.z || o.x > vecMaxs.x || o.y > vecMaxs.y || o.z > vecMaxs.z )
-			candidates.Remove( i );
+		if (p == this || !IsValidTarget(p) || o.x < vecMins.x || o.y < vecMins.y || o.z < vecMins.z || o.x > vecMaxs.x || o.y > vecMaxs.y || o.z > vecMaxs.z)
+			candidates.Remove(i);
 	}
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	for ( int n = 0; n < 10 && candidates.Count() > 0 && pGrid; ++n )
+	for (int n = 0; n < 10 && candidates.Count() > 0 && pGrid; ++n)
 	{
-		const int i = pGrid->World().random().nextInt( candidates.Count() );
-		if ( IsLineOfSightClear( candidates[i] ) )
+		const int i = pGrid->World().random().nextInt(candidates.Count());
+		if (IsLineOfSightClear(candidates[i]))
 			return candidates[i];
-		candidates.Remove( i );
+		candidates.Remove(i);
 	}
 	return NULL;
 }
 
 // Hurt a second ago: it breaks the blocks of Steve's grid around it, 3 across and 4 up from its feet.
-void CSteveMob::WitherBreakBlocks( void )
+void CSteveMob::WitherBreakBlocks(void)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
-	if ( !pGrid )
+	if (!pGrid)
 		return;
-	const steve::Vec3d feet = SourceToSteve( GetAbsOrigin() );
-	const int x0 = (int)floor( feet.x ), y0 = (int)floor( feet.y ), z0 = (int)floor( feet.z );
+	const steve::Vec3d feet = SourceToSteve(GetAbsOrigin());
+	const int x0 = (int)floor(feet.x), y0 = (int)floor(feet.y), z0 = (int)floor(feet.z);
 	bool bBroke = false;
-	for ( int dx = -1; dx <= 1; ++dx )
-		for ( int dz = -1; dz <= 1; ++dz )
-			for ( int dy = 0; dy <= 3; ++dy )
-				bBroke = pGrid->World().removeBlock( steve::BlockPos{ x0 + dx, y0 + dy, z0 + dz } ) || bBroke;
-	if ( bBroke )
-		EmitMobSound( "break_block" );
+	for (int dx = -1; dx <= 1; ++dx)
+		for (int dz = -1; dz <= 1; ++dz)
+			for (int dy = 0; dy <= 3; ++dy)
+				bBroke = pGrid->World().removeBlock(steve::BlockPos{x0 + dx, y0 + dy, z0 + dz}) || bBroke;
+	if (bBroke)
+		EmitMobSound("break_block");
 }
 
 //-----------------------------------------------------------------------------
@@ -1915,51 +1939,51 @@ void CSteveMob::WitherBreakBlocks( void )
 // at its foot. Returns true when a mob was spawned; says why not otherwise.
 //-----------------------------------------------------------------------------
 // LeadItem / MobEntity.interact: right-click one of your own mobs to leash it, or the mob you hold to let it go.
-bool SteveServer_LeashUse( CTFPlayer *pPlayer )
+bool SteveServer_LeashUse(CTFPlayer *pPlayer)
 {
 	Vector vecFwd;
-	AngleVectors( pPlayer->EyeAngles(), &vecFwd );
+	AngleVectors(pPlayer->EyeAngles(), &vecFwd);
 	const Vector vecStart = pPlayer->EyePosition();
-	const Vector vecExt( 10, 10, 10 );
+	const Vector vecExt(10, 10, 10);
 	trace_t tr;
 	// Not CTraceFilterSimple( pPlayer ): that skips everything the player owns, which is exactly these mobs.
-	CTraceFilterSimpleList filter( COLLISION_GROUP_NONE );
-	filter.AddEntityToIgnore( pPlayer );
-	UTIL_TraceHull( vecStart, vecStart + vecFwd * 3.0f * STEVE_BLOCK_HU, -vecExt, vecExt, MASK_SOLID, &filter, &tr );	// Minecraft's entity reach
-	CSteveMob *pMob = dynamic_cast< CSteveMob * >( tr.m_pEnt );
-	if ( !pMob || pMob->IsDying() || pMob->GetOwnerPlayer() != pPlayer )
+	CTraceFilterSimpleList filter(COLLISION_GROUP_NONE);
+	filter.AddEntityToIgnore(pPlayer);
+	UTIL_TraceHull(vecStart, vecStart + vecFwd * 6.0f * STEVE_BLOCK_HU, -vecExt, vecExt, MASK_SOLID, &filter, &tr); // Minecraft's entity reach
+	CSteveMob *pMob = dynamic_cast<CSteveMob *>(tr.m_pEnt);
+	if (!pMob || pMob->IsDying() || pMob->GetOwnerPlayer() != pPlayer)
 		return false;
-	if ( pMob->GetLeashHolder() == pPlayer )
+	if (pMob->GetLeashHolder() == pPlayer)
 	{
 		pMob->DropLeash();
 	}
 	else
 	{
-		pMob->Leash( pPlayer );
+		pMob->Leash(pPlayer);
 	}
 	return true;
 }
 
 // Putting the lead away lets every mob go.
 // How many live mobs of steve::MobType iMob the player owns, for the HUD's egg grid.
-int SteveServer_CountMobs( CTFPlayer *pPlayer, int iMob )
+int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob)
 {
 	int n = 0;
-	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
-		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[i] );
-		if ( pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsDying() && !pMob->IsMarkedForDeletion() )
+		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+		if (pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
 			++n;
 	}
 	return n;
 }
 
-void SteveServer_DropLeashes( CTFPlayer *pPlayer )
+void SteveServer_DropLeashes(CTFPlayer *pPlayer)
 {
-	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
-		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[i] );
-		if ( pMob->GetLeashHolder() == pPlayer )
+		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+		if (pMob->GetLeashHolder() == pPlayer)
 			pMob->DropLeash();
 	}
 }
@@ -1967,56 +1991,56 @@ void SteveServer_DropLeashes( CTFPlayer *pPlayer )
 // Why the last SteveServer_UseSpawnEgg returned false (steve_spawn_mob prints it).
 static char s_szSpawnFail[200];
 
-static bool SpawnFail( CTFPlayer *pPlayer, const char *pszFmt, ... )
+static bool SpawnFail(CTFPlayer *pPlayer, const char *pszFmt, ...)
 {
 	va_list args;
-	va_start( args, pszFmt );
-	V_vsnprintf( s_szSpawnFail, sizeof( s_szSpawnFail ), pszFmt, args );
-	va_end( args );
-	SteveServer_Deny( pPlayer );
+	va_start(args, pszFmt);
+	V_vsnprintf(s_szSpawnFail, sizeof(s_szSpawnFail), pszFmt, args);
+	va_end(args);
+	SteveServer_Deny(pPlayer);
 	return false;
 }
 
-bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
+bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type)
 {
 	s_szSpawnFail[0] = '\0';
-	if ( !pPlayer )
-		return SpawnFail( pPlayer, "no player" );
-	if ( TheNavMesh->GetNavAreaCount() == 0 )
-		return SpawnFail( pPlayer, "this map has no navigation mesh" );
+	if (!pPlayer)
+		return SpawnFail(pPlayer, "no player");
+	if (TheNavMesh->GetNavAreaCount() == 0)
+		return SpawnFail(pPlayer, "this map has no navigation mesh");
 
 	Vector vecFwd;
-	AngleVectors( pPlayer->EyeAngles(), &vecFwd );
+	AngleVectors(pPlayer->EyeAngles(), &vecFwd);
 	const Vector vecStart = pPlayer->EyePosition();
 	const float flReach = s_flSpawnReach > 0.0f ? s_flSpawnReach : steve_mob_spawn_reach.GetFloat();
 	trace_t tr;
-	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
-	UTIL_TraceLine( vecStart, vecStart + vecFwd * flReach * STEVE_BLOCK_HU, MASK_PLAYERSOLID, &filter, &tr );
-	if ( tr.startsolid )
-		return SpawnFail( pPlayer, "your eyes are inside a solid (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
-	if ( tr.fraction >= 1.0f )	// like Minecraft, the egg needs a surface to be used on
-		return SpawnFail( pPlayer, "nothing to place it on within %.0f blocks (steve_mob_spawn_reach for eggs); aim at the ground", flReach );
+	CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
+	UTIL_TraceLine(vecStart, vecStart + vecFwd * flReach * STEVE_BLOCK_HU, MASK_PLAYERSOLID, &filter, &tr);
+	if (tr.startsolid)
+		return SpawnFail(pPlayer, "your eyes are inside a solid (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world");
+	if (tr.fraction >= 1.0f) // like Minecraft, the egg needs a surface to be used on
+		return SpawnFail(pPlayer, "nothing to place it on within %.0f blocks (steve_mob_spawn_reach for eggs); aim at the ground", flReach);
 
 	Vector mins, maxs;
-	SteveMobBounds( type, mins, maxs );
+	SteveMobBounds(type, mins, maxs);
 	// Room for it to move: its movement hull (big mobs' is narrower than their hitbox).
-	const float flHalf = SteveMobMoveHalfWidth( type );
+	const float flHalf = SteveMobMoveHalfWidth(type);
 	mins.x = mins.y = -flHalf;
 	maxs.x = maxs.y = flHalf;
-	maxs.z = SteveMobMoveHeight( type );
+	maxs.z = SteveMobMoveHeight(type);
 	// Where the mob goes: under the aimed point, or out from a wall at its foot. Anything facing up at all
 	// (floors, slopes, stair treads, bumpy displacements) counts as ground.
 	Vector vecPoint = tr.endpos;
 	float flDrop = 1.0f * STEVE_BLOCK_HU;
-	if ( tr.plane.normal.z < -0.3f )
-		return SpawnFail( pPlayer, "aimed at the underside of a surface (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
-	if ( tr.plane.normal.z < 0.3f )
+	if (tr.plane.normal.z < -0.3f)
+		return SpawnFail(pPlayer, "aimed at the underside of a surface (%s)", tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world");
+	if (tr.plane.normal.z < 0.3f)
 	{
 		// A wall (or a stair riser): out from it by half the mob's width, to find the floor at its foot.
 		Vector vecOut = tr.plane.normal;
 		vecOut.z = 0.0f;
 		vecOut.NormalizeInPlace();
-		vecPoint = tr.endpos + vecOut * ( flHalf + 2.0f );
+		vecPoint = tr.endpos + vecOut * (flHalf + 2.0f);
 		flDrop = 2.0f * STEVE_BLOCK_HU;
 	}
 
@@ -2026,238 +2050,238 @@ bool SteveServer_UseSpawnEgg( CTFPlayer *pPlayer, steve::MobType type )
 	Vector vecPos = vecPoint;
 	bool bPlaced = false;
 	const char *pszBlocker = "?";
-	const float flLifts[] = { 1.5f, 1.0f, 0.5f, 0.1f };
-	for ( int i = 0; i < ARRAYSIZE( flLifts ) && !bPlaced; ++i )
+	const float flLifts[] = {1.5f, 1.0f, 0.5f, 0.1f};
+	for (int i = 0; i < ARRAYSIZE(flLifts) && !bPlaced; ++i)
 	{
 		trace_t up, hull;
-		const Vector vecFrom = vecPoint + Vector( 0, 0, flLifts[i] * STEVE_BLOCK_HU );
-		UTIL_TraceLine( vecPoint + Vector( 0, 0, 1.0f ), vecFrom, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &up );
-		if ( up.fraction < 1.0f )
+		const Vector vecFrom = vecPoint + Vector(0, 0, flLifts[i] * STEVE_BLOCK_HU);
+		UTIL_TraceLine(vecPoint + Vector(0, 0, 1.0f), vecFrom, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &up);
+		if (up.fraction < 1.0f)
 		{
 			pszBlocker = up.m_pEnt ? up.m_pEnt->GetClassname() : "world";
-			continue;	// a ceiling or ledge overhead: starting above it would land the mob on top of it
+			continue; // a ceiling or ledge overhead: starting above it would land the mob on top of it
 		}
-		UTIL_TraceHull( vecFrom, vecPoint - Vector( 0, 0, flDrop ), mins, maxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &hull );
-		if ( hull.startsolid || hull.allsolid )
+		UTIL_TraceHull(vecFrom, vecPoint - Vector(0, 0, flDrop), mins, maxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &hull);
+		if (hull.startsolid || hull.allsolid)
 		{
 			pszBlocker = hull.m_pEnt ? hull.m_pEnt->GetClassname() : "world";
-			continue;	// no room up there: try lower
+			continue; // no room up there: try lower
 		}
-		if ( hull.fraction >= 1.0f )
-			return SpawnFail( pPlayer, "no ground under the aimed point (nothing within %.1f blocks)", flDrop / STEVE_BLOCK_HU );
+		if (hull.fraction >= 1.0f)
+			return SpawnFail(pPlayer, "no ground under the aimed point (nothing within %.1f blocks)", flDrop / STEVE_BLOCK_HU);
 		vecPos = hull.endpos;
 		bPlaced = true;
 	}
-	if ( !bPlaced )
-		return SpawnFail( pPlayer, "not enough room for a %s here: blocked by %s (aimed at %s)", steve::mobStats( type ).name, pszBlocker, tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world" );
+	if (!bPlaced)
+		return SpawnFail(pPlayer, "not enough room for a %s here: blocked by %s (aimed at %s)", steve::mobStats(type).name, pszBlocker, tr.m_pEnt ? tr.m_pEnt->GetClassname() : "world");
 	vecPos.z += 1.0f;
 
-	if ( !steve_ignore_nobuild.GetBool() && ( PointInRespawnRoom( NULL, vecPos + Vector( 0, 0, 8 ), false ) || PointInNoBuildForSteve( vecPos + Vector( 0, 0, 8 ), s_iSpawnTeam ? s_iSpawnTeam : pPlayer->GetTeamNumber() ) ) )
-		return SpawnFail( pPlayer, "respawn rooms and no-build zones don't allow mobs (steve_ignore_nobuild 1 lifts it)" );
-	if ( !TheNavMesh->GetNearestNavArea( vecPos, true, 2.0f * STEVE_BLOCK_HU, false, false ) )
-		return SpawnFail( pPlayer, "no navigation mesh within 2 blocks of (%.0f %.0f %.0f): the mob couldn't walk", vecPos.x, vecPos.y, vecPos.z );
+	if (!steve_ignore_nobuild.GetBool() && (PointInRespawnRoom(NULL, vecPos + Vector(0, 0, 8), false) || PointInNoBuildForSteve(vecPos + Vector(0, 0, 8), s_iSpawnTeam ? s_iSpawnTeam : pPlayer->GetTeamNumber())))
+		return SpawnFail(pPlayer, "respawn rooms and no-build zones don't allow mobs (steve_ignore_nobuild 1 lifts it)");
+	if (!TheNavMesh->GetNearestNavArea(vecPos, true, 2.0f * STEVE_BLOCK_HU, false, false))
+		return SpawnFail(pPlayer, "no navigation mesh within 2 blocks of (%.0f %.0f %.0f): the mob couldn't walk", vecPos.x, vecPos.y, vecPos.z);
 
 	// Mobs spawned from an egg face away from the player, as they do in Minecraft.
-	const bool bJockey = type == steve::MobType::Zombie && RandomFloat( 0.0f, 1.0f ) < steve_mob_jockey_chance.GetFloat();
-	if ( !( bJockey ? CSteveMob::CreateJockey( vecPos, pPlayer->EyeAngles().y, pPlayer )
-					: CSteveMob::Create( type, vecPos, pPlayer->EyeAngles().y, pPlayer ) ) )
-		return SpawnFail( pPlayer, "the %s entity could not be created", steve::mobStats( type ).name );
+	const bool bJockey = type == steve::MobType::Zombie && RandomFloat(0.0f, 1.0f) < steve_mob_jockey_chance.GetFloat();
+	if (!(bJockey ? CSteveMob::CreateJockey(vecPos, pPlayer->EyeAngles().y, pPlayer)
+				  : CSteveMob::Create(type, vecPos, pPlayer->EyeAngles().y, pPlayer)))
+		return SpawnFail(pPlayer, "the %s entity could not be created", steve::mobStats(type).name);
 	return true;
 }
 
 // Testing: spawn a mob where the player is looking, ignoring cooldowns.
-CON_COMMAND_F( steve_spawn_mob, "steve_spawn_mob <zombie|skeleton|...> [red|blue]: spawn one of Steve's mobs where you're looking, on your team or the one given.", FCVAR_CHEAT )
+CON_COMMAND_F(steve_spawn_mob, "steve_spawn_mob <zombie|skeleton|...> [red|blue]: spawn one of Steve's mobs where you're looking, on your team or the one given.", FCVAR_CHEAT)
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer)
 		return;
-	const char *pszName = args.ArgC() > 1 ? args.Arg( 1 ) : "zombie";
-	const char *pszTeam = args.ArgC() > 2 ? args.Arg( 2 ) : "";
+	const char *pszName = args.ArgC() > 1 ? args.Arg(1) : "zombie";
+	const char *pszTeam = args.ArgC() > 2 ? args.Arg(2) : "";
 	int iTeam = 0;
-	if ( FStrEq( pszTeam, "red" ) )
+	if (FStrEq(pszTeam, "red"))
 		iTeam = TF_TEAM_RED;
-	else if ( FStrEq( pszTeam, "blue" ) || FStrEq( pszTeam, "blu" ) )
+	else if (FStrEq(pszTeam, "blue") || FStrEq(pszTeam, "blu"))
 		iTeam = TF_TEAM_BLUE;
-	else if ( pszTeam[0] )
+	else if (pszTeam[0])
 	{
-		Msg( "steve_spawn_mob: team must be red or blue, not %s\n", pszTeam );
+		Msg("steve_spawn_mob: team must be red or blue, not %s\n", pszTeam);
 		return;
 	}
-	for ( int i = 0; i < (int)steve::MobType::Total; ++i )
+	for (int i = 0; i < (int)steve::MobType::Total; ++i)
 	{
-		if ( FStrEq( pszName, steve::mobStats( (steve::MobType)i ).name ) )
+		if (FStrEq(pszName, steve::mobStats((steve::MobType)i).name))
 		{
 			s_flSpawnReach = 64.0f;
-			s_iSpawnTeam = iTeam ? iTeam : pPlayer->GetTeamNumber();	// also frees the mob from needing a Crafter owner
-			const bool bSpawned = SteveServer_UseSpawnEgg( pPlayer, (steve::MobType)i );
+			s_iSpawnTeam = iTeam ? iTeam : pPlayer->GetTeamNumber(); // also frees the mob from needing a Crafter owner
+			const bool bSpawned = SteveServer_UseSpawnEgg(pPlayer, (steve::MobType)i);
 			s_iSpawnTeam = 0;
 			s_flSpawnReach = 0.0f;
-			if ( bSpawned )
-				Msg( "steve_spawn_mob: spawned %s (%d mobs now)\n", pszName, ISteveMobAutoList::AutoList().Count() );
+			if (bSpawned)
+				Msg("steve_spawn_mob: spawned %s (%d mobs now)\n", pszName, ISteveMobAutoList::AutoList().Count());
 			else
-				Msg( "steve_spawn_mob: %s failed: %s\n", pszName, s_szSpawnFail );
+				Msg("steve_spawn_mob: %s failed: %s\n", pszName, s_szSpawnFail);
 			return;
 		}
 	}
-	Msg( "steve_spawn_mob: unknown mob %s\n", pszName );
+	Msg("steve_spawn_mob: unknown mob %s\n", pszName);
 }
 
 // Testing: list the live mobs.
-CON_COMMAND_F( steve_mobs, "List Steve's mobs: type, team, health, position, target.", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mobs, "List Steve's mobs: type, team, health, position, target.", FCVAR_CHEAT)
 {
-	Msg( "steve_mobs: %d\n", ISteveMobAutoList::AutoList().Count() );
-	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+	Msg("steve_mobs: %d\n", ISteveMobAutoList::AutoList().Count());
+	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
-		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[ i ] );
+		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
 		CBaseCombatCharacter *pTarget = pMob->GetTarget();
 		const Vector &v = pMob->GetAbsOrigin();
 		CTFNavArea *pArea = (CTFNavArea *)pMob->GetLastKnownArea();
-		Msg( "  #%d %s team %d hp %d/%d at (%.0f %.0f %.0f) speed %.0f target %s%s owner %s updates %d area %d%s\n", pMob->entindex(), pMob->Stats().name,
+		Msg("  #%d %s team %d hp %d/%d at (%.0f %.0f %.0f) speed %.0f target %s%s owner %s updates %d area %d%s\n", pMob->entindex(), pMob->Stats().name,
 			pMob->GetTeamNumber(), pMob->GetHealth(), pMob->GetMaxHealth(), v.x, v.y, v.z, pMob->GetAbsVelocity().Length2D(),
-			pTarget ? ( pTarget->IsPlayer() ? ToBasePlayer( pTarget )->GetPlayerName() : pTarget->GetClassname() ) : "none",
+			pTarget ? (pTarget->IsPlayer() ? ToBasePlayer(pTarget)->GetPlayerName() : pTarget->GetClassname()) : "none",
 			pMob->IsDying() ? " DYING" : "", pMob->GetOwnerPlayer() ? pMob->GetOwnerPlayer()->GetPlayerName() : "none",
 			pMob->m_nDebugUpdates, pArea ? (int)pArea->GetID() : -1,
-			pArea && pArea->HasAttributeTF( TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED ) ? " (spawn room)" : "" );
-		if ( pMob->GetLeashHolder() )
-			Msg( "    leashed to %s\n", pMob->GetLeashHolder()->GetPlayerName() );
+			pArea && pArea->HasAttributeTF(TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED) ? " (spawn room)" : "");
+		if (pMob->GetLeashHolder())
+			Msg("    leashed to %s\n", pMob->GetLeashHolder()->GetPlayerName());
 	}
 }
 
 // Testing: put a player <blocks> in front of you, on the floor (to give mobs a target).
-CON_COMMAND_F( steve_mob_test_bring, "steve_mob_test_bring <player name> <blocks> [mob]: move a player in front of you (or of the first mob).", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mob_test_bring, "steve_mob_test_bring <player name> <blocks> [mob]: move a player in front of you (or of the first mob).", FCVAR_CHEAT)
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer || args.ArgC() < 3 )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer || args.ArgC() < 3)
 		return;
-	CBasePlayer *pTarget = UTIL_PlayerByName( args.Arg( 1 ) );
-	if ( !pTarget )
+	CBasePlayer *pTarget = UTIL_PlayerByName(args.Arg(1));
+	if (!pTarget)
 	{
-		Msg( "steve_mob_test_bring: no player %s\n", args.Arg( 1 ) );
+		Msg("steve_mob_test_bring: no player %s\n", args.Arg(1));
 		return;
 	}
 	// From you, along your view; or with "mob", from the first mob along its facing.
 	CBaseEntity *pFrom = pPlayer;
-	QAngle angFrom( 0, pPlayer->EyeAngles().y, 0 );
-	if ( args.ArgC() > 3 && FStrEq( args.Arg( 3 ), "mob" ) && ISteveMobAutoList::AutoList().Count() > 0 )
+	QAngle angFrom(0, pPlayer->EyeAngles().y, 0);
+	if (args.ArgC() > 3 && FStrEq(args.Arg(3), "mob") && ISteveMobAutoList::AutoList().Count() > 0)
 	{
-		pFrom = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[ 0 ] );
-		angFrom = QAngle( 0, pFrom->GetAbsAngles().y, 0 );
+		pFrom = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[0]);
+		angFrom = QAngle(0, pFrom->GetAbsAngles().y, 0);
 	}
 	Vector vecFwd;
-	AngleVectors( angFrom, &vecFwd );
-	const Vector vecAbove = pFrom->GetAbsOrigin() + vecFwd * atof( args.Arg( 2 ) ) * STEVE_BLOCK_HU + Vector( 0, 0, 32 );
+	AngleVectors(angFrom, &vecFwd);
+	const Vector vecAbove = pFrom->GetAbsOrigin() + vecFwd * atof(args.Arg(2)) * STEVE_BLOCK_HU + Vector(0, 0, 32);
 	trace_t tr;
-	UTIL_TraceHull( vecAbove, vecAbove - Vector( 0, 0, 256 ), VEC_HULL_MIN, VEC_HULL_MAX, MASK_PLAYERSOLID, pTarget, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
-	pTarget->Teleport( &tr.endpos, NULL, &vec3_origin );
-	Msg( "steve_mob_test_bring: %s to (%.0f %.0f %.0f)\n", pTarget->GetPlayerName(), tr.endpos.x, tr.endpos.y, tr.endpos.z );
+	UTIL_TraceHull(vecAbove, vecAbove - Vector(0, 0, 256), VEC_HULL_MIN, VEC_HULL_MAX, MASK_PLAYERSOLID, pTarget, COLLISION_GROUP_PLAYER_MOVEMENT, &tr);
+	pTarget->Teleport(&tr.endpos, NULL, &vec3_origin);
+	Msg("steve_mob_test_bring: %s to (%.0f %.0f %.0f)\n", pTarget->GetPlayerName(), tr.endpos.x, tr.endpos.y, tr.endpos.z);
 }
 
 // Testing: hurt every mob, from you, as a melee hit would.
-CON_COMMAND_F( steve_mob_test_hurt, "steve_mob_test_hurt <damage>: damage every one of Steve's mobs.", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mob_test_hurt, "steve_mob_test_hurt <damage>: damage every one of Steve's mobs.", FCVAR_CHEAT)
 {
-	const float flDamage = args.ArgC() > 1 ? atof( args.Arg( 1 ) ) : 40.0f;
-	for ( int i = ISteveMobAutoList::AutoList().Count() - 1; i >= 0; --i )
+	const float flDamage = args.ArgC() > 1 ? atof(args.Arg(1)) : 40.0f;
+	for (int i = ISteveMobAutoList::AutoList().Count() - 1; i >= 0; --i)
 	{
-		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[ i ] );
+		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
 		// From the world: a teammate (the player) can't hurt it.
-		CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), flDamage, DMG_CLUB );
-		info.SetDamagePosition( pMob->WorldSpaceCenter() );
-		pMob->TakeDamage( info );
-		Msg( "steve_mob_test_hurt: #%d now %d hp%s\n", pMob->entindex(), pMob->GetHealth(), pMob->IsDying() ? " (dying)" : "" );
+		CTakeDamageInfo info(GetWorldEntity(), GetWorldEntity(), flDamage, DMG_CLUB);
+		info.SetDamagePosition(pMob->WorldSpaceCenter());
+		pMob->TakeDamage(info);
+		Msg("steve_mob_test_hurt: #%d now %d hp%s\n", pMob->entindex(), pMob->GetHealth(), pMob->IsDying() ? " (dying)" : "");
 	}
 }
 
 // Testing: move to the biggest dry nav area near you that isn't a spawn room, facing along it.
-CON_COMMAND_F( steve_mob_test_arena, "Move to a big open nav area near you (outside spawn rooms), to test mobs.", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mob_test_arena, "Move to a big open nav area near you (outside spawn rooms), to test mobs.", FCVAR_CHEAT)
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer)
 		return;
 	CNavArea *pBest = NULL;
 	float flBestSize = 0.0f;
-	FOR_EACH_VEC( TheNavAreas, i )
+	FOR_EACH_VEC(TheNavAreas, i)
 	{
 		CTFNavArea *pArea = (CTFNavArea *)TheNavAreas[i];
-		if ( pArea->HasAttributeTF( TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED ) || pArea->IsUnderwater() )
+		if (pArea->HasAttributeTF(TF_NAV_SPAWN_ROOM_BLUE | TF_NAV_SPAWN_ROOM_RED) || pArea->IsUnderwater())
 			continue;
-		if ( ( pArea->GetCenter() - pPlayer->GetAbsOrigin() ).IsLengthGreaterThan( 2000.0f ) )
+		if ((pArea->GetCenter() - pPlayer->GetAbsOrigin()).IsLengthGreaterThan(2000.0f))
 			continue;
-		const float flSize = MAX( pArea->GetSizeX(), pArea->GetSizeY() );
-		if ( flSize > flBestSize )
+		const float flSize = MAX(pArea->GetSizeX(), pArea->GetSizeY());
+		if (flSize > flBestSize)
 		{
 			pBest = pArea;
 			flBestSize = flSize;
 		}
 	}
-	if ( !pBest )
+	if (!pBest)
 	{
-		Msg( "steve_mob_test_arena: no area found\n" );
+		Msg("steve_mob_test_arena: no area found\n");
 		return;
 	}
 	// Stand at one end, looking along its long side.
 	const bool bAlongX = pBest->GetSizeX() >= pBest->GetSizeY();
 	Vector vecPos = pBest->GetCenter();
-	if ( bAlongX )
-		vecPos.x = pBest->GetCorner( NORTH_WEST ).x + 48.0f;
+	if (bAlongX)
+		vecPos.x = pBest->GetCorner(NORTH_WEST).x + 48.0f;
 	else
-		vecPos.y = pBest->GetCorner( NORTH_WEST ).y + 48.0f;
-	vecPos.z = pBest->GetZ( vecPos ) + 2.0f;
-	const QAngle ang( 60.0f, bAlongX ? 0.0f : 90.0f, 0.0f );
-	pPlayer->Teleport( &vecPos, &ang, &vec3_origin );
-	pPlayer->SnapEyeAngles( ang );
-	Msg( "steve_mob_test_arena: area %d (%.0f x %.0f) at (%.0f %.0f %.0f)\n", pBest->GetID(), pBest->GetSizeX(), pBest->GetSizeY(), vecPos.x, vecPos.y, vecPos.z );
+		vecPos.y = pBest->GetCorner(NORTH_WEST).y + 48.0f;
+	vecPos.z = pBest->GetZ(vecPos) + 2.0f;
+	const QAngle ang(60.0f, bAlongX ? 0.0f : 90.0f, 0.0f);
+	pPlayer->Teleport(&vecPos, &ang, &vec3_origin);
+	pPlayer->SnapEyeAngles(ang);
+	Msg("steve_mob_test_arena: area %d (%.0f x %.0f) at (%.0f %.0f %.0f)\n", pBest->GetID(), pBest->GetSizeX(), pBest->GetSizeY(), vecPos.x, vecPos.y, vecPos.z);
 }
 
 // Testing: look up or down without turning.
-CON_COMMAND_F( steve_mob_test_pitch, "steve_mob_test_pitch <pitch>: look up or down, keeping your yaw.", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mob_test_pitch, "steve_mob_test_pitch <pitch>: look up or down, keeping your yaw.", FCVAR_CHEAT)
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer || args.ArgC() < 2 )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer || args.ArgC() < 2)
 		return;
 	QAngle ang = pPlayer->EyeAngles();
-	ang.x = atof( args.Arg( 1 ) );
-	pPlayer->SnapEyeAngles( ang );
+	ang.x = atof(args.Arg(1));
+	pPlayer->SnapEyeAngles(ang);
 }
 
 // Testing: stand <blocks> to the side of the first mob, looking at it.
-CON_COMMAND_F( steve_mob_test_view, "steve_mob_test_view <blocks>: look at the first mob from the side.", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mob_test_view, "steve_mob_test_view <blocks>: look at the first mob from the side.", FCVAR_CHEAT)
 {
-	CTFPlayer *pPlayer = ToTFPlayer( UTIL_GetCommandClient() );
-	if ( !pPlayer || ISteveMobAutoList::AutoList().Count() == 0 )
+	CTFPlayer *pPlayer = ToTFPlayer(UTIL_GetCommandClient());
+	if (!pPlayer || ISteveMobAutoList::AutoList().Count() == 0)
 		return;
-	CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[ 0 ] );
+	CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[0]);
 	Vector vecFwd, vecRight;
-	AngleVectors( pMob->GetAbsAngles(), &vecFwd, &vecRight, NULL );
-	const float flDist = ( args.ArgC() > 1 ? atof( args.Arg( 1 ) ) : 3.0f ) * STEVE_BLOCK_HU;
+	AngleVectors(pMob->GetAbsAngles(), &vecFwd, &vecRight, NULL);
+	const float flDist = (args.ArgC() > 1 ? atof(args.Arg(1)) : 3.0f) * STEVE_BLOCK_HU;
 	// In front and to the right, so its face and raised arms show.
-	Vector vecPos = pMob->GetAbsOrigin() + ( vecFwd + vecRight ).Normalized() * flDist + Vector( 0, 0, 4 );
-	const Vector vecLook = pMob->WorldSpaceCenter() - ( vecPos + pPlayer->GetViewOffset() );
+	Vector vecPos = pMob->GetAbsOrigin() + (vecFwd + vecRight).Normalized() * flDist + Vector(0, 0, 4);
+	const Vector vecLook = pMob->WorldSpaceCenter() - (vecPos + pPlayer->GetViewOffset());
 	QAngle ang;
-	VectorAngles( vecLook, ang );
-	pPlayer->Teleport( &vecPos, &ang, &vec3_origin );
-	pPlayer->SnapEyeAngles( ang );
+	VectorAngles(vecLook, ang);
+	pPlayer->Teleport(&vecPos, &ang, &vec3_origin);
+	pPlayer->SnapEyeAngles(ang);
 }
 
-void SteveServer_CollectMobs( CUtlVector< CBaseCombatCharacter * > *pMobs )
+void SteveServer_CollectMobs(CUtlVector<CBaseCombatCharacter *> *pMobs)
 {
-	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
-		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[ i ] );
-		if ( pMob->IsAlive() && !pMob->IsDying() && !pMob->IsMarkedForDeletion() )
-			pMobs->AddToTail( pMob );
+		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+		if (pMob->IsAlive() && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
+			pMobs->AddToTail(pMob);
 	}
 }
 
 // Testing: stun the first ravager, as if an Ubercharged target had blocked its bite.
-CON_COMMAND_F( steve_mob_test_stun, "Stun the first ravager (its roar follows).", FCVAR_CHEAT )
+CON_COMMAND_F(steve_mob_test_stun, "Stun the first ravager (its roar follows).", FCVAR_CHEAT)
 {
-	for ( int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i )
+	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
-		CSteveMob *pMob = static_cast< CSteveMob * >( ISteveMobAutoList::AutoList()[ i ] );
-		if ( pMob->GetMobType() == steve::MobType::Ravager && !pMob->IsDying() )
+		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+		if (pMob->GetMobType() == steve::MobType::Ravager && !pMob->IsDying())
 		{
 			pMob->DebugStun();
-			Msg( "steve_mob_test_stun: #%d stunned\n", pMob->entindex() );
+			Msg("steve_mob_test_stun: #%d stunned\n", pMob->entindex());
 			return;
 		}
 	}
