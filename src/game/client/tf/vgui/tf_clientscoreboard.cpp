@@ -214,6 +214,7 @@ CTFClientScoreBoardDialog::CTFClientScoreBoardDialog( IViewPort *pViewPort ) : C
 	SetDialogVariable( "server", "" );
 	SetVisible( false );
 
+	m_pSteveModelPanel = NULL;
 	m_nPlayerModelPanelIndex = -1;
 	m_bRedScrollBarVisible = false;
 	m_bBlueScrollBarVisible = false;
@@ -263,6 +264,27 @@ void CTFClientScoreBoardDialog::UpdatePlayerModel()
 	if ( pEnt )
 	{
 		pWeapon = pEnt->GetAttributeContainer()->GetItem();
+	}
+
+	// Steve is drawn by his own blocky panel (the player's skin), not a studio model.
+	extern vgui::Panel *SteveCreateModelPanel( vgui::Panel *pParent );
+	extern void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam );
+	if ( !m_pSteveModelPanel )
+	{
+		m_pSteveModelPanel = SteveCreateModelPanel( this );
+		m_pSteveModelPanel->SetVisible( false );
+	}
+	const bool bSteve = nClass == TF_CLASS_STEVE;
+	m_pSteveModelPanel->SetVisible( bSteve );
+	if ( bSteve )
+	{
+		int x, y, w, t;
+		m_pPlayerModelPanel->GetBounds( x, y, w, t );
+		m_pSteveModelPanel->SetBounds( x, y, w, t );
+		m_pSteveModelPanel->SetZPos( m_pPlayerModelPanel->GetZPos() );
+		SteveSetModelPanelTeam( m_pSteveModelPanel, nTeam );
+		m_pPlayerModelPanel->SetToPlayerClass( TF_CLASS_UNDEFINED );	// no studio model underneath
+		return;
 	}
 
 	m_pPlayerModelPanel->ClearCarriedItems();
@@ -2007,6 +2029,7 @@ void CTFClientScoreBoardDialog::UpdatePlayerDetails()
 				if ( m_pPlayerModelPanel->IsVisible() )
 				{
 					m_pPlayerModelPanel->SetVisible( false );
+					if ( m_pSteveModelPanel ) m_pSteveModelPanel->SetVisible( false );
 				}
 
 				if ( !m_pClassImage->IsVisible() )
@@ -2022,6 +2045,7 @@ void CTFClientScoreBoardDialog::UpdatePlayerDetails()
 			if ( m_pPlayerModelPanel->IsVisible() )
 			{
 				m_pPlayerModelPanel->SetVisible( false );
+				if ( m_pSteveModelPanel ) m_pSteveModelPanel->SetVisible( false );
 			}
 			if ( m_pClassImage->IsVisible() )
 			{

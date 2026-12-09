@@ -157,6 +157,7 @@ private:
 	CPanelAnimationVarAliasType( int, m_iKillstreakImageWidth, "killstreak_image_width", "20", "proportional_int" );
 
 	CTFPlayerModelPanel			*m_pPlayerModelPanel;
+	vgui::Panel					*m_pSteveModelPanel;
 	int							m_nPlayerModelPanelIndex;
 
 	bool						m_bRedScrollBarVisible;
