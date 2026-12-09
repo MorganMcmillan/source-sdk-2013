@@ -51,6 +51,8 @@ public:
 	SteveItemKind_t	GetSteveItemKind( void );
 	// The mob a spawn egg makes (steve::MobType), or -1.
 	int				GetSteveMob( void );
+	// The steve::BlockType a building-slot item places (steve::BlockType::Wool for anything else).
+	int				GetSteveBlock( void );
 
 #ifdef CLIENT_DLL
 	virtual bool	ShouldDraw( void ) OVERRIDE { return false; }
@@ -65,17 +67,20 @@ class CTFPlayer;
 // Slots 1 and 3 fall back to the stock bow and TNT if no weapon is found (e.g. the schema didn't load).
 SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot );
 
-// Medieval mode: Steve has only the sword and wool (no ranged, secondary, mobs or lead).
+// Medieval mode: Steve has only the sword and his block (no ranged, secondary, mobs or lead).
 bool SteveMedieval();
 
-// The hotbar's keys in order (1 = pSlots[0]): ranged, melee, wool, the secondary, its sub-items
+// The hotbar's keys in order (1 = pSlots[0]): ranged, melee, block, the secondary, its sub-items
 // (flint and steel with TNT; up- and down-rails with rails), then the lead. Returns how many keys.
-// In Medieval mode: melee, wool.
+// In Medieval mode: melee, block.
 // pSlots needs room for STEVE_HOTBAR_COUNT.
 int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots );
 
 // iSlot if the player's hotbar has it, else the secondary (e.g. flint and steel after swapping TNT out).
 int SteveHotbarResolve( CTFPlayer *pPlayer, int iSlot );
+
+// The steve::BlockType the block key places: the block picked in the loadout screen's building slot.
+int SteveSlotBlock( CTFPlayer *pPlayer );
 
 // The mob the spawn egg in a hotbar slot makes (steve::MobType), or -1 if it isn't an egg.
 int SteveHotbarMob( CTFPlayer *pPlayer, int iHotbarSlot );

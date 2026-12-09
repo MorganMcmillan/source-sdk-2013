@@ -81,6 +81,10 @@ ConVar steve_cost_wool("steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, 
 ConVar steve_cost_rail("steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail.");
 ConVar steve_cost_ladder("steve_cost_ladder", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ladder.");
 ConVar steve_cost_tnt("steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT.");
+ConVar steve_cost_ice("steve_cost_ice", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ice block.");
+ConVar steve_cost_planks("steve_cost_planks", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per planks block (crimson for RED, warped for BLU).");
+ConVar steve_cost_end_stone("steve_cost_end_stone", "10", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per end stone block.");
+ConVar steve_cost_obsidian("steve_cost_obsidian", "50", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per obsidian block.");
 
 IMPLEMENT_NETWORKCLASS_ALIASED(SteveGrid, DT_SteveGrid)
 
@@ -125,6 +129,16 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return "steve/blocks/rail_corner";
 	case steve::Texture::Ladder:
 		return "steve/blocks/ladder";
+	case steve::Texture::Ice:
+		return "steve/blocks/ice";
+	case steve::Texture::CrimsonPlanks:
+		return "steve/blocks/crimson_planks";
+	case steve::Texture::WarpedPlanks:
+		return "steve/blocks/warped_planks";
+	case steve::Texture::EndStone:
+		return "steve/blocks/end_stone";
+	case steve::Texture::Obsidian:
+		return "steve/blocks/obsidian";
 	// Flint and steel fire is drawn in its team's colour (tools/extract_minecraft_assets.py).
 	case steve::Texture::Fire0:
 		return color == steve::DyeColor::Blue ? "steve/blocks/fire_0_blu" : color == steve::DyeColor::Red ? "steve/blocks/fire_0_red"
@@ -624,6 +638,18 @@ bool CSteveGrid::TestCollision(const Ray_t &ray, unsigned int fContentsMask, tra
 	tr.surface.name = "**studio**";
 	tr.surface.flags = 0;
 	tr.surface.surfaceProps = 0;
+	// Standing on ice: the engine's "ice" surface has a low friction, which the ground movement
+	// (CGameMovement::CategorizeGroundSurface) turns into sliding. Like Minecraft, only the block under
+	// the middle of the player counts (a top face is found by its up-pointing normal).
+	if (!bStartSolid && iBestAxis == 2 && flBestSign > 0.0f && physprops)
+	{
+		static int s_iIceSurface = -2;
+		if (s_iIceSurface == -2)
+			s_iIceSurface = physprops->GetSurfaceIndex("ice");
+		const steve::BlockPos below = steve::BlockPos::containing(SourceToSteve(Vector(tr.endpos.x, tr.endpos.y, flBestFace - 1.0f)));
+		if (s_iIceSurface >= 0 && Grid().getBlockState(below).is(steve::BlockType::Ice))
+			tr.surface.surfaceProps = s_iIceSurface;
+	}
 	return true;
 }
 
@@ -725,6 +751,14 @@ int Steve_CostOf(steve::BlockState state)
 		return steve_cost_ladder.GetInt();
 	case steve::BlockType::Tnt:
 		return steve_cost_tnt.GetInt();
+	case steve::BlockType::Ice:
+		return steve_cost_ice.GetInt();
+	case steve::BlockType::Planks:
+		return steve_cost_planks.GetInt();
+	case steve::BlockType::EndStone:
+		return steve_cost_end_stone.GetInt();
+	case steve::BlockType::Obsidian:
+		return steve_cost_obsidian.GetInt();
 	default:
 		return 0;
 	}

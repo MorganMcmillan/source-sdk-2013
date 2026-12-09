@@ -6,6 +6,9 @@
 #include "cbase.h"
 #include "steve/tf_weapon_steve.h"
 #include "steve/steve_loadout.h"
+#include "tier0/valve_minmax_off.h"
+#include "steve/block_state.h"
+#include "tier0/valve_minmax_on.h"
 #include "tf_gamerules.h"
 
 #ifdef CLIENT_DLL
@@ -72,6 +75,13 @@ int CTFSteveWeapon::GetSteveMob( void )
 	return pInfo ? pInfo->iMob : -1;
 }
 
+int CTFSteveWeapon::GetSteveBlock( void )
+{
+	CEconItemView *pItem = GetAttributeContainer()->GetItem();
+	const SteveItemInfo_t *pInfo = pItem && pItem->IsValid() ? SteveFindItem( pItem->GetItemDefIndex() ) : NULL;
+	return pInfo && pInfo->iBlock ? pInfo->iBlock : (int)steve::BlockType::Wool;
+}
+
 static int SteveHotbarLoadoutSlot( int iHotbarSlot )
 {
 	switch ( iHotbarSlot )
@@ -79,7 +89,7 @@ static int SteveHotbarLoadoutSlot( int iHotbarSlot )
 	case STEVE_HOTBAR_RANGED:		return LOADOUT_POSITION_PRIMARY;
 	case STEVE_HOTBAR_MELEE:		return LOADOUT_POSITION_MELEE;
 	case STEVE_HOTBAR_SECONDARY:	return LOADOUT_POSITION_SECONDARY;
-	default:						return LOADOUT_POSITION_BUILDING;	// wool, flint and steel, up/down rails and the lead
+	default:						return LOADOUT_POSITION_BUILDING;	// the block, flint and steel, up/down rails and the lead
 	}
 }
 
@@ -88,6 +98,12 @@ CTFSteveWeapon *SteveHotbarWeapon( CTFPlayer *pPlayer, int iHotbarSlot )
 	if ( !pPlayer || iHotbarSlot < 0 || iHotbarSlot >= STEVE_HOTBAR_COUNT )
 		return NULL;
 	return dynamic_cast< CTFSteveWeapon * >( pPlayer->GetEntityForLoadoutSlot( SteveHotbarLoadoutSlot( iHotbarSlot ) ) );
+}
+
+int SteveSlotBlock( CTFPlayer *pPlayer )
+{
+	CTFSteveWeapon *pWeapon = SteveHotbarWeapon( pPlayer, STEVE_HOTBAR_BLOCK );
+	return pWeapon ? pWeapon->GetSteveBlock() : (int)steve::BlockType::Wool;
 }
 
 int SteveHotbarMob( CTFPlayer *pPlayer, int iHotbarSlot )
@@ -124,12 +140,12 @@ int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
 	if ( SteveMedieval() )	// no ranged weapon, TNT, rails or mobs (so no lead)
 	{
 		pSlots[n++] = STEVE_HOTBAR_MELEE;
-		pSlots[n++] = STEVE_HOTBAR_WOOL;
+		pSlots[n++] = STEVE_HOTBAR_BLOCK;
 		return n;
 	}
 	pSlots[n++] = STEVE_HOTBAR_RANGED;
 	pSlots[n++] = STEVE_HOTBAR_MELEE;
-	pSlots[n++] = STEVE_HOTBAR_WOOL;
+	pSlots[n++] = STEVE_HOTBAR_BLOCK;
 	pSlots[n++] = STEVE_HOTBAR_SECONDARY;
 	switch ( SteveHotbarKind( pPlayer, STEVE_HOTBAR_SECONDARY ) )
 	{

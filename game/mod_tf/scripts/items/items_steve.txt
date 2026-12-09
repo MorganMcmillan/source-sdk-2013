@@ -957,5 +957,193 @@
 			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
 			"drop_sound"	"ui/item_metal_weapon_drop.wav"
 		}
+		"60041"
+		{
+			"name"	"Steve Ice"
+			"item_class"	"tf_weapon_steve_builder"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Ice"
+			"item_name"	"#Steve_Item_Ice"
+			"item_description"	"#Steve_Item_Ice_Desc"
+			"item_slot"	"building"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/ice"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60042"
+		{
+			"name"	"Steve Nether Planks"
+			"item_class"	"tf_weapon_steve_builder"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Planks"
+			"item_name"	"#Steve_Item_Planks"
+			"item_description"	"#Steve_Item_Planks_Desc"
+			"item_slot"	"building"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/planks"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60043"
+		{
+			"name"	"Steve End Stone"
+			"item_class"	"tf_weapon_steve_builder"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_EndStone"
+			"item_name"	"#Steve_Item_EndStone"
+			"item_description"	"#Steve_Item_EndStone_Desc"
+			"item_slot"	"building"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/end_stone"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
+		"60044"
+		{
+			"name"	"Steve Obsidian"
+			"item_class"	"tf_weapon_steve_builder"
+			"craft_class"	""
+			"craft_material_type"	"weapon"
+			"item_type_name"	"#Steve_Item_Obsidian"
+			"item_name"	"#Steve_Item_Obsidian"
+			"item_description"	"#Steve_Item_Obsidian_Desc"
+			"item_slot"	"building"
+			"item_quality"	"unique"
+			"baseitem"	"0"
+			"min_ilevel"	"1"
+			"max_ilevel"	"1"
+			"image_inventory"	"backpack/steve/obsidian"
+			"image_inventory_size_w"	"128"
+			"image_inventory_size_h"	"128"
+			"attach_to_hands"	"0"
+			"show_in_armory"	"0"
+			"capabilities"
+			{
+				"nameable"	"0"
+			}
+			"tags"
+			{
+				"can_deal_damage"	"1"
+			}
+			"used_by_classes"
+			{
+				"steve"	"1"
+			}
+			"attributes"
+			{
+				"cannot trade"
+				{
+					"attribute_class"	"cannot_trade"
+					"value"	"1"
+				}
+				"never craftable"
+				{
+					"attribute_class"	"never_craftable"
+					"value"	"1"
+				}
+			}
+			"mouse_pressed_sound"	"ui/item_metal_weapon_pickup.wav"
+			"drop_sound"	"ui/item_metal_weapon_drop.wav"
+		}
 	}
 }

@@ -110,7 +110,7 @@ enum SteveHeld_t
 	STEVE_HELD_BOW,
 	STEVE_HELD_CROSSBOW,
 	STEVE_HELD_SWORD,
-	STEVE_HELD_WOOL,
+	STEVE_HELD_BLOCK,
 	STEVE_HELD_TNT,
 	STEVE_HELD_FLINT,
 	STEVE_HELD_RAIL,
@@ -164,8 +164,8 @@ static SteveHeld_t SteveHeldItem(CTFPlayer *pPlayer, int iSlot)
 		default:
 			return STEVE_HELD_NONE;
 		}
-	case STEVE_HOTBAR_WOOL:
-		return STEVE_HELD_WOOL;
+	case STEVE_HOTBAR_BLOCK:
+		return STEVE_HELD_BLOCK;
 	case STEVE_HOTBAR_FLINT:
 		return STEVE_HELD_FLINT;
 	case STEVE_HOTBAR_RAIL_UP:
@@ -186,7 +186,7 @@ static bool SteveHeldIsRail(SteveHeld_t held)
 
 static bool SteveHeldIsPlaced(SteveHeld_t held)
 {
-	return held == STEVE_HELD_WOOL || held == STEVE_HELD_TNT || held == STEVE_HELD_LADDER || SteveHeldIsRail(held);
+	return held == STEVE_HELD_BLOCK || held == STEVE_HELD_TNT || held == STEVE_HELD_LADDER || SteveHeldIsRail(held);
 }
 
 //-----------------------------------------------------------------------------
@@ -1063,8 +1063,8 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	}
 	switch (SteveHeldItem(pPlayer, w.iSlot))
 	{
-	case STEVE_HELD_WOOL:
-		SteveServer_Place(pPlayer, "wool");
+	case STEVE_HELD_BLOCK:
+		SteveServer_Place(pPlayer, "block");
 		break;
 	case STEVE_HELD_TNT:
 		SteveServer_Place(pPlayer, "tnt");
@@ -1087,7 +1087,7 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	default:
 		break;
 	}
-	w.flNextPlace = gpGlobals->curtime + 0.075f; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to about three times as fast
+	w.flNextPlace = gpGlobals->curtime + 0.0666f; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to about three times as fast
 }
 
 static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)

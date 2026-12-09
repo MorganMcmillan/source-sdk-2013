@@ -49,6 +49,7 @@ ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotba
 ConVar steve_hud_score( "steve_hud_score", "-1", FCVAR_CHEAT, "Show this number instead of the round score on the experience bar (-1 = the real score)." );
 ConVar steve_selected_slot( "steve_selected_slot", "0", FCVAR_ARCHIVE, "Selected hotbar slot (0-5)." );
 extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cost_ladder, steve_crit_airtime;
+extern ConVar steve_cost_ice, steve_cost_planks, steve_cost_end_stone, steve_cost_obsidian;
 
 // First-person swing animation (Minecraft's swingProgress), driven by the mouse buttons.
 static bool s_bSteveLeftHeld = false;
@@ -121,7 +122,15 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 		const SteveItemKind_t eKind = SteveHotbarKind( pPlayer, iSlot );
 		return SteveKindItem( eKind, eKind == STEVE_ITEM_SPAWN_EGG ? SteveHotbarMob( pPlayer, iSlot ) : -1 );
 	}
-	case STEVE_HOTBAR_WOOL:			return steve::HeldItem::Wool;
+	case STEVE_HOTBAR_BLOCK:
+		switch ( (steve::BlockType)SteveSlotBlock( pPlayer ) )
+		{
+		case steve::BlockType::Ice:		return steve::HeldItem::Ice;
+		case steve::BlockType::Planks:	return steve::HeldItem::Planks;
+		case steve::BlockType::EndStone: return steve::HeldItem::EndStone;
+		case steve::BlockType::Obsidian: return steve::HeldItem::Obsidian;
+		default:						return steve::HeldItem::Wool;
+		}
 	case STEVE_HOTBAR_FLINT:		return steve::HeldItem::FlintAndSteel;
 	case STEVE_HOTBAR_RAIL_UP:		return steve::HeldItem::RailUp;
 	case STEVE_HOTBAR_RAIL_DOWN:	return steve::HeldItem::RailDown;
@@ -199,6 +208,10 @@ static int SteveItemCost( steve::HeldItem item )
 	switch ( item )
 	{
 	case steve::HeldItem::Wool: return steve_cost_wool.GetInt();
+	case steve::HeldItem::Ice: return steve_cost_ice.GetInt();
+	case steve::HeldItem::Planks: return steve_cost_planks.GetInt();
+	case steve::HeldItem::EndStone: return steve_cost_end_stone.GetInt();
+	case steve::HeldItem::Obsidian: return steve_cost_obsidian.GetInt();
 	case steve::HeldItem::Rail:
 	case steve::HeldItem::RailUp:
 	case steve::HeldItem::RailDown: return steve_cost_rail.GetInt();
@@ -274,7 +287,11 @@ CON_COMMAND( steve_use, "Place the item in Steve's selected hotbar slot." )
 {
 	switch ( SteveHeldItem() )
 	{
-	case steve::HeldItem::Wool: engine->ClientCmd( "steve_place wool\n" ); break;
+	case steve::HeldItem::Wool:
+	case steve::HeldItem::Ice:
+	case steve::HeldItem::Planks:
+	case steve::HeldItem::EndStone:
+	case steve::HeldItem::Obsidian: engine->ClientCmd( "steve_place block\n" ); break;
 	case steve::HeldItem::Rail: engine->ClientCmd( "steve_place rail\n" ); break;
 	case steve::HeldItem::RailUp: engine->ClientCmd( "steve_place rail_up\n" ); break;
 	case steve::HeldItem::RailDown: engine->ClientCmd( "steve_place rail_down\n" ); break;
@@ -320,6 +337,10 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	switch ( item )
 	{
 	case steve::HeldItem::Wool:         pszFixed = iTeam == TF_TEAM_BLUE ? "Blue Wool" : "Red Wool"; break;
+	case steve::HeldItem::Ice:          pszFixed = "Ice"; break;
+	case steve::HeldItem::Planks:       pszFixed = iTeam == TF_TEAM_BLUE ? "Warped Planks" : "Crimson Planks"; break;
+	case steve::HeldItem::EndStone:     pszFixed = "End Stone"; break;
+	case steve::HeldItem::Obsidian:     pszFixed = "Obsidian"; break;
 	case steve::HeldItem::Rail:         pszFixed = "Rails"; break;
 	case steve::HeldItem::RailUp:       pszFixed = "Rails (Up)"; break;
 	case steve::HeldItem::RailDown:     pszFixed = "Rails (Down)"; break;
@@ -964,6 +985,7 @@ private:
 		const char *pszWool = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/blue_wool" : "vgui/steve/items/red_wool";
 		const char *pszFireCharge = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/fire_charge_blu" : "vgui/steve/items/fire_charge_red";
 		const char *pszTnt = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/tnt_side_blu" : "vgui/steve/items/tnt_side";
+		const char *pszPlanks = iTeam == TF_TEAM_BLUE ? "vgui/steve/items/warped_planks" : "vgui/steve/items/crimson_planks";
 		const char *pszItems[kNumItems] = { pszWool, "vgui/steve/items/rail", pszTnt,
 											"vgui/steve/items/flint_and_steel", "vgui/steve/items/minecart",
 											"vgui/steve/items/sword", "vgui/steve/items/bow", "vgui/steve/items/crossbow",
@@ -974,10 +996,11 @@ private:
 											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg",
 											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon",
 											"vgui/steve/items/lead", "vgui/steve/items/ladder",
-											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe" };
+											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe",
+											"vgui/steve/items/ice", pszPlanks, "vgui/steve/items/end_stone", "vgui/steve/items/obsidian" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
-			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured
+			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Planks || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured
 			if ( m_iItems[i] == -1 || ( bWool && iTeam != m_iWoolTeam ) )
 				m_iItems[i] = LoadTexture( pszItems[i] );
 		}

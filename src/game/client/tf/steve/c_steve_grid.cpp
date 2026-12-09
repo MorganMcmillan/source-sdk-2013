@@ -16,6 +16,10 @@
 #include "materialsystem/imaterial.h"
 #include "materialsystem/MaterialSystemUtil.h"
 #include "KeyValues.h"
+#include "fmtstr.h"
+#include "materialsystem/imaterialvar.h"
+#include "materialsystem/itexture.h"
+#include "tier1/utldict.h"
 #include "cdll_int.h"
 #include "c_tf_player.h"
 #include "in_buttons.h"
@@ -93,6 +97,34 @@ static void SteveDrawBatch( IMatRenderContext *pRenderContext, IMaterial *pMater
 	}
 }
 
+// A translucent copy of a model material, keyed by its texture: the originals alpha-test, so they ignore the
+// vertex alpha a cloaking Spy disguised as Steve fades with.
+static IMaterial *SteveFadeMaterial( IMaterial *pMaterial )
+{
+	static CUtlDict< IMaterial *, int > s_Fade;
+	bool bFound = false;
+	IMaterialVar *pVar = pMaterial->FindVar( "$basetexture", &bFound, false );
+	if ( !bFound || !pVar->IsTexture() || !pVar->GetTextureValue() )
+		return pMaterial;
+	const char *pszTexture = pVar->GetTextureValue()->GetName();
+	int i = s_Fade.Find( pszTexture );
+	if ( i == s_Fade.InvalidIndex() )
+	{
+		KeyValues *pKV = new KeyValues( "UnlitGeneric" );
+		pKV->SetString( "$basetexture", pszTexture );
+		pKV->SetInt( "$translucent", 1 );
+		pKV->SetInt( "$vertexalpha", 1 );
+		pKV->SetInt( "$vertexcolor", 1 );
+		pKV->SetInt( "$nocull", 1 );
+		IMaterial *pFade = materials->CreateMaterial( CFmtStr( "steve_fade_%d", s_Fade.Count() ), pKV );
+		if ( !pFade )
+			return pMaterial;
+		pFade->IncrementReferenceCount();
+		i = s_Fade.Insert( pszTexture, pFade );
+	}
+	return s_Fade[i];
+}
+
 // Group quads by material and draw them. bHurt tints them red like LivingRenderer's hurt overlay.
 static void SteveDrawQuads( const std::vector< steve::Quad > &quads, const Vector &vecLightPos, float flAlpha = 1.0f,
 							IMaterial *pOverride = NULL, bool bHurt = false, IMaterial *pSkin = NULL )
@@ -126,6 +158,8 @@ static void SteveDrawQuads( const std::vector< steve::Quad > &quads, const Vecto
 		}
 		// pSkin: an account skin for the player's own quads (Texture::Steve); his armour and item keep theirs.
 		IMaterial *pMaterial = pOverride ? pOverride : ( pSkin && quads[i].texture == steve::Texture::Steve ) ? pSkin : SteveMaterial( quads[i].texture, quads[i].color );
+		if ( pMaterial && !pOverride && flAlpha < 1.0f )
+			pMaterial = SteveFadeMaterial( pMaterial );
 		SteveDrawBatch( pRenderContext, pMaterial, batch.Base(), batch.Count() );
 	}
 }
@@ -959,6 +993,10 @@ int C_StevePlaceGhost::DrawModel( int flags )
 	switch ( SteveHeldItem() )
 	{
 	case steve::HeldItem::Wool: type = steve::BlockType::Wool; break;
+	case steve::HeldItem::Ice: type = steve::BlockType::Ice; break;
+	case steve::HeldItem::Planks: type = steve::BlockType::Planks; break;
+	case steve::HeldItem::EndStone: type = steve::BlockType::EndStone; break;
+	case steve::HeldItem::Obsidian: type = steve::BlockType::Obsidian; break;
 	case steve::HeldItem::Tnt: type = steve::BlockType::Tnt; break;
 	case steve::HeldItem::Rail: type = steve::BlockType::Rail; break;
 	case steve::HeldItem::Ladder: type = steve::BlockType::Ladder; break;
@@ -1161,8 +1199,9 @@ static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
 
 int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 {
-	// shortcut: a cloaking Spy disguised as Steve vanishes halfway instead of fading, as the quads skip TF2's cloak shader.
-	if ( pPlayer->m_Shared.GetPercentInvisible() > 0.5f )
+	// A cloaking Spy disguised as Steve fades out (the quads skip TF2's cloak shader).
+	const float flVisible = 1.0f - pPlayer->m_Shared.GetPercentInvisible();
+	if ( flVisible <= 0.0f )
 		return 0;
 	// Walk cycle: LivingEntity.updateLimbSwing advances the swing by roughly four
 	// times the blocks walked, and eases the amount toward min(4 * speed, 1).
@@ -1232,7 +1271,7 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
-	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ), 1.0f, NULL, s_SteveHurtFlash.IsHurt( pPlayer ), pSkin );
+	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ), flVisible, NULL, s_SteveHurtFlash.IsHurt( pPlayer ), pSkin );
 	return 1;
 }
 

@@ -48,7 +48,11 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_DIAMOND_PICKAXE = 60032,
 	STEVE_ITEMDEF_NETHERITE_HOE	= 60033,
 
-	STEVE_ITEMDEF_BUILDER		= 60040,	// wool, flint and steel, up/down rails and the lead (building slot, not in the loadout screen)
+	STEVE_ITEMDEF_BUILDER		= 60040,	// wool (stock), flint and steel, up/down rails and the lead: the building slot, picked in the loadout screen
+	STEVE_ITEMDEF_ICE			= 60041,	// building slot alternates: another block in place of the wool
+	STEVE_ITEMDEF_PLANKS		= 60042,	// crimson planks for RED, warped planks for BLU
+	STEVE_ITEMDEF_END_STONE		= 60043,
+	STEVE_ITEMDEF_OBSIDIAN		= 60044,
 
 	STEVE_ITEMDEF_LAST			= 60099,
 };
@@ -77,6 +81,7 @@ struct SteveItemInfo_t
 	int				iDefIndex;
 	SteveItemKind_t	eKind;
 	int				iMob;		// steve::MobType for a spawn egg, or -1
+	int				iBlock;		// steve::BlockType a building-slot item places with the block key (hotbar key 3), or 0
 };
 
 namespace steve { struct MeleeTool; }

@@ -65,9 +65,9 @@ static const AutoStep_t s_Steps[] = {
 	// Placement by aiming: wool on the floor, then on top of it.
 	{ 16.5f, "echo STEVE_AUTOTEST: placement" },
 	{ 16.5f, "setang 60 90 0" },
-	{ 17.0f, "steve_place wool" },
+	{ 17.0f, "steve_place block" },
 	{ 17.5f, "setang 40 90 0" },
-	{ 18.0f, "steve_place wool" },
+	{ 18.0f, "steve_place block" },
 	{ 18.5f, "steve_status" },
 
 	// Fire on the wool wall.
@@ -352,7 +352,7 @@ static const AutoStep_t s_BluTntSteps[] = {
 	{ 10.5f, "steve_place tnt" },
 	{ 11.0f, "setang 35 -40 0" },
 	{ 11.5f, "steve_place tnt" },
-	{ 12.0f, "steve_place wool" },
+	{ 12.0f, "steve_place block" },
 	{ 13.0f, "setang 25 180 0; thirdperson; cam_idealdist 120; cam_idealyaw 180" },
 	{ 15.0f, "echo STEVE_AUTOTEST: blu tnt; steve_status; jpeg" },
 	{ 16.0f, "echo STEVE_AUTOTEST: done" },
@@ -558,7 +558,7 @@ static const AutoStep_t s_TourSteps[] = {
 	{ 17.5f, "jpeg" },
 	{ 17.8f, "echo STEVE_AUTOTEST: place" },
 	{ 17.9f, "setang 40 0 0" },
-	{ 18.1f, "steve_place wool" },
+	{ 18.1f, "steve_place block" },
 	{ 18.3f, "steve_status" },
 	{ 18.5f, "setang 10 0 0" },
 	{ 18.9f, "jpeg" },

@@ -15,6 +15,7 @@
 #include "steve/steve_grid.h"
 #include "steve/steve_entities.h"
 #include "steve/steve_mob.h"
+#include "steve/tf_weapon_steve.h"
 #include "tf_player.h"
 #include "tf_gamerules.h"
 #include "tf_weapon_flamethrower.h"
@@ -124,6 +125,10 @@ static const char *BreakSound( steve::BlockState s )
 	case steve::BlockType::Rail: return "Steve.block.metal.break";
 	case steve::BlockType::Ladder: return "Steve.block.ladder.break";
 	case steve::BlockType::Tnt: return "Steve.block.grass.break";
+	case steve::BlockType::Ice: return "Steve.block.glass.break";
+	case steve::BlockType::Planks: return "Steve.block.wood.break";
+	case steve::BlockType::EndStone:
+	case steve::BlockType::Obsidian: return "Steve.block.stone.break";
 	default: return "Steve.block.wool.break";
 	}
 }
@@ -135,6 +140,10 @@ static const char *PlaceSound( steve::BlockState s )
 	case steve::BlockType::Rail: return "Steve.block.metal.place";
 	case steve::BlockType::Ladder: return "Steve.block.ladder.place";
 	case steve::BlockType::Tnt: return "Steve.block.grass.place";
+	case steve::BlockType::Ice: return "Steve.block.glass.place";
+	case steve::BlockType::Planks: return "Steve.block.wood.place";
+	case steve::BlockType::EndStone:
+	case steve::BlockType::Obsidian: return "Steve.block.stone.place";
 	default: return "Steve.block.wool.place";
 	}
 }
@@ -982,7 +991,8 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 		return false;
 	steve::BlockType type;
 	steve::RailSlope slope = steve::RailSlope::Flat;
-	if ( !Q_stricmp( pszType, "wool" ) ) type = steve::BlockType::Wool;
+	// "block" is the one picked in the loadout screen's building slot; a client can't ask for any other.
+	if ( !Q_stricmp( pszType, "block" ) ) type = (steve::BlockType)SteveSlotBlock( pPlayer );
 	else if ( !Q_stricmp( pszType, "tnt" ) ) type = steve::BlockType::Tnt;
 	else if ( !Q_stricmp( pszType, "rail" ) ) type = steve::BlockType::Rail;
 	else if ( !Q_stricmp( pszType, "ladder" ) ) type = steve::BlockType::Ladder;
@@ -1057,7 +1067,7 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 	return bLit;
 }
 
-CON_COMMAND( steve_place, "Place a block where you're looking: steve_place <wool|tnt|rail|rail_up|rail_down>" )
+CON_COMMAND( steve_place, "Place an item where you're looking: steve_place <block|tnt|rail|ladder|rail_up|rail_down>  (block is the one chosen in your loadout)" )
 {
 	CTFPlayer *pPlayer = SteveCommandPlayer();
 	if ( pPlayer && steve_allowed_class.GetInt() == 0 && !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
@@ -1204,6 +1214,7 @@ void SteveMob_PrecacheSounds( void );	// steve_mob_server.cpp
 static const char *s_SteveSounds[] = {
 	"Steve.entity.arrow.hit", "Steve.entity.tnt.primed", "Steve.entity.generic.explode", "Steve.block.fire.extinguish",
 	"Steve.block.wool.break", "Steve.block.wool.place", "Steve.block.wood.break", "Steve.block.wood.place",
+	"Steve.block.glass.break", "Steve.block.glass.place", "Steve.block.stone.break", "Steve.block.stone.place",
 	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.block.ladder.break", "Steve.block.ladder.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
 	"Steve.entity.ender_pearl.throw", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",
 	"Steve.item.flintandsteel.use", "Steve.entity.arrow.shoot", "Steve.entity.player.attack.strong",
@@ -1295,6 +1306,10 @@ static bool SteveParseBlock( const char *pszType, steve::BlockType &type )
 	else if ( !Q_stricmp( pszType, "tnt" ) ) type = steve::BlockType::Tnt;
 	else if ( !Q_stricmp( pszType, "rail" ) ) type = steve::BlockType::Rail;
 	else if ( !Q_stricmp( pszType, "ladder" ) ) type = steve::BlockType::Ladder;
+	else if ( !Q_stricmp( pszType, "ice" ) ) type = steve::BlockType::Ice;
+	else if ( !Q_stricmp( pszType, "planks" ) ) type = steve::BlockType::Planks;
+	else if ( !Q_stricmp( pszType, "end_stone" ) ) type = steve::BlockType::EndStone;
+	else if ( !Q_stricmp( pszType, "obsidian" ) ) type = steve::BlockType::Obsidian;
 	else if ( !Q_stricmp( pszType, "air" ) ) type = steve::BlockType::Air;
 	else return false;
 	return true;
@@ -1306,7 +1321,7 @@ static steve::BlockPos SteveFeetCell( CBasePlayer *pPlayer )
 	return steve::BlockPos::containing( SourceToSteve( pPlayer->GetAbsOrigin() + Vector( 0, 0, 1 ) ) );
 }
 
-CON_COMMAND_F( steve_setblock, "Cheat: steve_setblock <wool|tnt|rail|air> <dx> <dy> <dz> [count east]  (offsets in blocks from your feet cell; dy is up)", FCVAR_CHEAT )
+CON_COMMAND_F( steve_setblock, "Cheat: steve_setblock <wool|tnt|rail|ladder|ice|planks|end_stone|obsidian|air> <dx> <dy> <dz> [count east]  (offsets in blocks from your feet cell; dy is up)", FCVAR_CHEAT )
 {
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
 	steve::BlockType type;

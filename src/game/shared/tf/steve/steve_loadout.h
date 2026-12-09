@@ -5,11 +5,11 @@
 // The keys follow the Engineer's slots ("Steve's Loadout.md"):
 //   1 primary     bow, crossbow or ender pearls
 //   2 melee       sword, diamond axe, diamond pickaxe or netherite hoe
-//   3 wool
+//   3 block      wool, ice, planks, end stone or obsidian (the building slot's item)
 //   4 secondary   TNT, rails, fire charges or a spawn egg
 //   then the secondary's sub-items: flint and steel with TNT, up-rails and down-rails with rails
 //   then the lead (drags your own mobs along)
-//   (wool, rails and TNT are bought with metal; flint and steel is free)
+//   (blocks, rails and TNT are bought with metal; flint and steel is free)
 //
 // SteveHotbarSlot_t names an item, not a key: SteveHotbarLayout (tf_weapon_steve.h) maps keys to
 // slots for a player's secondary. Ranged, melee and secondary hold the TF2 items Steve's loadout gave
@@ -28,7 +28,7 @@ enum SteveHotbarSlot_t
 	STEVE_HOTBAR_RANGED = 0,
 	STEVE_HOTBAR_MELEE,
 	STEVE_HOTBAR_SECONDARY,
-	STEVE_HOTBAR_WOOL,
+	STEVE_HOTBAR_BLOCK,		// the block picked in the loadout screen's building slot
 	STEVE_HOTBAR_FLINT,		// only with TNT
 	STEVE_HOTBAR_RAIL_UP,	// only with rails
 	STEVE_HOTBAR_RAIL_DOWN,	// only with rails

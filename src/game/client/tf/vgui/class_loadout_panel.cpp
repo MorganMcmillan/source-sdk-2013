@@ -178,14 +178,16 @@ const LoadoutPanelPositioningInstance g_LoadoutPanelPositioning_Engineer =
 	}
 };
 
-// Steve: primary, secondary and melee (steve/steve_items.h). His builder lives in the hidden
-// building slot, like Engineer's buildings, and he has no cosmetics or taunts yet.
+// Steve: primary, secondary, melee and his block (steve/steve_items.h). The block is in the building
+// slot, shown as the fourth like Spy's sapper. He has no cosmetics or taunts yet.
 const LoadoutPanelPositioningInstance g_LoadoutPanelPositioning_Steve =
 {
 	{
 		1,	// LOADOUT_POSITION_PRIMARY = 0,
 		2,	// LOADOUT_POSITION_SECONDARY,
 		3,	// LOADOUT_POSITION_MELEE,
+		0,	// LOADOUT_POSITION_UTILITY,  // STAGING ONLY
+		4,	// LOADOUT_POSITION_BUILDING,		// the block
 	}
 };
 
