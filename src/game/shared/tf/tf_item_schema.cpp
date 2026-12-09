@@ -876,6 +876,21 @@ bool CTFTauntInfo::BInitFromKV( KeyValues *pKV, CUtlVector<CUtlString> *pVecErro
 		}
 	}
 
+	// Steve has no scenes of his own; borrow the first class's so he can join partner/mimic taunts (RPS, Conga).
+	// shortcut: scenes play on Steve's model with no matching animations; add Steve animations later.
+	if ( m_bIsPartnerTaunt )
+	{
+		CUtlVector< const char* > *vecs[] = { m_vecIntroScenes, m_vecOutroScenes, m_vecPartnerTauntInitiatorScenes, m_vecPartnerTauntReceiverScenes };
+		for ( int v = 0; v < ARRAYSIZE( vecs ); v++ )
+		{
+			for ( int i = 1; i < LOADOUT_COUNT && vecs[v][TF_CLASS_STEVE].Count() == 0; i++ )
+			{
+				if ( i != TF_CLASS_STEVE )
+					vecs[v][TF_CLASS_STEVE] = vecs[v][i];
+			}
+		}
+	}
+
 	return true;
 }
 
