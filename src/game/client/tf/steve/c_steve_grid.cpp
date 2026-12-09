@@ -48,6 +48,9 @@ struct SteveDrawQuad_t
 	color32 color;
 };
 
+static void SteveExplosionBounds( Vector &mins, Vector &maxs );	// the particles are drawn by the grid, so it must not be culled away from them
+static bool SteveHasExplosions();
+
 static IMaterial *SteveMaterial( steve::Texture texture, steve::DyeColor color )
 {
 	return materials->FindMaterial( SteveMaterialName( texture, color ), TEXTURE_GROUP_MODEL );
@@ -262,6 +265,8 @@ void C_SteveGrid::ClientThink()
 		m_bFireDirty = true;	// fire models depend on neighbouring blocks
 		ClientLeafSystem()->RenderableChanged( RenderHandle() );
 	}
+	if ( SteveHasExplosions() )
+		ClientLeafSystem()->RenderableChanged( RenderHandle() );	// its bounds follow the particles
 	if ( m_bFireDirty )
 	{
 		RebuildFireQuads();
@@ -400,6 +405,7 @@ void C_SteveGrid::GetRenderBounds( Vector &mins, Vector &maxs )
 		mins = mins.Min( a );
 		maxs = maxs.Max( b );
 	}
+	SteveExplosionBounds( mins, maxs );
 	if ( mins.x > maxs.x )
 	{
 		mins.Init( -1, -1, -1 );
@@ -612,6 +618,27 @@ void __MsgFunc_SteveExplosion( bf_read &msg )
 USER_MESSAGE_REGISTER( SteveExplosion );
 
 static void SteveAppendSprite( const Vector &vecOrigin, float flSize, steve::Texture texture, std::vector< steve::Quad > &quads );
+
+static bool SteveHasExplosions()
+{
+	return s_ExplosionEmitters.Count() || s_ExplosionParticles.Count();
+}
+
+static void SteveExplosionBounds( Vector &mins, Vector &maxs )
+{
+	// A large burst spreads 4 blocks and its sprites are up to 4 across.
+	const Vector vecPad( 6.0f * STEVE_BLOCK_HU, 6.0f * STEVE_BLOCK_HU, 6.0f * STEVE_BLOCK_HU );
+	for ( int i = 0; i < s_ExplosionEmitters.Count(); ++i )
+	{
+		mins = mins.Min( s_ExplosionEmitters[i].pos - vecPad );
+		maxs = maxs.Max( s_ExplosionEmitters[i].pos + vecPad );
+	}
+	for ( int i = 0; i < s_ExplosionParticles.Count(); ++i )
+	{
+		mins = mins.Min( s_ExplosionParticles[i].pos - vecPad );
+		maxs = maxs.Max( s_ExplosionParticles[i].pos + vecPad );
+	}
+}
 
 static void SteveDrawExplosions()
 {
