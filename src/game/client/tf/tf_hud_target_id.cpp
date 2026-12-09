@@ -931,8 +931,7 @@ void CTargetID::UpdateID( void )
 			// spectators: C_SteveMob::IsVisibleToTargetID).
 			else if ( SteveMobTargetID( pEnt, sIDString, sizeof( sIDString ), flHealth, flMaxHealth ) )
 			{
-				bShowHealth = true;
-				m_pTargetHealth->SetBuilding( true );
+				bShowHealth = true;	// plain health icon, not the building gear
 				iMaxBuffedHealth = (int)flMaxHealth;
 				if ( m_pTargetKillStreakIcon )
 				{
