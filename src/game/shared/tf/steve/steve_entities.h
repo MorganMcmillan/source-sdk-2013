@@ -103,6 +103,19 @@ public:
 	CNetworkVar( float, m_flSimTime ); \
 	CNetworkVar( bool, m_bSimStopped );	/* it hit something and stays put until the server removes it */
 
+
+// The shooter's client flies its own copy of a shot at once (c_steve_grid.cpp SteveClient_RunCommand), so there is
+// no wait for the server's. The server's copy, when it arrives, is hidden (the twin) and the predicted one ends
+// when it does.
+#ifdef CLIENT_DLL
+#define STEVE_PROJECTILE_CLIENT_VARS \
+	bool m_bPredicted;		/* this client's own copy of its shot */ \
+	bool m_bHiddenTwin;		/* the server's copy of a shot this client predicted: not drawn */ \
+	bool m_bHadTwin;		/* a predicted shot whose server copy has arrived */ \
+	double m_flPredictedAt;	/* Plat_FloatTime() when it was predicted */ \
+	EHANDLE m_hTwin;
+#endif
+
 // AbstractArrowEntity: the server steps it with steve::SteveWorld::tickArrow (steve_weapons_server.cpp);
 // clients draw ArrowRenderer's model at the position and direction it carries.
 class CSteveArrowEntity : public CBaseEntity
@@ -120,11 +133,12 @@ public:
 
 #ifdef CLIENT_DLL
 	virtual ~CSteveArrowEntity();
-	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual bool ShouldDraw() OVERRIDE { return !m_bHiddenTwin; }
 	virtual bool ShouldInterpolate() OVERRIDE { return false; }	// flown by its own sim: ClientThink places it
 	virtual void ClientThink() OVERRIDE;
 	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
 	struct SteveClientSim_t *m_pClientSim;
+	STEVE_PROJECTILE_CLIENT_VARS
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_OPAQUE_ENTITY; }
@@ -157,11 +171,12 @@ public:
 
 #ifdef CLIENT_DLL
 	virtual ~CSteveEnderPearlEntity();
-	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual bool ShouldDraw() OVERRIDE { return !m_bHiddenTwin; }
 	virtual bool ShouldInterpolate() OVERRIDE { return false; }
 	virtual void ClientThink() OVERRIDE;
 	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
 	struct SteveClientSim_t *m_pClientSim;
+	STEVE_PROJECTILE_CLIENT_VARS
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_OPAQUE_ENTITY; }
@@ -207,11 +222,12 @@ public:
 
 #ifdef CLIENT_DLL
 	virtual ~CSteveFireballEntity();
-	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual bool ShouldDraw() OVERRIDE { return !m_bHiddenTwin; }
 	virtual bool ShouldInterpolate() OVERRIDE { return false; }
 	virtual void ClientThink() OVERRIDE;
 	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
 	struct SteveClientSim_t *m_pClientSim;
+	STEVE_PROJECTILE_CLIENT_VARS
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_OPAQUE_ENTITY; }

@@ -226,6 +226,8 @@ CSteveArrowEntity::CSteveArrowEntity()
 	m_pSim = NULL;
 #else
 	m_pClientSim = NULL;
+	m_bPredicted = m_bHiddenTwin = m_bHadTwin = false;
+	m_flPredictedAt = 0.0;
 #endif
 }
 
@@ -263,6 +265,8 @@ CSteveEnderPearlEntity::CSteveEnderPearlEntity()
 	m_pSim = NULL;
 #else
 	m_pClientSim = NULL;
+	m_bPredicted = m_bHiddenTwin = m_bHadTwin = false;
+	m_flPredictedAt = 0.0;
 #endif
 }
 
@@ -313,6 +317,8 @@ CSteveFireballEntity::CSteveFireballEntity()
 	m_bCrit = false;
 #else
 	m_pClientSim = NULL;
+	m_bPredicted = m_bHiddenTwin = m_bHadTwin = false;
+	m_flPredictedAt = 0.0;
 #endif
 }
 

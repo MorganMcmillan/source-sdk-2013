@@ -28,6 +28,7 @@
 #include "engine/IEngineSound.h"
 #include "tf_gamerules.h"
 #include "steve/steve_items.h"
+#include "steve/steve_shots.h"
 #include "steve/tf_weapon_steve.h"
 #include "GameEventListener.h"
 #include "view.h"
@@ -901,8 +902,9 @@ static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjSt
 	return result.kind == steve::ProjectileTickResult::Kind::Flying && !s.inGround;
 }
 
-// Where the projectile is drawn this frame, in Source units. False until the server has sent a state.
-static bool SteveProjOrigin( SteveProjType_t type, SteveClientSim_t *&pSim, const SteveProjState_t &net, float flSimTime, bool bStopped, Vector &vecOut )
+// Where the projectile is drawn this frame, in Source units. False until the server has sent a state. flElapsed is
+// how long ago the state was, in seconds, or negative to work it out from the server's clock.
+static bool SteveProjOrigin( SteveProjType_t type, SteveClientSim_t *&pSim, const SteveProjState_t &net, float flSimTime, bool bStopped, float flElapsed, Vector &vecOut )
 {
 	C_SteveGrid *pGrid = C_SteveGrid::Get();
 	if ( !pGrid || flSimTime <= 0.0f )
@@ -918,9 +920,12 @@ static bool SteveProjOrigin( SteveProjType_t type, SteveClientSim_t *&pSim, cons
 		s.a = s.b = net;
 		s.bDone = bStopped || !SteveProjTick( pGrid, type, s.b );
 	}
-	// Up to where the server is now: its clock reads about our time plus what the packet took.
-	INetChannelInfo *pNet = engine->GetNetChannelInfo();
-	const float flElapsed = clamp( gpGlobals->curtime + ( pNet ? pNet->GetLatency( FLOW_INCOMING ) : 0.0f ) - flSimTime, 0.0f, 0.5f );
+	if ( flElapsed < 0.0f )
+	{
+		// Up to where the server is now: its clock reads about our time plus what the packet took.
+		INetChannelInfo *pNet = engine->GetNetChannelInfo();
+		flElapsed = clamp( gpGlobals->curtime + ( pNet ? pNet->GetLatency( FLOW_INCOMING ) : 0.0f ) - flSimTime, 0.0f, 0.5f );
+	}
 	const int nWanted = (int)( flElapsed / STEVE_TICK_INTERVAL );
 	while ( s.nTicks < nWanted && !s.bDone )
 	{
@@ -944,6 +949,143 @@ static SteveProjState_t SteveProjNetState( const Vector &pos, const Vector &delt
 	return s;
 }
 
+//-----------------------------------------------------------------------------
+// Predicted shots. The shooter's client flies its own copy of each shot from the moment its command fires it
+// (SteveClient_RunCommand), started exactly as the server starts its copy (steve_shots.h). When the server's copy
+// arrives it is hidden, in the order the shots were made; the predicted one lives as long as it does, and goes
+// if none turns up (the server refused the shot). A shot the client didn't predict is simply drawn when it arrives.
+//-----------------------------------------------------------------------------
+struct StevePredictedShot_t
+{
+	EHANDLE hShot;
+	SteveProjType_t type;
+	int iKind;				// SteveFireballKind_t for a fireball
+};
+static CUtlVector< StevePredictedShot_t > s_PredictedShots;
+
+static C_BaseEntity *SteveSpawnPredictedShot( C_TFPlayer *pOwner, SteveProjType_t type, int iKind, const SteveProjState_t &st )
+{
+	C_BaseEntity *pShot = NULL;
+	if ( type == STEVE_PROJ_ARROW )
+	{
+		C_SteveArrowEntity *p = new C_SteveArrowEntity;
+		p->m_vecSimPos = Vector( (float)st.pos.x, (float)st.pos.y, (float)st.pos.z );
+		p->m_vecSimDelta = Vector( (float)st.delta.x, (float)st.delta.y, (float)st.delta.z );
+		p->m_flSimTime = 1.0f;
+		p->m_bPredicted = true;
+		p->m_flPredictedAt = Plat_FloatTime();
+		pShot = p;
+	}
+	else if ( type == STEVE_PROJ_PEARL )
+	{
+		C_SteveEnderPearlEntity *p = new C_SteveEnderPearlEntity;
+		p->m_vecSimPos = Vector( (float)st.pos.x, (float)st.pos.y, (float)st.pos.z );
+		p->m_vecSimDelta = Vector( (float)st.delta.x, (float)st.delta.y, (float)st.delta.z );
+		p->m_flSimTime = 1.0f;
+		p->m_bPredicted = true;
+		p->m_flPredictedAt = Plat_FloatTime();
+		pShot = p;
+	}
+	else
+	{
+		C_SteveFireballEntity *p = new C_SteveFireballEntity;
+		p->m_vecSimPos = Vector( (float)st.pos.x, (float)st.pos.y, (float)st.pos.z );
+		p->m_vecSimDelta = Vector( (float)st.delta.x, (float)st.delta.y, (float)st.delta.z );
+		p->m_vecSimPower = Vector( (float)st.power.x, (float)st.power.y, (float)st.power.z );
+		p->m_flSimInertia = st.inertia;
+		p->m_flSimTime = 1.0f;
+		p->m_iKind = iKind;
+		p->m_bPredicted = true;
+		p->m_flPredictedAt = Plat_FloatTime();
+		pShot = p;
+	}
+	if ( !pShot->InitializeAsClientEntity( NULL, RENDER_GROUP_OPAQUE_ENTITY ) )
+	{
+		pShot->Release();
+		return NULL;
+	}
+	pShot->ChangeTeam( pOwner->GetTeamNumber() );
+	pShot->SetOwnerEntity( pOwner );
+	pShot->SetAbsOrigin( SteveToSource( st.pos ) );
+	pShot->SetNextClientThink( CLIENT_THINK_ALWAYS );
+	StevePredictedShot_t &entry = s_PredictedShots[ s_PredictedShots.AddToTail() ];
+	entry.hShot = pShot;
+	entry.type = type;
+	entry.iKind = iKind;
+	return pShot;
+}
+
+// A server shot of this type has just arrived: if it's the local player's and a predicted one is waiting, they're twins.
+// Returns the predicted shot's entity, or NULL (the server's is then drawn as usual).
+static C_BaseEntity *SteveMatchPredictedShot( C_BaseEntity *pServerShot, SteveProjType_t type, int iKind )
+{
+	C_BasePlayer *pLocal = C_BasePlayer::GetLocalPlayer();
+	if ( !pLocal || pServerShot->GetOwnerEntity() != pLocal )
+		return NULL;
+	for ( int i = 0; i < s_PredictedShots.Count(); ++i )
+	{
+		StevePredictedShot_t &p = s_PredictedShots[i];
+		C_BaseEntity *pShot = p.hShot.Get();
+		if ( !pShot )
+		{
+			s_PredictedShots.Remove( i-- );
+			continue;
+		}
+		if ( p.type != type || p.iKind != iKind )
+			continue;
+		s_PredictedShots.Remove( i );	// the oldest waiting one: shots arrive in the order they were made
+		return pShot;
+	}
+	return NULL;
+}
+
+// What every predicted shot does each frame before it's placed: end when it should.
+static bool SteveProjPredictedEnds( C_BaseEntity *pShot, double flPredictedAt, bool bHadTwin, EHANDLE &hTwin )
+{
+	const double flAge = Plat_FloatTime() - flPredictedAt;
+	if ( bHadTwin && !hTwin.Get() )
+		return true;	// the server's copy is gone: the shot has ended
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const float flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0f;
+	if ( !bHadTwin && flAge > flRoundTrip + 0.6 )
+		return true;	// the server never made one: it refused the shot
+	return flAge > 25.0;
+}
+
+template < class T >
+static void SteveProjClientThink( T *pShot, SteveProjType_t type, const SteveProjState_t &net )
+{
+	float flElapsed = -1.0f;
+	if ( pShot->m_bPredicted )
+	{
+		if ( SteveProjPredictedEnds( pShot, pShot->m_flPredictedAt, pShot->m_bHadTwin, pShot->m_hTwin ) )
+		{
+			pShot->Release();
+			return;
+		}
+		flElapsed = (float)( Plat_FloatTime() - pShot->m_flPredictedAt );
+	}
+	else if ( pShot->m_bHiddenTwin )
+		return;	// it's drawn by the predicted copy
+	Vector vecOrigin;
+	if ( SteveProjOrigin( type, pShot->m_pClientSim, net, pShot->m_flSimTime, pShot->m_bSimStopped, flElapsed, vecOrigin ) )
+		pShot->SetAbsOrigin( vecOrigin );
+}
+
+// The server's copy has arrived: hide it if its shooter flew his own.
+template < class T >
+static void SteveProjCreated( T *pServerShot, SteveProjType_t type, int iKind )
+{
+	pServerShot->SetNextClientThink( CLIENT_THINK_ALWAYS );
+	C_BaseEntity *pPredicted = SteveMatchPredictedShot( pServerShot, type, iKind );
+	if ( !pPredicted )
+		return;
+	pServerShot->m_bHiddenTwin = true;
+	T *p = static_cast< T * >( pPredicted );
+	p->m_hTwin = pServerShot;
+	p->m_bHadTwin = true;
+}
+
 C_SteveArrowEntity::~C_SteveArrowEntity() { delete m_pClientSim; }
 C_SteveEnderPearlEntity::~C_SteveEnderPearlEntity() { delete m_pClientSim; }
 C_SteveFireballEntity::~C_SteveFireballEntity() { delete m_pClientSim; }
@@ -951,43 +1093,44 @@ C_SteveFireballEntity::~C_SteveFireballEntity() { delete m_pClientSim; }
 void C_SteveArrowEntity::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
-	if ( updateType == DATA_UPDATE_CREATED )
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
+	if ( updateType == DATA_UPDATE_CREATED && !m_bPredicted )
+		SteveProjCreated( this, STEVE_PROJ_ARROW, 0 );
 }
 
 void C_SteveArrowEntity::ClientThink()
 {
-	Vector vecOrigin;
-	if ( SteveProjOrigin( STEVE_PROJ_ARROW, m_pClientSim, SteveProjNetState( m_vecSimPos, m_vecSimDelta ), m_flSimTime, m_bSimStopped, vecOrigin ) )
-		SetAbsOrigin( vecOrigin );
+	SteveProjClientThink( this, STEVE_PROJ_ARROW, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
+	if ( m_bPredicted && m_pClientSim )
+	{
+		// ArrowRenderer's yaw and pitch from its motion (a networked arrow's come from the server).
+		const steve::Vec3d &d = m_pClientSim->b.delta;
+		m_flArrowYaw = (float)( atan2( d.x, d.z ) * 180.0 / M_PI );
+		m_flArrowPitch = (float)( atan2( d.y, sqrt( d.x * d.x + d.z * d.z ) ) * 180.0 / M_PI );
+	}
 }
 
 void C_SteveEnderPearlEntity::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
-	if ( updateType == DATA_UPDATE_CREATED )
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
+	if ( updateType == DATA_UPDATE_CREATED && !m_bPredicted )
+		SteveProjCreated( this, STEVE_PROJ_PEARL, 0 );
 }
 
 void C_SteveEnderPearlEntity::ClientThink()
 {
-	Vector vecOrigin;
-	if ( SteveProjOrigin( STEVE_PROJ_PEARL, m_pClientSim, SteveProjNetState( m_vecSimPos, m_vecSimDelta ), m_flSimTime, m_bSimStopped, vecOrigin ) )
-		SetAbsOrigin( vecOrigin );
+	SteveProjClientThink( this, STEVE_PROJ_PEARL, SteveProjNetState( m_vecSimPos, m_vecSimDelta ) );
 }
 
 void C_SteveFireballEntity::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
-	if ( updateType == DATA_UPDATE_CREATED )
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
+	if ( updateType == DATA_UPDATE_CREATED && !m_bPredicted )
+		SteveProjCreated( this, STEVE_PROJ_FIREBALL, m_iKind );
 }
 
 void C_SteveFireballEntity::ClientThink()
 {
-	Vector vecOrigin;
-	if ( SteveProjOrigin( STEVE_PROJ_FIREBALL, m_pClientSim, SteveProjNetState( m_vecSimPos, m_vecSimDelta, m_vecSimPower, m_flSimInertia ), m_flSimTime, m_bSimStopped, vecOrigin ) )
-		SetAbsOrigin( vecOrigin );
+	SteveProjClientThink( this, STEVE_PROJ_FIREBALL, SteveProjNetState( m_vecSimPos, m_vecSimDelta, m_vecSimPower, m_flSimInertia ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -1481,8 +1624,53 @@ static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClie
 	c.flNextPlace = gpGlobals->curtime + 0.1f;	// as the server's repeat
 }
 
+// The shots, flown at once on this client: started as the server will start its copies of them (steve_shots.h).
+static void SteveClientShootArrows( C_TFPlayer *pPlayer, float flVelocity, const float *pSpread, int nArrows )
+{
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	int64_t seed;
+	if ( !pGrid || !SteveShotSeed( seed ) )
+		return;
+	const SteveShot_t shot = SteveShotOf( pPlayer );
+	steve::JavaRandom rng( seed );
+	for ( int i = 0; i < nArrows; ++i )
+	{
+		SteveProjState_t st;
+		st.pos = SteveShotArrowPos( shot );
+		st.delta = SteveShotArrowDelta( shot, flVelocity, pSpread ? pSpread[i] : 0.0f, rng );
+		SteveProjTick( pGrid, STEVE_PROJ_ARROW, st );	// the launch is an arrow's first tick, as on the server
+		SteveSpawnPredictedShot( pPlayer, STEVE_PROJ_ARROW, 0, st );
+	}
+}
+
+static void SteveClientThrowPearl( C_TFPlayer *pPlayer )
+{
+	int64_t seed;
+	if ( !SteveShotSeed( seed ) )
+		return;
+	steve::JavaRandom rng( seed );
+	SteveProjState_t st;
+	SteveShotPearl( SteveShotOf( pPlayer ), rng, st.pos, st.delta );
+	SteveSpawnPredictedShot( pPlayer, STEVE_PROJ_PEARL, 0, st );
+}
+
+static void SteveClientShootFireball( C_TFPlayer *pPlayer, bool bWindCharge )
+{
+	int64_t seed;
+	if ( !SteveShotSeed( seed ) )
+		return;
+	steve::JavaRandom rng( seed );
+	const steve::FireballState f = bWindCharge ? SteveShotWindCharge( SteveShotOf( pPlayer ), rng ) : SteveShotFireball( SteveShotOf( pPlayer ) );
+	SteveProjState_t st;
+	st.pos = f.pos;
+	st.delta = f.delta;
+	st.power = f.power;
+	st.inertia = f.inertia;
+	SteveSpawnPredictedShot( pPlayer, STEVE_PROJ_FIREBALL, bWindCharge ? STEVE_FIREBALL_WIND_CHARGE : STEVE_FIREBALL_STEVE, st );
+}
+
 // A right click that isn't a block: what SteveSecondaryDown does for the bow, crossbow, pearls, fireballs and wind
-// charges, as far as the sound goes (the projectile itself is the server's).
+// charges: the sound, and the shot itself, flown at once.
 static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c, steve::HeldItem item )
 {
 	if ( SteveClientAimsRail( pPlayer, pGrid ) )
@@ -1496,7 +1684,10 @@ static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, S
 		if ( pPlayer->IsSteveCrossbowLoaded() )
 		{
 			if ( !c.bCrossbowSpent )
+			{
 				SteveClientSound( "Steve.item.crossbow.shoot", eye, 1.0f );
+				SteveClientShootArrows( pPlayer, steve::kCrossbowVelocity, steve::kMultishotAngles.data(), 3 );
+			}
 			c.bCrossbowSpent = true;
 			return;
 		}
@@ -1515,6 +1706,10 @@ static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, S
 	const float flLength = pPlayer->GetSteveCooldownLength( SteveHeldSlot() );
 	c.flNextThrow = gpGlobals->curtime + ( flLength > 0.0f ? flLength : 0.5f );
 	SteveClientSound( pszThrow, eye );
+	if ( item == steve::HeldItem::EnderPearl )
+		SteveClientThrowPearl( pPlayer );
+	else
+		SteveClientShootFireball( pPlayer, item == steve::HeldItem::WindCharge );
 }
 
 // Letting go of a drawn bow shoots it (SteveBowUp).
@@ -1527,8 +1722,11 @@ static void SteveClientSecondaryUp( C_TFPlayer *pPlayer, SteveClientCmd_t &c, st
 	if ( item != steve::HeldItem::Bow || pPlayer->GetAmmoCount( TF_AMMO_PRIMARY ) < 1 )
 		return;
 	const float flPower = steve::bowPowerForTime( ticks );
-	if ( steve::bowCanFire( flPower ) )	// BowItem.releaseUsing's pitch: 1 / (random * 0.4 + 1.2) + power * 0.5
-		SteveClientSound( "Steve.entity.arrow.shoot", pPlayer->EyePosition(), 1.0f / ( RandomFloat( 0.0f, 1.0f ) * 0.4f + 1.2f ) + flPower * 0.5f );
+	if ( !steve::bowCanFire( flPower ) )
+		return;
+	// BowItem.releaseUsing's pitch: 1 / (random * 0.4 + 1.2) + power * 0.5
+	SteveClientSound( "Steve.entity.arrow.shoot", pPlayer->EyePosition(), 1.0f / ( RandomFloat( 0.0f, 1.0f ) * 0.4f + 1.2f ) + flPower * 0.5f );
+	SteveClientShootArrows( pPlayer, steve::bowVelocity( flPower ), NULL, 1 );
 }
 
 // SteveMineStep: the block aimed at takes steve::miningProgressPerTick each tick, on top of the damage the server
