@@ -25,6 +25,7 @@
 #include "steve/steve_entities.h"
 #include "steve/steve_loadout.h"
 #include "steve/steve_items.h"
+#include "steve/steve_shots.h"
 #include "steve/tf_weapon_steve.h"
 #include "steve/steve_mob.h"
 #include "tf_player.h"
@@ -418,13 +419,11 @@ CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw(CBasePlayer *pOwner)
 	CSteveEnderPearlEntity *pPearl = (CSteveEnderPearlEntity *)CreateEntityByName("steve_ender_pearl");
 	if (!pPearl)
 		return NULL;
-	const QAngle ang = pOwner->EyeAngles();
 	pPearl->m_pSim = new StevePearlSim_t;
 	steve::PearlState &st = pPearl->m_pSim->state;
-	// ThrowableEntity spawns at the thrower's eye height minus 0.1.
-	st.pos = SourceToSteve(pOwner->EyePosition()) - steve::Vec3d{0, 0.1, 0};
-	st.delta = steve::pearlLaunchVelocity(ang.x, -90.0f - ang.y, SteveShooterVelocity(pOwner), pOwner->GetGroundEntity() != NULL,
-										  pGrid->World().random());
+	int64_t seed;
+	steve::JavaRandom shotRng(SteveShotSeed(seed) ? seed : pGrid->World().random().nextLong());
+	SteveShotPearl(SteveShotOf(pOwner), shotRng, st.pos, st.delta); // as the thrower's client works it out
 	st.ownerId = pOwner->entindex();
 	pPearl->m_pSim->flBornTime = gpGlobals->curtime;
 	pPearl->m_pSim->prevPos = st.pos;
@@ -612,12 +611,11 @@ CSteveFireballEntity *CSteveFireballEntity::LaunchWindCharge(CBasePlayer *pOwner
 	CSteveFireballEntity *pBall = pGrid ? (CSteveFireballEntity *)CreateEntityByName("steve_fireball") : NULL;
 	if (!pBall)
 		return NULL;
-	const QAngle ang = pOwner->EyeAngles();
 	pBall->m_pSim = new SteveFireballSim_t;
 	steve::FireballState &st = pBall->m_pSim->state;
-	st = steve::windChargeLaunch(ang.x, -90.0f - ang.y, SourceToSteve(pOwner->EyePosition()), SteveShooterVelocity(pOwner),
-								 pOwner->GetGroundEntity() != NULL, pOwner->entindex(),
-								 steve::BlockOwner{pOwner->entindex(), pOwner->GetTeamNumber()}, pGrid->World().random());
+	int64_t seed;
+	steve::JavaRandom shotRng(SteveShotSeed(seed) ? seed : pGrid->World().random().nextLong());
+	st = SteveShotWindCharge(SteveShotOf(pOwner), shotRng);
 	pBall->m_iKind = STEVE_FIREBALL_WIND_CHARGE;
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
@@ -694,11 +692,9 @@ CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
 	CSteveFireballEntity *pBall = (CSteveFireballEntity *)CreateEntityByName("steve_fireball");
 	if (!pBall)
 		return NULL;
-	const QAngle ang = pOwner->EyeAngles();
 	pBall->m_pSim = new SteveFireballSim_t;
 	steve::FireballState &st = pBall->m_pSim->state;
-	st = steve::fireballLaunch(ang.x, -90.0f - ang.y, SourceToSteve(pOwner->EyePosition()), pOwner->entindex(),
-							   steve::BlockOwner{pOwner->entindex(), pOwner->GetTeamNumber()});
+	st = SteveShotFireball(SteveShotOf(pOwner));
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
 	pBall->m_pSim->flAcc = 0.0f;
@@ -992,15 +988,14 @@ static void SteveShootArrows(CTFPlayer *pPlayer, float flVelocity, bool bCrit, d
 	CSteveGrid *pGrid = CSteveGrid::Get();
 	if (!pGrid)
 		return;
-	const QAngle ang = pPlayer->EyeAngles();
-	const float flYaw = -90.0f - ang.y, flPitch = ang.x;
-	const steve::Vec3d shooterVel = SteveShooterVelocity(pPlayer);
-	const bool bGround = pPlayer->GetGroundEntity() != NULL;
-	const steve::Vec3d eye = SourceToSteve(pPlayer->EyePosition()) - steve::Vec3d{0, 0.1, 0};
+	// What the arrows start as is worked out from the shooter's command, as his client does for its own copies.
+	const SteveShot_t shot = SteveShotOf(pPlayer);
+	const steve::Vec3d eye = SteveShotArrowPos(shot);
+	int64_t seed;
+	steve::JavaRandom shotRng(SteveShotSeed(seed) ? seed : pGrid->World().random().nextLong());
 	for (int i = 0; i < nArrows; ++i)
 	{
-		const steve::Vec3d delta = steve::arrowLaunchVelocity(flPitch, flYaw, flVelocity, 1.0f,
-															  pSpread ? pSpread[i] : 0.0f, shooterVel, bGround, pGrid->World().random());
+		const steve::Vec3d delta = SteveShotArrowDelta(shot, flVelocity, pSpread ? pSpread[i] : 0.0f, shotRng);
 		CSteveArrowEntity::Launch(pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage);
 	}
 	steve::JavaRandom &rand = pGrid->World().random();
