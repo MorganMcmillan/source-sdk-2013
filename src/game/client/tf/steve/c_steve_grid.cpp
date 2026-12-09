@@ -24,6 +24,8 @@
 #include "c_tf_player.h"
 #include "in_buttons.h"
 #include "prediction.h"
+#include "inetchannelinfo.h"
+#include "engine/IEngineSound.h"
 #include "tf_gamerules.h"
 #include "steve/steve_items.h"
 #include "steve/tf_weapon_steve.h"
