@@ -1129,6 +1129,7 @@ private:
 
 	CNetworkVector( m_vecRagdollVelocity );
 	CNetworkVector( m_vecRagdollOrigin );
+	CNetworkVector( m_vecSteveAngles );
 	CNetworkHandle( CTFPlayer, m_hPlayer );
 	float m_fDeathTime;
 	bool  m_bFadingOut;

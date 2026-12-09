@@ -394,6 +394,7 @@ public:
 		m_bCritOnHardHit = false;
 		m_vecRagdollOrigin.Init();
 		m_vecRagdollVelocity.Init();
+		m_vecSteveAngles.Init();
 	}
 
 	~CTFRagdoll()
@@ -419,6 +420,7 @@ public:
 	CNetworkHandle( CBasePlayer, m_hPlayer );
 	CNetworkVector( m_vecRagdollVelocity );
 	CNetworkVector( m_vecRagdollOrigin );
+	CNetworkVector( m_vecSteveAngles );	// Steve's body yaw and head pitch (x = pitch, y = yaw) as he died
 	CNetworkVar( bool, m_bGib );
 	CNetworkVar( bool, m_bBurning );
 	CNetworkVar( bool, m_bElectrocuted );
@@ -443,6 +445,7 @@ LINK_ENTITY_TO_CLASS( tf_ragdoll, CTFRagdoll );
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE( CTFRagdoll, DT_TFRagdoll )
 	SendPropVector( SENDINFO( m_vecRagdollOrigin ), -1,  SPROP_COORD ),
+	SendPropVector( SENDINFO( m_vecSteveAngles ), -1, SPROP_NOSCALE ),
 	SendPropEHandle( SENDINFO ( m_hPlayer) ),
 	SendPropVector	( SENDINFO(m_vecForce), -1, SPROP_NOSCALE ),
 	SendPropVector( SENDINFO( m_vecRagdollVelocity ), 13, SPROP_ROUNDDOWN, -2048.0f, 2048.0f ),
@@ -6565,6 +6568,11 @@ void CTFPlayer::ForceChangeTeam( int iTeamNum, bool bFullTeamSwitch )
 	
 	m_iPreviousteam = iOldTeam;
 	
+	if ( iNewTeam < FIRST_GAME_TEAM && IsAlive() && IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		CommitSuicide( false, true );
+	}
+
 	BaseClass::ChangeTeam( iNewTeam, false, true );
 
 	if ( !bFullTeamSwitch )
@@ -6683,6 +6691,12 @@ void CTFPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent, bool bAu
 				AllowInstantSpawn();
 			}
 		}
+	}
+
+	// Leaving for spectator/unassigned while alive must still be a death, so Steve falls over.
+	if ( iTeamNum < FIRST_GAME_TEAM && IsAlive() && IsPlayerClass( TF_CLASS_STEVE ) )
+	{
+		CommitSuicide( false, true );
 	}
 
 	BaseClass::ChangeTeam( iTeamNum, bAutoTeam, bSilent, bAutoBalance );
@@ -15731,6 +15745,7 @@ void CTFPlayer::CreateRagdollEntity( bool bGib, bool bBurning, bool bElectrocute
 	{
 		pRagdoll->m_vecRagdollOrigin = GetAbsOrigin();
 		pRagdoll->m_vecRagdollVelocity = GetAbsVelocity();
+		pRagdoll->m_vecSteveAngles = Vector( EyeAngles().x, GetAbsAngles().y, 0 );
 		pRagdoll->m_vecForce = m_vecForce;
 		pRagdoll->m_nForceBone = m_nForceBone;
 		pRagdoll->m_hPlayer = this;

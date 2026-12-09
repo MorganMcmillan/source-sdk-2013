@@ -519,6 +519,7 @@ ConVar cl_ragdoll_pronecheck_distance( "cl_ragdoll_pronecheck_distance", "64", F
 
 IMPLEMENT_CLIENTCLASS_DT_NOBASE( C_TFRagdoll, DT_TFRagdoll, CTFRagdoll )
 	RecvPropVector( RECVINFO(m_vecRagdollOrigin) ),
+	RecvPropVector( RECVINFO(m_vecSteveAngles) ),
 	RecvPropEHandle( RECVINFO( m_hPlayer ) ),
 	RecvPropVector( RECVINFO(m_vecForce) ),
 	RecvPropVector( RECVINFO(m_vecRagdollVelocity) ),
@@ -1237,10 +1238,8 @@ void C_TFRagdoll::OnDataChanged( DataUpdateType_t type )
 		// Steve never ragdolls, gibs or dissolves: he falls over like Minecraft's player.
 		if ( m_iClass == TF_CLASS_STEVE )
 		{
-			if ( bCreateRagdoll )
-			{
-				CreateSteveCorpse();
-			}
+			// Always: bCreateRagdoll only guards stale gibs/ragdolls, and skipping here made him vanish.
+			CreateSteveCorpse();
 			return;
 		}
 
@@ -1405,6 +1404,9 @@ void C_TFRagdoll::CreateSteveCorpse()
 	SetNetworkOrigin( m_vecRagdollOrigin );
 	SetAbsOrigin( m_vecRagdollOrigin );
 	SetAbsVelocity( vec3_origin );
+	// The server's angles at death are the fallback when the player is dormant (out of PVS).
+	SetAbsAngles( QAngle( 0, m_vecSteveAngles.GetY(), 0 ) );
+	m_flSteveHeadPitch = m_vecSteveAngles.GetX();
 	if ( pPlayer && !pPlayer->IsDormant() )
 	{
 		SetAbsAngles( pPlayer->GetRenderAngles() );
