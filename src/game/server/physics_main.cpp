@@ -535,6 +535,8 @@ public:
 //-----------------------------------------------------------------------------
 // Generates a list of potential blocking entities
 //-----------------------------------------------------------------------------
+bool SteveIsMob( CBaseEntity *pEnt );	// steve_mob_server.cpp
+
 class CPushBlockerEnum : public IPartitionEnumerator
 {
 public:
@@ -634,6 +636,10 @@ private:
 		{
 			return NULL;
 		}
+
+		// Doors never push, and are never blocked by, Steve's mobs (they'd hold the door ajar).
+		if ( SteveIsMob( pCheck ) && ( FClassnameIs( m_pRootHighestParent, "func_door*" ) || FClassnameIs( m_pRootHighestParent, "prop_door*" ) ) )
+			return NULL;
 
 		bool bCollide = false;
 		for ( int i = 0; i < m_collisionGroupCount; i++ )

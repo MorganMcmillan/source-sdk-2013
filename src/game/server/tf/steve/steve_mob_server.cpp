@@ -1604,6 +1604,11 @@ void CSteveMob::ShoveFromCart(CBaseEntity *pCart)
 	}
 }
 
+bool SteveIsMob(CBaseEntity *pEnt)
+{
+	return dynamic_cast<CSteveMob *>(pEnt) != NULL;
+}
+
 // Called from CFuncTrackTrain::Blocked: a mob in the cart's way is shoved aside instead of stopping it.
 // Returns true if pOther is a mob (handled; the train must not damage or push it further).
 bool SteveShoveMobFromTrain(CBaseEntity *pOther, CBaseEntity *pTrain)
