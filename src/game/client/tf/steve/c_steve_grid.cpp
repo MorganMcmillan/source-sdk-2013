@@ -216,7 +216,38 @@ void C_SteveGrid::ReceiveFragment( bf_read &msg )
 	std::vector< uint8_t > bytes( m_Pending.Base(), m_Pending.Base() + m_Pending.Count() );
 	m_Pending.RemoveAll();
 	std::vector< steve::FireChange > fires;
-	if ( !steve::net::decodeMessage( bytes, Grid(), &fires ) )
+
+	// Take back the predicted blocks, apply the server's, then put back the ones it didn't speak to. setBlockState
+	// records only real changes, so a cell the server set shows up in the changes (even when it set what we
+	// predicted), and that cell is the server's from now on. A section or a clear replaces whole parts of the grid
+	// without recording changes (a join sync, which starts with a clear): the predictions are moot then.
+	const bool bWholeGrid = !bytes.empty() && ( bytes[0] == (uint8_t)steve::net::MessageType::Section || bytes[0] == (uint8_t)steve::net::MessageType::Clear );
+	std::vector< Predicted_t > predicted;
+	predicted.swap( m_Predicted );
+	if ( !bWholeGrid )
+	{
+		Grid().takeChanges();
+		for ( size_t i = 0; i < predicted.size(); ++i )
+			Grid().setBlockState( predicted[i].pos, predicted[i].before );
+		Grid().takeChanges();
+	}
+	const bool bDecoded = steve::net::decodeMessage( bytes, Grid(), &fires );
+	if ( !bWholeGrid && bDecoded )
+	{
+		const std::vector< steve::BlockChange > served = Grid().takeChanges();
+		for ( size_t i = 0; i < predicted.size(); ++i )
+		{
+			bool bServed = false;
+			for ( size_t j = 0; j < served.size() && !bServed; ++j )
+				bServed = served[j].pos == predicted[i].pos;
+			if ( bServed )
+				continue;
+			Grid().setBlockState( predicted[i].pos, predicted[i].predicted );
+			m_Predicted.push_back( predicted[i] );
+		}
+		Grid().takeChanges();
+	}
+	if ( !bDecoded )
 	{
 		DevWarning( "Steve: bad grid message (%d bytes); requesting a full sync\n", (int)bytes.size() );
 		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
@@ -246,6 +277,50 @@ bool C_SteveGrid::HasFire( const steve::BlockPos &p ) const
 	return FindFire( p ) != -1;
 }
 
+void C_SteveGrid::PredictBlock( const steve::BlockPos &pos, steve::BlockState state )
+{
+	// Long enough for the round trip and the server's next think (blocks go out from GridThink, every tick).
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const float flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0f;
+	const double flExpire = Plat_FloatTime() + flRoundTrip + 0.3f;	// real time: curtime in a predicted command runs ahead of the frame's
+	bool bFound = false;
+	for ( size_t i = 0; i < m_Predicted.size() && !bFound; ++i )
+	{
+		if ( m_Predicted[i].pos == pos )
+		{
+			m_Predicted[i].predicted = state;	// the original state stays, to go back to
+			m_Predicted[i].flExpire = flExpire;
+			bFound = true;
+		}
+	}
+	if ( !bFound )
+		m_Predicted.push_back( { pos, Grid().getBlockState( pos ), state, flExpire } );
+	Grid().setBlockState( pos, state );
+	ApplyDirty();
+}
+
+int C_SteveGrid::PredictedMetalSpend() const
+{
+	int nMetal = 0;
+	for ( size_t i = 0; i < m_Predicted.size(); ++i )
+		if ( !m_Predicted[i].predicted.isAir() && m_Predicted[i].before.isAir() )
+			nMetal += Steve_CostOf( m_Predicted[i].predicted );
+	return nMetal;
+}
+
+// Collision (for prediction) and meshes for whatever changed since the last call.
+void C_SteveGrid::ApplyDirty()
+{
+	const std::vector< steve::BlockPos > dirty = Grid().takeDirtySections();
+	if ( dirty.empty() )
+		return;
+	RebuildSections( dirty.data(), (int)dirty.size() );
+	for ( size_t i = 0; i < dirty.size(); ++i )
+		RebuildRenderSection( dirty[i] );
+	m_bFireDirty = true;	// fire models depend on neighbouring blocks
+	ClientLeafSystem()->RenderableChanged( RenderHandle() );
+}
+
 void C_SteveGrid::ClientThink()
 {
 	// Blocks arrive as user messages, not entity state, so a demo started mid-match has none of the
@@ -255,16 +330,22 @@ void C_SteveGrid::ClientThink()
 		engine->ClientCmd_Unrestricted( "steve_request_sync\n" );
 	s_bWasRecordingDemo = bRecording;
 
-	const std::vector< steve::BlockPos > dirty = Grid().takeDirtySections();
-	Grid().takeChanges();	// the client doesn't forward changes
-	if ( !dirty.empty() )
+	// A prediction the server never answered was refused (no-build zone, no metal, someone stepped in): undo it,
+	// unless the cell has since been changed some other way.
+	for ( size_t i = 0; i < m_Predicted.size(); )
 	{
-		RebuildSections( dirty.data(), (int)dirty.size() );	// collision, for prediction
-		for ( size_t i = 0; i < dirty.size(); ++i )
-			RebuildRenderSection( dirty[i] );
-		m_bFireDirty = true;	// fire models depend on neighbouring blocks
-		ClientLeafSystem()->RenderableChanged( RenderHandle() );
+		const Predicted_t &p = m_Predicted[i];
+		if ( Plat_FloatTime() < p.flExpire )
+		{
+			++i;
+			continue;
+		}
+		if ( Grid().getBlockState( p.pos ) == p.predicted )
+			Grid().setBlockState( p.pos, p.before );
+		m_Predicted.erase( m_Predicted.begin() + i );
 	}
+	Grid().takeChanges();	// the client doesn't forward changes
+	ApplyDirty();
 	if ( SteveHasExplosions() )
 		ClientLeafSystem()->RenderableChanged( RenderHandle() );	// its bounds follow the particles
 	if ( m_bFireDirty )
