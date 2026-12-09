@@ -201,7 +201,8 @@ public:
 	virtual float GetStepHeight(void) const OVERRIDE;										// Entity.maxUpStep
 	virtual float GetMaxJumpHeight(void) const OVERRIDE;									// a mob's jump clears a block
 	virtual float GetDeathDropHeight(void) const OVERRIDE { return 3.0f * STEVE_BLOCK_HU; } // PathNavigator's getMaxFallDistance
-	virtual bool ShouldCollideWith(const CBaseEntity *object) const OVERRIDE { return false; }
+	// Players and other mobs are walked through; doors, Steve's blocks and the rest of the map are solid.
+	virtual bool ShouldCollideWith(const CBaseEntity *object) const OVERRIDE { return !object || !const_cast<CBaseEntity *>(object)->IsCombatCharacter(); }
 	virtual bool IsAreaTraversable(const CNavArea *baseArea) const OVERRIDE;
 
 private:
