@@ -56,6 +56,15 @@ ConVar steve_flame_range( "steve_flame_range", "5.5", FCVAR_NOTIFY, "Blocks a fl
 ConVar steve_ignore_nobuild( "steve_ignore_nobuild", "0", FCVAR_CHEAT, "Testing: allow building in no-build zones and respawn rooms." );
 ConVar steve_enemy_ignites_tnt( "steve_enemy_ignites_tnt", "0", FCVAR_NOTIFY, "1: enemy damage lights TNT. 0: enemies break it quietly, like stickies." );
 
+// The attacking team (BLUE in attack/defend and payload, the same convention the TF bots use) can't
+// build or break anything during setup, otherwise a rail laid just outside the spawn lets everyone
+// out before the gates open. (TF2 has no such rule for its own buildings; maps rely on func_nobuild.)
+static bool SteveSetupLocked( const CBasePlayer *pPlayer )
+{
+	return !steve_ignore_nobuild.GetBool() && pPlayer && TFGameRules() && TFGameRules()->InSetup() &&
+		   TFGameRules()->IsAttackDefenseMode() && pPlayer->GetTeamNumber() == TF_TEAM_BLUE;
+}
+
 static float s_flNextFlameIgnite[ MAX_PLAYERS + 1 ];
 static float s_flNextTeamFireBurn[ MAX_PLAYERS + 1 ];
 static float s_flLastAirblastTime[ MAX_PLAYERS + 1 ];
@@ -420,13 +429,7 @@ public:
 		const Vector c = SteveCellCenter( cell );
 		if ( steve_ignore_nobuild.GetBool() )
 			return false;	// cheat convar, for testing in spawn rooms
-		// The attacking team (BLUE in attack/defend and payload, the same
-		// convention the TF bots use) can't build anywhere during setup,
-		// otherwise a rail laid just outside the spawn lets everyone out
-		// before the gates open. (TF2 has no such rule for its own
-		// buildings; maps rely on func_nobuild.)
-		if ( TFGameRules() && TFGameRules()->InSetup() && TFGameRules()->IsAttackDefenseMode() &&
-			 m_pPlacer && m_pPlacer->GetTeamNumber() == TF_TEAM_BLUE )
+		if ( SteveSetupLocked( m_pPlacer ) )
 			return true;
 		// Any active no-build zone, and any respawn room of either team
 		// (a NULL target makes PointInRespawnRoom ignore the team).
@@ -1041,8 +1044,7 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 	if ( !pPlayer || !pPlayer->IsAlive() || !CSteveGrid::Get() || !steve_enabled.GetBool() )
 		return false;
 	// Like placing blocks: the attackers can't build (or burn) anything during setup.
-	if ( !steve_ignore_nobuild.GetBool() && TFGameRules() && TFGameRules()->InSetup() && TFGameRules()->IsAttackDefenseMode() &&
-		 pPlayer->GetTeamNumber() == TF_TEAM_BLUE )
+	if ( SteveSetupLocked( pPlayer ) )
 		return false;
 	steve::PlacementHit hit;
 	if ( !Steve_PointedAt( pPlayer, hit ) )
@@ -1124,7 +1126,7 @@ bool SteveServer_RideRail( CTFPlayer *pPlayer )
 // The Steve block the player is aiming at, within reach (for breaking).
 bool SteveServer_AimedBlock( CTFPlayer *pPlayer, steve::BlockPos &cell, steve::BlockState &state )
 {
-	if ( !pPlayer || !pPlayer->IsAlive() || !CSteveGrid::Get() )
+	if ( !pPlayer || !pPlayer->IsAlive() || !CSteveGrid::Get() || SteveSetupLocked( pPlayer ) )
 		return false;
 	steve::PlacementHit hit;
 	if ( !Steve_PointedAt( pPlayer, hit ) || hit.layer != steve::PlacementHit::Layer::Grid )
