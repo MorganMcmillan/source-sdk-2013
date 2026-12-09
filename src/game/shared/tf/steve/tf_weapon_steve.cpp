@@ -148,8 +148,8 @@ int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
 		return n;
 	}
 	pSlots[n++] = STEVE_HOTBAR_RANGED;
-	pSlots[n++] = STEVE_HOTBAR_MELEE;
 	pSlots[n++] = STEVE_HOTBAR_BLOCK;
+	pSlots[n++] = STEVE_HOTBAR_MELEE;	// next to the secondary, so mace and wind charge combos are one key apart
 	pSlots[n++] = STEVE_HOTBAR_SECONDARY;
 	switch ( SteveHotbarKind( pPlayer, STEVE_HOTBAR_SECONDARY ) )
 	{

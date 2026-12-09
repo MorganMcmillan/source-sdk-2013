@@ -85,7 +85,7 @@ struct SteveItemInfo_t
 	int				iDefIndex;
 	SteveItemKind_t	eKind;
 	int				iMob;		// steve::MobType for a spawn egg, or -1
-	int				iBlock;		// steve::BlockType a building-slot item places with the block key (hotbar key 3), or 0
+	int				iBlock;		// steve::BlockType a building-slot item places with the block key (hotbar key 2), or 0
 };
 
 namespace steve { struct MeleeTool; }

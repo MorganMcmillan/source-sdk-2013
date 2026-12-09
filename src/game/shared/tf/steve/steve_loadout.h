@@ -4,8 +4,8 @@
 //
 // The keys follow the Engineer's slots ("Steve's Loadout.md"):
 //   1 primary     bow, crossbow or ender pearls
-//   2 melee       sword, diamond axe, diamond pickaxe or netherite hoe
-//   3 block      wool, ice, planks, end stone or obsidian (the building slot's item)
+//   2 block       wool, ice, planks, end stone or obsidian (the building slot's item)
+//   3 melee       sword, diamond axe, diamond pickaxe, netherite hoe or mace
 //   4 secondary   TNT, rails, fire charges or a spawn egg
 //   then the secondary's sub-items: flint and steel with TNT, up-rails and down-rails with rails
 //   then the lead (drags your own mobs along)

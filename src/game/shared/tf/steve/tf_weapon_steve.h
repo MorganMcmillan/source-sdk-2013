@@ -70,7 +70,7 @@ SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot );
 // Medieval mode: Steve has only the sword and his block (no ranged, secondary, mobs or lead).
 bool SteveMedieval();
 
-// The hotbar's keys in order (1 = pSlots[0]): ranged, melee, block, the secondary, its sub-items
+// The hotbar's keys in order (1 = pSlots[0]): ranged, block, melee, the secondary, its sub-items
 // (flint and steel with TNT; up- and down-rails with rails), then the lead. Returns how many keys.
 // In Medieval mode: melee, block.
 // pSlots needs room for STEVE_HOTBAR_COUNT.
