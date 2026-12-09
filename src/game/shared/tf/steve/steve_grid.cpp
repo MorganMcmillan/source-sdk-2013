@@ -229,6 +229,8 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return color == steve::DyeColor::Blue ? "steve/mobs/wither_blu" : "steve/mobs/wither_red";
 	case steve::Texture::WitherInvulnerable:
 		return color == steve::DyeColor::Blue ? "steve/mobs/wither_invulnerable_blu" : "steve/mobs/wither_invulnerable_red";
+	case steve::Texture::WindCharge:
+		return "steve/projectiles/wind_charge";
 	case steve::Texture::WitherArmor:
 		return color == steve::DyeColor::Blue ? "steve/mobs/wither_armor_blu" : "steve/mobs/wither_armor_red";
 	case steve::Texture::ItemGhastSpawnEgg:
@@ -250,6 +252,13 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return "steve/armor/leather_2_overlay";
 	default:
 		break;
+	}
+	if (texture >= steve::Texture::Gust0 && texture <= steve::Texture::Gust11)
+	{
+		static char s_Gust[12][40];
+		char *psz = s_Gust[(int)texture - (int)steve::Texture::Gust0];
+		V_snprintf(psz, 40, "steve/items/gust_%d", (int)texture - (int)steve::Texture::Gust0);
+		return psz;
 	}
 	if (texture >= steve::Texture::Explosion0 && texture <= steve::Texture::Explosion15)
 	{

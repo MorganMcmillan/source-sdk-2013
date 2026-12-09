@@ -654,6 +654,7 @@ void CSteveFireballEntity::WindBurst(const steve::ArrowTickResult &result)
 	const Vector vecCenter = SteveToSource(result.location) + vecNormal * (steve::kWindChargeBurstOffset * STEVE_BLOCK_HU);
 	SetAbsOrigin(vecCenter);
 	EmitSound("Steve.entity.wind_charge.wind_burst");
+	Steve_SendExplosion(vecCenter, steve::kWindChargeRadius, true);
 	SteveWindPush(pOwner, GetTeamNumber(), vecCenter, steve::kWindChargeRadius, steve::kWindChargeKnockback * steve_wind_charge_knockback_scale.GetFloat(), &vecNormal);
 }
 

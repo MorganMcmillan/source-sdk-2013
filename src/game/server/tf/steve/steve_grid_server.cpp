@@ -522,14 +522,14 @@ static void SteveSend( IRecipientFilter &filter, const std::vector< uint8_t > &b
 	} while ( off < bytes.size() );
 }
 
-void Steve_SendExplosion( const Vector &center, float flRadius )
+void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust )
 {
 	CReliableBroadcastRecipientFilter filter;
 	UserMessageBegin( filter, "SteveExplosion" );
 		WRITE_FLOAT( center.x );
 		WRITE_FLOAT( center.y );
 		WRITE_FLOAT( center.z );
-		WRITE_BYTE( flRadius >= 2.0f );	// ServerExplosion.isSmall
+		WRITE_BYTE( bGust ? 2 : flRadius >= 2.0f );	// 2: GUST_EMITTER_SMALL; else ServerExplosion.isSmall
 	MessageEnd();
 }
 
@@ -1227,7 +1227,7 @@ static const char *s_SteveSounds[] = {
 	"Steve.block.wool.break", "Steve.block.wool.place", "Steve.block.wood.break", "Steve.block.wood.place",
 	"Steve.block.glass.break", "Steve.block.glass.place", "Steve.block.stone.break", "Steve.block.stone.place",
 	"Steve.block.metal.break", "Steve.block.metal.place", "Steve.block.ladder.break", "Steve.block.ladder.place", "Steve.entity.player.hurt", "Steve.entity.player.death",
-	"Steve.entity.ender_pearl.throw", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",
+	"Steve.entity.ender_pearl.throw", "Steve.entity.wind_charge.throw", "Steve.entity.wind_charge.wind_burst", "Steve.entity.enderman.teleport", "Steve.entity.ghast.shoot",
 	"Steve.item.flintandsteel.use", "Steve.entity.arrow.shoot", "Steve.entity.player.attack.strong",
 	"Steve.block.grass.break", "Steve.block.grass.place", "Steve.item.crossbow.shoot", "Steve.item.crossbow.loading_start",
 	"Steve.item.crossbow.loading_middle", "Steve.item.crossbow.loading_end",

@@ -144,7 +144,7 @@ int Steve_CostOf( steve::BlockState state );
 // (How Placement Works.md, step 1), within steve_reach.
 bool Steve_PointedAt( CBasePlayer *pPlayer, steve::PlacementHit &hit );
 // Minecraft's explosion particles at a blast; large (radius >= 2) is the 48-sprite burst, else one sprite.
-void Steve_SendExplosion( const Vector &center, float flRadius );
+void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust = false );
 // The horizontal direction the player faces (for extending a rail).
 steve::Direction Steve_FacingDirection( CBasePlayer *pPlayer );
 // The block-type part of placement: every attempt from steve::placementAttempts, validated in order.

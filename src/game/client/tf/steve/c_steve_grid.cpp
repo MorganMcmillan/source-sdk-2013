@@ -578,20 +578,21 @@ USER_MESSAGE_REGISTER( SteveDamage );
 // Explosions: HugeExplosionSeedParticle (large) spawns 6 HugeExplosionParticles a tick for 8 ticks; a small
 // blast is one of those. The sprites are fullbright and still, and step through explosion_0..15 as they age.
 //-----------------------------------------------------------------------------
-struct SteveExplosionEmitter_t { Vector pos; float flBorn; int nTicks; };
-struct SteveExplosionParticle_t { Vector pos; float flBorn; int nLife; float flScale, flGrey; };
+struct SteveExplosionEmitter_t { Vector pos; float flBorn; int nTicks; bool bGust; };
+struct SteveExplosionParticle_t { Vector pos; float flBorn; int nLife; float flScale, flGrey; bool bGust; };
 static CUtlVector< SteveExplosionEmitter_t > s_ExplosionEmitters;
 static CUtlVector< SteveExplosionParticle_t > s_ExplosionParticles;
 static const float kExplosionTick = 0.05f;
 
-static void SteveAddExplosionParticle( const Vector &pos, float flBorn, float flScale )
+static void SteveAddExplosionParticle( const Vector &pos, float flBorn, float flScale, bool bGust = false )
 {
 	SteveExplosionParticle_t &p = s_ExplosionParticles[ s_ExplosionParticles.AddToTail() ];
 	p.pos = pos;
 	p.flBorn = flBorn;
-	p.nLife = 6 + RandomInt( 0, 3 );
+	p.bGust = bGust;
+	p.nLife = ( bGust ? 12 : 6 ) + RandomInt( 0, 3 );	// GustParticle 12 + nextInt(4); HugeExplosionParticle 6 + nextInt(4)
 	p.flScale = flScale;
-	p.flGrey = RandomFloat( 0.4f, 1.0f );
+	p.flGrey = bGust ? 1.0f : RandomFloat( 0.4f, 1.0f );
 }
 
 void __MsgFunc_SteveExplosion( bf_read &msg )
@@ -600,8 +601,11 @@ void __MsgFunc_SteveExplosion( bf_read &msg )
 	pos.x = msg.ReadFloat();
 	pos.y = msg.ReadFloat();
 	pos.z = msg.ReadFloat();
-	if ( msg.ReadByte() )
-		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0 } );
+	const int nKind = msg.ReadByte();	// 0 small, 1 large, 2 GUST_EMITTER_SMALL
+	if ( nKind == 2 )
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0, true } );
+	else if ( nKind == 1 )
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0, false } );
 	else
 		SteveAddExplosionParticle( pos, gpGlobals->curtime, 0.0f );
 }
@@ -616,15 +620,23 @@ static void SteveDrawExplosions()
 	{
 		SteveExplosionEmitter_t &e = s_ExplosionEmitters[i];
 		const int nAge = (int)( ( now - e.flBorn ) / kExplosionTick );
-		for ( ; e.nTicks < MIN( nAge + 1, 8 ); ++e.nTicks )
-			for ( int n = 0; n < 6; ++n )
+		// HugeExplosionSeedParticle: 6 a tick for 8 ticks. GustSeedParticle (small: scale 1, lifetime 3, delay 2):
+		// 3 gusts on the ticks where age % 3 == 0.
+		const int nLifetime = e.bGust ? 3 : 8;
+		for ( ; e.nTicks < MIN( nAge + 1, nLifetime ); ++e.nTicks )
+		{
+			if ( e.bGust && e.nTicks % 3 )
+				continue;
+			const float flSpread = ( e.bGust ? 1.0f : 4.0f ) * STEVE_BLOCK_HU;
+			for ( int n = 0; n < ( e.bGust ? 3 : 6 ); ++n )
 			{
 				Vector off;
 				for ( int a = 0; a < 3; ++a )
-					off[a] = ( RandomFloat( 0, 1 ) - RandomFloat( 0, 1 ) ) * 4.0f * STEVE_BLOCK_HU;
-				SteveAddExplosionParticle( e.pos + off, e.flBorn + e.nTicks * kExplosionTick, e.nTicks / 8.0f );
+					off[a] = ( RandomFloat( 0, 1 ) - RandomFloat( 0, 1 ) ) * flSpread;
+				SteveAddExplosionParticle( e.pos + off, e.flBorn + e.nTicks * kExplosionTick, e.bGust ? 0.0f : e.nTicks / 8.0f, e.bGust );
 			}
-		if ( e.nTicks >= 8 )
+		}
+		if ( e.nTicks >= nLifetime )
 			s_ExplosionEmitters.FastRemove( i );
 	}
 	for ( int i = s_ExplosionParticles.Count() - 1; i >= 0; --i )
@@ -637,9 +649,11 @@ static void SteveDrawExplosions()
 			continue;
 		}
 		std::vector< steve::Quad > quads;
-		const int frame = nAge * 15 / p.nLife;	// SpriteSet.get
-		SteveAppendSprite( p.pos, 2.0f * ( 1.0f - p.flScale * 0.5f ),
-						 (steve::Texture)( (int)steve::Texture::Explosion0 + frame ), quads );
+		// SpriteSet.get; the quad is +-quadSize wide, so a quadSize of 2 (explosion, shrinking to 1) or 1 (gust) is
+		// twice that across.
+		const steve::Texture tex = p.bGust ? steve::Texture::Gust0 : steve::Texture::Explosion0;
+		const int frame = nAge * ( p.bGust ? 11 : 15 ) / p.nLife;
+		SteveAppendSprite( p.pos, p.bGust ? 2.0f : 4.0f * ( 1.0f - p.flScale * 0.5f ), (steve::Texture)( (int)tex + frame ), quads );
 		SteveDrawQuad_t dq;
 		dq.quad = quads[0];
 		dq.color.r = dq.color.g = dq.color.b = (byte)( p.flGrey * 255.0f );
@@ -757,9 +771,8 @@ int C_SteveFireballEntity::DrawModel( int flags )
 	}
 	if ( m_iKind == STEVE_FIREBALL_WIND_CHARGE )
 	{
-		SteveAppendSprite( GetRenderOrigin(), 0.5f, steve::Texture::ItemWindCharge, quads );
-		if ( quads.empty() )
-			return 0;
+		// WindChargeRenderer: the spinning model, not the item sprite.
+		steve::appendWindChargeQuads( SourceToSteve( GetRenderOrigin() ), gpGlobals->curtime / STEVE_TICK_INTERVAL, quads );
 		SteveDrawQuads( quads, GetRenderOrigin() );
 		return 1;
 	}
