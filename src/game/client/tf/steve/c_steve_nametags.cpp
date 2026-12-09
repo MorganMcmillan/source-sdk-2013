@@ -14,7 +14,6 @@
 #include "input.h"
 #include "filesystem.h"
 #include "steve/steve_grid.h"
-#include "steve/steve_hull.h"
 #include "steve/steve_shared.h"
 
 bool SteveDrawnAsSteve( C_TFPlayer *pPlayer );	// c_steve_grid.cpp
@@ -91,8 +90,9 @@ public:
 private:
 	void DrawTag( C_TFPlayer *pLocal, const Vector &eye, C_TFPlayer *pPlayer, const char *pszName, int rgb )
 	{
-		// EntityRenderer.renderLivingLabel: half a block above the entity, within 64 blocks.
-		const Vector pos = pPlayer->GetRenderOrigin() + Vector( 0, 0, Steve_HullMax( pPlayer, false ).z + 0.5f * STEVE_BLOCK_HU );
+		// EntityRenderer.renderLivingLabel: half a block above the entity, within 64 blocks. Steve's standing
+		// height (1.8 blocks), also for a Spy disguised as him, whose hull is the Spy's.
+		const Vector pos = pPlayer->GetRenderOrigin() + Vector( 0, 0, 2.3f * STEVE_BLOCK_HU );
 		if ( ( pos - eye ).LengthSqr() > Sqr( 64.0f * STEVE_BLOCK_HU ) )
 			return;
 
