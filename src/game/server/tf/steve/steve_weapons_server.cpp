@@ -814,7 +814,7 @@ void CSteveFireballEntity::FireballThink()
 	const Vector vecOrigin = SteveToSource(result.location) - vecFlight * 1.0f; // pull out of the wall a bit
 	SetAbsOrigin(vecOrigin);
 
-	DispatchParticleEffect("ExplosionCore_MidAir", vecOrigin, vec3_angle);
+	Steve_SendExplosion(vecOrigin, 1.0f);	// the fireball's power
 	EmitSound("Steve.entity.generic.explode");
 	CSoundEnt::InsertSound(SOUND_COMBAT, vecOrigin, 1024, 3.0);
 

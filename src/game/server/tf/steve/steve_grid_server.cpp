@@ -405,7 +405,7 @@ public:
 			info.SetReportedPosition( center );
 			pMob->TakeDamage( info );
 		}
-		DispatchParticleEffect( "ExplosionCore_MidAir", center, vec3_angle );
+		Steve_SendExplosion( center, e.radius );
 	}
 
 	virtual void onEvent( const steve::WorldEvent &e ) OVERRIDE
@@ -520,6 +520,17 @@ static void SteveSend( IRecipientFilter &filter, const std::vector< uint8_t > &b
 		MessageEnd();
 		off += n;
 	} while ( off < bytes.size() );
+}
+
+void Steve_SendExplosion( const Vector &center, float flRadius )
+{
+	CReliableBroadcastRecipientFilter filter;
+	UserMessageBegin( filter, "SteveExplosion" );
+		WRITE_FLOAT( center.x );
+		WRITE_FLOAT( center.y );
+		WRITE_FLOAT( center.z );
+		WRITE_BYTE( flRadius >= 2.0f );	// ServerExplosion.isSmall
+	MessageEnd();
 }
 
 // Damage dealt to blocks, as the percentage of their health (0 clears the cracks).

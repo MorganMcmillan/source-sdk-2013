@@ -248,6 +248,15 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return color == steve::DyeColor::Blue ? "steve/armor/leather_2_blu" : "steve/armor/leather_2_red";
 	case steve::Texture::ArmorLeather2Overlay:
 		return "steve/armor/leather_2_overlay";
+	default:
+		break;
+	}
+	if (texture >= steve::Texture::Explosion0 && texture <= steve::Texture::Explosion15)
+	{
+		static char s_Explosion[16][40];
+		char *psz = s_Explosion[(int)texture - (int)steve::Texture::Explosion0];
+		V_snprintf(psz, 40, "steve/items/explosion_%d", (int)texture - (int)steve::Texture::Explosion0);
+		return psz;
 	}
 	return "debug/debugempty";
 }

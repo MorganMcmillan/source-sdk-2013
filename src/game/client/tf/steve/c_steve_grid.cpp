@@ -339,6 +339,7 @@ void C_SteveGrid::RebuildFireQuads()
 
 static void SteveDrawRideGhost( C_SteveGrid *pGrid );
 static void SteveDrawMiningCracks( C_SteveGrid *pGrid );
+static void SteveDrawExplosions();
 
 int C_SteveGrid::DrawModel( int flags )
 {
@@ -374,6 +375,7 @@ int C_SteveGrid::DrawModel( int flags )
 	}
 	SteveDrawRideGhost( this );
 	SteveDrawMiningCracks( this );
+	SteveDrawExplosions();
 	return 1;
 }
 
@@ -571,6 +573,81 @@ void __MsgFunc_SteveDamage( bf_read &msg )
 	}
 }
 USER_MESSAGE_REGISTER( SteveDamage );
+
+//-----------------------------------------------------------------------------
+// Explosions: HugeExplosionSeedParticle (large) spawns 6 HugeExplosionParticles a tick for 8 ticks; a small
+// blast is one of those. The sprites are fullbright and still, and step through explosion_0..15 as they age.
+//-----------------------------------------------------------------------------
+struct SteveExplosionEmitter_t { Vector pos; float flBorn; int nTicks; };
+struct SteveExplosionParticle_t { Vector pos; float flBorn; int nLife; float flScale, flGrey; };
+static CUtlVector< SteveExplosionEmitter_t > s_ExplosionEmitters;
+static CUtlVector< SteveExplosionParticle_t > s_ExplosionParticles;
+static const float kExplosionTick = 0.05f;
+
+static void SteveAddExplosionParticle( const Vector &pos, float flBorn, float flScale )
+{
+	SteveExplosionParticle_t &p = s_ExplosionParticles[ s_ExplosionParticles.AddToTail() ];
+	p.pos = pos;
+	p.flBorn = flBorn;
+	p.nLife = 6 + RandomInt( 0, 3 );
+	p.flScale = flScale;
+	p.flGrey = RandomFloat( 0.4f, 1.0f );
+}
+
+void __MsgFunc_SteveExplosion( bf_read &msg )
+{
+	Vector pos;
+	pos.x = msg.ReadFloat();
+	pos.y = msg.ReadFloat();
+	pos.z = msg.ReadFloat();
+	if ( msg.ReadByte() )
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0 } );
+	else
+		SteveAddExplosionParticle( pos, gpGlobals->curtime, 0.0f );
+}
+USER_MESSAGE_REGISTER( SteveExplosion );
+
+static void SteveAppendSprite( const Vector &vecOrigin, float flSize, steve::Texture texture, std::vector< steve::Quad > &quads );
+
+static void SteveDrawExplosions()
+{
+	const float now = gpGlobals->curtime;
+	for ( int i = s_ExplosionEmitters.Count() - 1; i >= 0; --i )
+	{
+		SteveExplosionEmitter_t &e = s_ExplosionEmitters[i];
+		const int nAge = (int)( ( now - e.flBorn ) / kExplosionTick );
+		for ( ; e.nTicks < MIN( nAge + 1, 8 ); ++e.nTicks )
+			for ( int n = 0; n < 6; ++n )
+			{
+				Vector off;
+				for ( int a = 0; a < 3; ++a )
+					off[a] = ( RandomFloat( 0, 1 ) - RandomFloat( 0, 1 ) ) * 4.0f * STEVE_BLOCK_HU;
+				SteveAddExplosionParticle( e.pos + off, e.flBorn + e.nTicks * kExplosionTick, e.nTicks / 8.0f );
+			}
+		if ( e.nTicks >= 8 )
+			s_ExplosionEmitters.FastRemove( i );
+	}
+	for ( int i = s_ExplosionParticles.Count() - 1; i >= 0; --i )
+	{
+		const SteveExplosionParticle_t &p = s_ExplosionParticles[i];
+		const int nAge = (int)( ( now - p.flBorn ) / kExplosionTick );
+		if ( nAge >= p.nLife || now < p.flBorn - 0.5f )	// a new map or a demo seek
+		{
+			s_ExplosionParticles.FastRemove( i );
+			continue;
+		}
+		std::vector< steve::Quad > quads;
+		const int frame = nAge * 15 / p.nLife;	// SpriteSet.get
+		SteveAppendSprite( p.pos, 2.0f * ( 1.0f - p.flScale * 0.5f ),
+						 (steve::Texture)( (int)steve::Texture::Explosion0 + frame ), quads );
+		SteveDrawQuad_t dq;
+		dq.quad = quads[0];
+		dq.color.r = dq.color.g = dq.color.b = (byte)( p.flGrey * 255.0f );
+		dq.color.a = 255;
+		CMatRenderContextPtr pRenderContext( materials );
+		SteveDrawBatch( pRenderContext, SteveMaterial( dq.quad.texture, dq.quad.color ), &dq, 1 );
+	}
+}
 
 static void SteveDrawMiningCracks( C_SteveGrid *pGrid )
 {
