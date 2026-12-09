@@ -1989,6 +1989,13 @@ void CViewRender::QueueOverlayRenderView( const CViewSetup &viewRender, int nCle
 //-----------------------------------------------------------------------------
 // Purpose: Force the view to freeze on the next frame for the specified time
 //-----------------------------------------------------------------------------
+// True while the world is drawn from the freezeframe snapshot (killcam), so the HUD can hold still with it.
+bool SteveViewFrozen()
+{
+	CViewRender *pView = dynamic_cast<CViewRender *>( view );
+	return pView && pView->m_flFreezeFrameUntil > gpGlobals->curtime;
+}
+
 void CViewRender::FreezeFrame( float flFreezeTime )
 {
 	if ( flFreezeTime == 0 )

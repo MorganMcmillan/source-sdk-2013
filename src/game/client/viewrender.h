@@ -514,6 +514,7 @@ private:
 	int				m_BuildRenderableListsNumber;
 
 	friend class CBase3dView;
+	friend bool SteveViewFrozen();
 
 	Frustum m_Frustum;
 

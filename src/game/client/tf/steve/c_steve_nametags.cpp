@@ -17,6 +17,7 @@
 #include "steve/steve_shared.h"
 
 bool SteveDrawnAsSteve( C_TFPlayer *pPlayer );	// c_steve_grid.cpp
+bool SteveViewFrozen();	// viewrender.cpp
 #include "tier0/valve_minmax_off.h"
 #include "steve/hud.h"
 #include "tier0/valve_minmax_on.h"
@@ -64,8 +65,12 @@ public:
 			vgui::surface()->DrawSetTextureFile( m_iFont, "vgui/steve/font_ascii", true, false );
 			LoadFontWidths();
 		}
+		// During the killcam freezeframe the world is a snapshot, so replay last frame's tags instead of re-projecting.
+		const bool bFrozen = SteveViewFrozen();
+		if ( !bFrozen )
+			m_Tags.RemoveAll();
 		const Vector eye = pLocal->EyePosition();
-		for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+		for ( int i = 1; !bFrozen && i <= gpGlobals->maxClients; ++i )
 		{
 			C_TFPlayer *pPlayer = ToTFPlayer( UTIL_PlayerByIndex( i ) );
 			if ( !pPlayer || pPlayer == pLocal || !pPlayer->IsAlive() || pPlayer->IsDormant() || !SteveDrawnAsSteve( pPlayer ) )
@@ -88,6 +93,9 @@ public:
 	}
 
 private:
+	struct Tag { int x, y, rgb; float flScale; char szName[64]; };
+	CUtlVector<Tag> m_Tags;
+
 	void DrawTag( C_TFPlayer *pLocal, const Vector &eye, C_TFPlayer *pPlayer, const char *pszName, int rgb )
 	{
 		// EntityRenderer.renderLivingLabel: half a block above the entity, within 64 blocks. Steve's standing
@@ -119,6 +127,16 @@ private:
 		for ( const char *p = pszName; *p && n < 32; ++p )
 			szName[n++] = (unsigned char)*p < 128 ? *p : '?';	// the font sheet is ASCII
 		szName[n] = '\0';
+		Tag &t = m_Tags[m_Tags.AddToTail()];
+		t.x = x; t.y = y; t.flScale = flScale; t.rgb = rgb;
+		V_strncpy( t.szName, szName, sizeof( t.szName ) );
+	}
+
+	void PaintTag( const Tag &t )
+	{
+		const int x = t.x, y = t.y, rgb = t.rgb;
+		const float flScale = t.flScale;
+		const char *szName = t.szName;
 		const int w = steve::hud::textWidth( szName, m_Advances );
 
 		// The box: one font pixel around the text, 8 high, a quarter opaque black. The tag sits on `pos`.
