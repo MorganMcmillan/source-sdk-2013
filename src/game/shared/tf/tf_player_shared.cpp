@@ -7295,9 +7295,11 @@ void CTFPlayerShared::OnAddBurning( void )
 {
 #ifdef CLIENT_DLL
 	// Start the burning effect
+	// Steve is drawn Minecraft's own fire (SteveDrawPlayerModel), not this.
+	extern bool SteveDrawnAsSteve( C_TFPlayer *pPlayer );
 	if ( !m_pOuter->m_pBurningEffect )
 	{
-		if ( !( IsLocalPlayerUsingVisionFilterFlags( TF_VISION_FILTER_PYRO ) && m_pOuter->IsLocalPlayer() ) )
+		if ( !SteveDrawnAsSteve( m_pOuter ) && !( IsLocalPlayerUsingVisionFilterFlags( TF_VISION_FILTER_PYRO ) && m_pOuter->IsLocalPlayer() ) )
 		{
 			const char *pEffectName = ( m_pOuter->GetTeamNumber() == TF_TEAM_RED ) ? "burningplayer_red" : "burningplayer_blue";
 			m_pOuter->m_pBurningEffect = m_pOuter->ParticleProp()->Create( pEffectName, PATTACH_ABSORIGIN_FOLLOW );

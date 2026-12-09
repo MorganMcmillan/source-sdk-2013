@@ -43,6 +43,8 @@
 #include "tier0/memdbgon.h"
 
 ConVar steve_mob_speed_scale("steve_mob_speed_scale", "1", FCVAR_NOTIFY, "Scale on mobs' Minecraft walking speed (a zombie walks about 112 Hammer units a second).");
+ConVar steve_mob_burn_time("steve_mob_burn_time", "8", FCVAR_NOTIFY, "Seconds a mob burns after a Pyro's flames or a flare, or fire, sets it alight (Minecraft: 8).");
+ConVar steve_mob_burn_damage("steve_mob_burn_damage", "1", FCVAR_NOTIFY, "Half-hearts a burning mob loses each second (Minecraft: 1).");
 ConVar steve_mob_max("steve_mob_max", "32", FCVAR_NOTIFY, "Most of Steve's mobs alive on the server at once; spawning past it removes the oldest.");
 ConVar steve_mob_knockback_scale("steve_mob_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the knockback a mob's hit gives (Minecraft's LivingEntity.knockback, strength 0.4).");
 ConVar steve_mob_zombie_damage_scale("steve_mob_zombie_damage_scale", "1", FCVAR_NOTIFY, "Scale on a zombie's hit (Minecraft's 3 half-hearts, scaled like Steve's hearts: 24).");
@@ -346,6 +348,8 @@ private:
 	CBaseCombatCharacter *WitherPickHeadTarget(void);
 	void WitherBreakBlocks(void);
 	void TickSounds(void);
+	void TickBurning(void);
+	void SetBurning(CBaseEntity *pAttacker);
 	const char *SoundName(const char *pszEvent) const;
 
 	CHandle<CSteveMob> m_hMount; // a jockey's chicken
@@ -374,6 +378,8 @@ private:
 	float m_flHeadYaw[2], m_flHeadPitch[2];			// and where they look (Minecraft degrees, absolute)
 	float m_flMoveScale;
 	float m_flSpeedAttr;
+	float m_flBurnEnd = 0.0f, m_flNextBurn = 0.0f; // while it's alight: when the fire goes out, and its next 1 s damage
+	EHANDLE m_hBurnAttacker;						// whoever lit it, credited with the burn damage
 	int m_iAmbientSoundTime;
 	float m_flWalkDist, m_flNextStep;
 	Vector m_vecLastPos;
@@ -389,6 +395,7 @@ private:
 	CNetworkVar(float, m_flDrawStart);				 // skeleton: when it began drawing its bow, or 0
 	CNetworkVar(float, m_flSwelling);				 // creeper: getSwelling (0 until lit)
 	CNetworkVar(int, m_iMobMaxHealth);				 // for the target ID's health bar (with m_iHealth)
+	CNetworkVar(bool, m_bOnFire);					 // alight: the clients draw Minecraft's fire on it
 	CNetworkVar(bool, m_bCharging);					 // ghast: charging a fireball (its open-mouthed face)
 	CNetworkVar(bool, m_bBaby);						 // a jockey's zombie: half size, and faster
 	CNetworkVar(bool, m_bRiding);					 // and seated on its chicken
@@ -423,6 +430,7 @@ SendPropInt(SENDINFO(m_nMobType), 4, SPROP_UNSIGNED),
 	// Health for teammates' target ID, as a building's.
 	SendPropInt(SENDINFO(m_iHealth), -1, SPROP_VARINT | SPROP_CHANGES_OFTEN),
 	SendPropInt(SENDINFO(m_iMobMaxHealth), -1, SPROP_VARINT | SPROP_UNSIGNED),
+	SendPropBool(SENDINFO(m_bOnFire)),
 	SendPropBool(SENDINFO(m_bCharging)),
 	SendPropBool(SENDINFO(m_bBaby)),
 	SendPropBool(SENDINFO(m_bRiding)),
@@ -1091,9 +1099,62 @@ bool CSteveMob::IsWithinTargetHeight(CBaseEntity *pTarget) const
 	return fabs(pTarget->GetAbsOrigin().z - GetAbsOrigin().z) <= 4.0f * STEVE_BLOCK_HU;
 }
 
+// Entity.setSecondsOnFire; the wither and wither skeleton are fireImmune.
+void CSteveMob::SetBurning(CBaseEntity *pAttacker)
+{
+	if (GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither || GetMobType() == steve::MobType::Chicken)
+		return;
+	if (GetWaterLevel() >= WL_Waist)
+		return;
+	if (!m_bOnFire)
+		m_flNextBurn = gpGlobals->curtime + 1.0f;
+	m_bOnFire = true;
+	m_flBurnEnd = gpGlobals->curtime + steve_mob_burn_time.GetFloat();
+	if (pAttacker && pAttacker != this)
+		m_hBurnAttacker = pAttacker;
+}
+
+// Entity.baseTick's fire: out in water or when the time is up; otherwise 1 half-heart a second. Standing in
+// Steve's fire (an enemy team's, or the map's) lights it too.
+void CSteveMob::TickBurning(void)
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	if (pGrid)
+	{
+		const float B = STEVE_BLOCK_HU;
+		const Vector o = GetAbsOrigin(), mins = WorldAlignMins(), maxs = WorldAlignMaxs();
+		bool bLit = false;
+		for (int x = (int)floor((o.x + mins.x) / B); x <= (int)floor((o.x + maxs.x) / B) && !bLit; ++x)
+			for (int y = (int)floor((o.z + mins.z) / B); y <= (int)floor((o.z + maxs.z) / B) && !bLit; ++y)
+				for (int z = (int)floor(-(o.y + maxs.y) / B); z <= (int)floor(-(o.y + mins.y) / B) && !bLit; ++z)
+				{
+					const steve::BlockPos cell{x, y, z};
+					if (pGrid->World().hasFire(cell) && pGrid->World().fireOwner(cell).team != GetTeamNumber())
+						bLit = true;
+				}
+		if (bLit)
+			SetBurning(NULL);
+	}
+	if (!m_bOnFire)
+		return;
+	if (GetWaterLevel() >= WL_Waist || gpGlobals->curtime >= m_flBurnEnd)
+	{
+		m_bOnFire = false;
+		return;
+	}
+	if (gpGlobals->curtime >= m_flNextBurn)
+	{
+		m_flNextBurn += 1.0f;
+		CBaseEntity *pAttacker = m_hBurnAttacker ? m_hBurnAttacker.Get() : this;
+		CTakeDamageInfo info(pAttacker, pAttacker, steve_mob_burn_damage.GetFloat() * TfScale(), DMG_BURN | DMG_PREVENT_PHYSICS_FORCE);
+		TakeDamage(info);
+	}
+}
+
 void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 {
 	TickSounds();
+	TickBurning();
 	if (GetMobType() == steve::MobType::Chicken)
 		return; // it never attacks
 	if (GetMobType() == steve::MobType::Skeleton)
@@ -1356,6 +1417,9 @@ int CSteveMob::OnTakeDamage_Alive(const CTakeDamageInfo &info)
 	if ((GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither) && (info.GetDamageType() & DMG_BURN))
 		return 0;
 
+	if (info.GetDamageType() & DMG_IGNITE)
+		SetBurning(info.GetAttacker());
+
 	CTakeDamageInfo adjusted = info;
 	if (GetMobType() == steve::MobType::Wither)
 	{
@@ -1504,6 +1568,7 @@ void CSteveMob::Event_Killed(const CTakeDamageInfo &info)
 	m_hMount = NULL; // a dead jockey falls off its chicken, which carries on without it
 	m_bRiding = false;
 	m_bAggressive = false;
+	m_bOnFire = false;
 	m_hTarget = NULL;
 	AddSolidFlags(FSOLID_NOT_SOLID);
 	m_takedamage = DAMAGE_NO;

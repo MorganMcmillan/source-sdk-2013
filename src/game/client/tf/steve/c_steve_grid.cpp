@@ -1544,6 +1544,50 @@ static IMaterial *SteveDressPose( C_TFPlayer *pPlayer, steve::PlayerPose &pose )
 	return pSkin;
 }
 
+// Minecraft's fire on a burning entity: layers of the fire sprites turned to face the camera, getting
+// narrower and higher, fullbright, alternating fire_0 and fire_1 (EntityRenderDispatcher.renderFlame).
+// pos is where its feet are.
+static void SteveDrawFire( const steve::Vec3d &pos, float flWidth, float flHeight, steve::DyeColor team )
+{
+	const steve::Vec3d cam = SourceToSteve( MainViewOrigin() );
+	float cx = (float)( cam.x - pos.x ), cz = (float)( cam.z - pos.z );
+	const float flLen = sqrtf( cx * cx + cz * cz );
+	if ( flLen < 0.001f )
+		return;
+	cx /= flLen;
+	cz /= flLen;
+	const float rx = cz, rz = -cx;	// the camera's right
+	const float s = flWidth * 1.4f;
+	float flHalf = 0.5f, flRise = 0.0f, flDepth = 0.3f - (int)( flHeight / s ) * 0.02f, flLeft = flHeight / s;
+	CUtlVector< SteveDrawQuad_t > batches[2];
+	for ( int layer = 0; flLeft > 0.0f; ++layer, flLeft -= 0.45f, flRise += 0.45f, flHalf *= 0.9f, flDepth += 0.03f )
+	{
+		const float flFlip = ( layer / 2 ) % 2 == 0 ? 1.0f : 0.0f;	// every other pair of layers is mirrored
+		SteveDrawQuad_t dq;
+		Q_memset( &dq.quad, 0, sizeof( dq.quad ) );
+		dq.quad.texture = layer % 2 ? steve::Texture::Fire1 : steve::Texture::Fire0;
+		dq.quad.color = team;
+		dq.quad.face = steve::Direction::Up;
+		dq.quad.shade = 1.0f;
+		dq.color.r = dq.color.g = dq.color.b = dq.color.a = 255;
+		for ( int v = 0; v < 4; ++v )
+		{
+			const float flSide = ( v == 1 || v == 2 ) ? 1.0f : -1.0f;	// bottom-left, bottom-right, top-right, top-left
+			const float flTop = v >= 2 ? 1.0f : 0.0f;
+			steve::MeshVertex &mv = dq.quad.v[v];
+			mv.x = (float)pos.x + ( rx * flSide * flHalf + cx * flDepth ) * s;
+			mv.y = (float)pos.y + ( flTop * 1.4f + flRise ) * s;
+			mv.z = (float)pos.z + ( rz * flSide * flHalf + cz * flDepth ) * s;
+			mv.u = fabsf( flFlip - ( flSide > 0.0f ? 1.0f : 0.0f ) );
+			mv.v = 1.0f - flTop;
+		}
+		batches[layer % 2].AddToTail( dq );
+	}
+	CMatRenderContextPtr pRenderContext( materials );
+	SteveDrawBatch( pRenderContext, SteveMaterial( steve::Texture::Fire0, team ), batches[0].Base(), batches[0].Count() );
+	SteveDrawBatch( pRenderContext, SteveMaterial( steve::Texture::Fire1, team ), batches[1].Base(), batches[1].Count() );
+}
+
 int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 {
 	// A cloaking Spy disguised as Steve fades out (the quads skip TF2's cloak shader).
@@ -1619,15 +1663,23 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 	std::vector< steve::Quad > quads;
 	steve::appendPlayerQuads( pose, quads );
 	SteveDrawQuads( quads, pPlayer->GetRenderOrigin() + Vector( 0, 0, STEVE_BLOCK_HU ), flVisible, NULL, s_SteveHurtFlash.IsHurt( pPlayer ), pSkin );
+	if ( pPlayer->m_Shared.InCond( TF_COND_BURNING ) && flVisible >= 1.0f )
+		SteveDrawFire( pose.position, 0.6f, 1.8f, pose.teamColor );
 	return 1;
 }
 
 // Steve's mobs (c_steve_mob.cpp): the ported model, lit at the mob's middle, red while hurt or dying.
-int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt )
+int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire )
 {
 	std::vector< steve::Quad > quads;
 	steve::appendMobQuads( type, pose, quads );
 	SteveDrawQuads( quads, vecLightPos, 1.0f, NULL, bHurt );
+	if ( bOnFire )
+	{
+		const steve::MobStats &stats = steve::mobStats( type );
+		const float flScale = pose.baby ? 0.5f : 1.0f;
+		SteveDrawFire( pose.position, stats.width * flScale, stats.height * flScale, pose.team );
+	}
 	// WitherAuraLayer: the shield drawn over it, additively (its material).
 	std::vector< steve::Quad > overlay;
 	steve::appendMobOverlayQuads( type, pose, overlay );

@@ -28,7 +28,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-extern int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt );
+extern int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire );
 
 class C_SteveMob : public C_NextBotCombatCharacter
 {
@@ -72,6 +72,7 @@ private:
 	float m_flDrawStart;
 	float m_flSwelling;
 	int m_iMobMaxHealth;
+	bool m_bOnFire;		// alight: Minecraft's fire is drawn on it
 	bool m_bCharging;
 	bool m_bBaby;		// a chicken jockey's zombie: half size
 	bool m_bRiding;		// and seated on its chicken
@@ -100,6 +101,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropFloat( RECVINFO( m_flSwelling ) ),
 	RecvPropInt( RECVINFO( m_iHealth ) ),
 	RecvPropInt( RECVINFO( m_iMobMaxHealth ) ),
+	RecvPropBool( RECVINFO( m_bOnFire ) ),
 	RecvPropBool( RECVINFO( m_bCharging ) ),
 	RecvPropBool( RECVINFO( m_bBaby ) ),
 	RecvPropBool( RECVINFO( m_bRiding ) ),
@@ -115,7 +117,7 @@ C_SteveMob::C_SteveMob()
 	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;
 	m_iMobMaxHealth = 0;
 	m_bCharging = false;
-	m_bBaby = m_bRiding = false;
+	m_bBaby = m_bRiding = m_bOnFire = false;
 	m_flSpawnEnd = 0.0f;
 	for ( int i = 0; i < 4; ++i )
 		m_flSideHeads[i] = 0.0f;
@@ -356,7 +358,7 @@ int C_SteveMob::DrawModel( int flags )
 	}
 
 	const bool bHurt = bDead || ( m_flHurtTime > 0.0f && flNow - m_flHurtTime < steve::kMobHurtTicks * STEVE_TICK_INTERVAL );
-	return SteveDrawMob( GetMobType(), pose, vecOrigin + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), bHurt );
+	return SteveDrawMob( GetMobType(), pose, vecOrigin + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), bHurt, m_bOnFire && !bDead );
 }
 
 // Testing: the mobs this client knows about, and whether they're being drawn.
