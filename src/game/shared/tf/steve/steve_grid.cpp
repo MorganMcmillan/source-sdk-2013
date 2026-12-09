@@ -757,7 +757,7 @@ void SteveGrid_MergeTrace(const Ray_t &ray, unsigned int fMask, trace_t &pm)
 //-----------------------------------------------------------------------------
 // Placement, shared by the server and the client's placement preview (steve_grid.h).
 //-----------------------------------------------------------------------------
-ConVar steve_reach("steve_reach", "8", FCVAR_REPLICATED | FCVAR_NOTIFY, "Placement reach in blocks.");
+ConVar steve_reach("steve_reach", "7", FCVAR_REPLICATED | FCVAR_NOTIFY, "Placement reach in blocks.");
 ConVar steve_rail_range("steve_rail_range", "32", FCVAR_REPLICATED | FCVAR_NOTIFY,
 						"How many rails of a run a rail aimed at the track walks along to place past its end.", true, 1, false, 0);
 

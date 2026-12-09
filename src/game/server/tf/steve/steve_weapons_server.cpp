@@ -815,7 +815,7 @@ void CSteveFireballEntity::FireballThink()
 	const Vector vecOrigin = SteveToSource(result.location) - vecFlight * 1.0f; // pull out of the wall a bit
 	SetAbsOrigin(vecOrigin);
 
-	Steve_SendExplosion(vecOrigin, 1.0f);	// the fireball's power
+	Steve_SendExplosion(vecOrigin, 1.0f); // the fireball's power
 	EmitSound("Steve.entity.generic.explode");
 	CSoundEnt::InsertSound(SOUND_COMBAT, vecOrigin, 1024, 3.0);
 
@@ -867,7 +867,7 @@ struct SteveWeaponState_t
 	float flNextPearl;
 	float flNextFireball;
 	float flNextWindCharge;
-	float flFallPeakZ;	  // the highest he has been since he last stood on something (the mace's fall distance)
+	float flFallPeakZ;							  // the highest he has been since he last stood on something (the mace's fall distance)
 	float flNextEgg[(int)steve::MobType::Count];  // each mob's egg has its own cooldown; it isn't reset by dying
 	bool bEggCooling[(int)steve::MobType::Count]; // the egg was on cooldown last tick, so its recharge still needs announcing
 	float flNextPlace;							  // right-click repeat
@@ -1144,8 +1144,9 @@ static void SteveMaceSmash(CTFPlayer *pPlayer, SteveWeaponState_t &w, CBaseEntit
 	pPlayer->SetAbsVelocity(vecVel);
 	w.flFallPeakZ = pPlayer->GetAbsOrigin().z;
 
-	pPlayer->EmitSound(!(pVictim->GetFlags() & FL_ONGROUND) ? "Steve.item.mace.smash_air"
-					   : flFall > steve::kMaceHeavyFallThreshold ? "Steve.item.mace.smash_ground_heavy" : "Steve.item.mace.smash_ground");
+	pPlayer->EmitSound(!(pVictim->GetFlags() & FL_ONGROUND)		 ? "Steve.item.mace.smash_air"
+					   : flFall > steve::kMaceHeavyFallThreshold ? "Steve.item.mace.smash_ground_heavy"
+																 : "Steve.item.mace.smash_ground");
 
 	// MaceItem.knockback: other enemies within 3.5 blocks of the victim, away from it and 0.7 up.
 	const Vector vecAt = pVictim->GetAbsOrigin();
@@ -1319,7 +1320,7 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	default:
 		break;
 	}
-	w.flNextPlace = gpGlobals->curtime + 0.0666f; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to about three times as fast
+	w.flNextPlace = gpGlobals->curtime + 0.1; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to about twice as fast
 }
 
 static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
