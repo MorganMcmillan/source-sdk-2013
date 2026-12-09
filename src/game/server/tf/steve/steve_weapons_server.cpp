@@ -1371,7 +1371,7 @@ static void SteveBowUp(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		w.bCrossbowLoaded = true;
 		// CrossbowItem.releaseUsing: pitch 1 / (random * 0.5 + 1) + 0.2.
 		CSteveGrid *pGrid = CSteveGrid::Get();
-		StevePitchedSound(pPlayer, "Steve.item.crossbow.loading_end", pGrid ? 1.0f / (pGrid->World().random().nextFloat() * 0.5f + 1.0f) + 0.2f : 1.0f);
+		StevePitchedSound(pPlayer, "Steve.item.crossbow.loading_end", pGrid ? 1.0f / (pGrid->World().random().nextFloat() * 0.5f + 1.0f) + 0.2f : 1.0f, true);
 	}
 }
 
@@ -1685,12 +1685,19 @@ public:
 				if (flCharge >= 0.2f && !w.bLoadStartPlayed)
 				{
 					w.bLoadStartPlayed = true;
-					pPlayer->EmitSound("Steve.item.crossbow.loading_start");
+					// His own client plays these as it predicts the charge (c_steve_grid.cpp).
+					CPASAttenuationFilter filter(pPlayer, "Steve.item.crossbow.loading_start");
+					if (pPlayer->IsPredictingWeapons())
+						filter.RemoveRecipient(pPlayer);
+					pPlayer->EmitSound(filter, pPlayer->entindex(), "Steve.item.crossbow.loading_start");
 				}
 				if (flCharge >= 0.5f && !w.bLoadMidPlayed)
 				{
 					w.bLoadMidPlayed = true;
-					pPlayer->EmitSound("Steve.item.crossbow.loading_middle");
+					CPASAttenuationFilter filter(pPlayer, "Steve.item.crossbow.loading_middle");
+					if (pPlayer->IsPredictingWeapons())
+						filter.RemoveRecipient(pPlayer);
+					pPlayer->EmitSound(filter, pPlayer->entindex(), "Steve.item.crossbow.loading_middle");
 				}
 			}
 		}

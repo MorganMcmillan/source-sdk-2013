@@ -1093,6 +1093,31 @@ static SteveProjState_t SteveProjNetState( const Vector &pos, const Vector &delt
 //-----------------------------------------------------------------------------
 static void SteveClientSound( const char *pszSound, const Vector &vecOrigin, float flPitch = 0.0f );
 
+// His crossbow's loaded state as he has just made it (loading it, firing it), until the server's own catches up
+// or doesn't within the round trip. -1: the server's.
+static int s_iCrossbowLoaded = -1;
+static double s_flCrossbowLoadedAt = 0.0;
+
+static void SteveSetCrossbowLoaded( bool bLoaded )
+{
+	s_iCrossbowLoaded = bLoaded ? 1 : 0;
+	s_flCrossbowLoadedAt = Plat_FloatTime();
+}
+
+bool C_TFPlayer::IsSteveCrossbowLoaded() const
+{
+	if ( s_iCrossbowLoaded >= 0 && this == C_TFPlayer::GetLocalTFPlayer() )
+	{
+		INetChannelInfo *pNet = engine->GetNetChannelInfo();
+		const double flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0;
+		if ( ( s_iCrossbowLoaded != 0 ) == m_bSteveCrossbowLoaded || Plat_FloatTime() - s_flCrossbowLoadedAt > flRoundTrip + 0.5 )
+			s_iCrossbowLoaded = -1;	// the server has it, or never will
+		else
+			return s_iCrossbowLoaded != 0;
+	}
+	return m_bSteveCrossbowLoaded;
+}
+
 struct SteveClientEffect_t
 {
 	SteveSelfEffect_t e;
@@ -1194,6 +1219,7 @@ static void SteveProjCheckBurst( T *pShot, SteveProjType_t type, int iKind, floa
 		SteveClientBurstVisuals( pShot->m_iBurstKind, pShot->m_vecBurstA );
 		pShot->m_flBurstAt = -1.0f;
 		pShot->m_bHiddenTwin = true;	// it has landed: not drawn while its server copy's removal is on its way
+		pShot->UpdateVisibility();
 	}
 }
 
@@ -1350,6 +1376,7 @@ static void SteveProjCreated( T *pServerShot, SteveProjType_t type, int iKind )
 	if ( !pPredicted )
 		return;
 	pServerShot->m_bHiddenTwin = true;
+	pServerShot->UpdateVisibility();
 	T *p = static_cast< T * >( pPredicted );
 	p->m_hTwin = pServerShot;
 	p->m_bHadTwin = true;
@@ -1408,6 +1435,8 @@ void C_SteveFireballEntity::ClientThink()
 //-----------------------------------------------------------------------------
 int C_SteveArrowEntity::DrawModel( int flags )
 {
+	if ( m_bHiddenTwin )
+		return 0;	// ShouldDraw is only asked when visibility is updated, so say it here too
 	std::vector< steve::Quad > quads;
 	steve::appendArrowQuads( SourceToSteve( GetRenderOrigin() ), m_flArrowYaw, m_flArrowPitch, quads );
 	SteveDrawQuads( quads, GetRenderOrigin() );
@@ -1434,6 +1463,8 @@ static void SteveAppendSprite( const Vector &vecOrigin, float flSize, steve::Tex
 
 int C_SteveEnderPearlEntity::DrawModel( int flags )
 {
+	if ( m_bHiddenTwin )
+		return 0;
 	std::vector< steve::Quad > quads;
 	SteveAppendSprite( GetRenderOrigin(), 0.25f, steve::Texture::ItemEnderPearl, quads );	// ThrowableEntity scale
 	SteveDrawQuads( quads, GetRenderOrigin() );
@@ -1449,6 +1480,8 @@ void C_SteveEnderPearlEntity::GetRenderBounds( Vector &mins, Vector &maxs )
 
 int C_SteveFireballEntity::DrawModel( int flags )
 {
+	if ( m_bHiddenTwin )
+		return 0;
 	// FireballEntity draws its item at scale 2 (one block across) at full brightness, in its team's colour:
 	// it changes when a Pyro reflects it.
 	std::vector< steve::Quad > quads;
@@ -1939,6 +1972,7 @@ struct SteveClientCmd_t
 	float flNextPlace;			// right-click repeat
 	float flLastSwing;
 	float flDrawStart;			// bow / crossbow draw start, 0 when not drawing
+	bool bLoadStartPlayed, bLoadMidPlayed;	// the crossbow's string creaks at 20% and clicks at 50% of the charge
 	bool bCrossbowSpent;		// the loaded crossbow was fired here and the server hasn't said so yet
 	float flNextThrow;			// pearls, fireballs and wind charges have a cooldown
 	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own
@@ -2062,6 +2096,7 @@ static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, S
 		{
 			if ( !c.bCrossbowSpent )
 			{
+				SteveSetCrossbowLoaded( false );
 				SteveClientSound( "Steve.item.crossbow.shoot", eye, 1.0f );
 				SteveClientShootArrows( pPlayer, steve::kCrossbowVelocity, steve::kMultishotAngles.data(), 3 );
 			}
@@ -2096,6 +2131,16 @@ static void SteveClientSecondaryUp( C_TFPlayer *pPlayer, SteveClientCmd_t &c, st
 		return;
 	const int ticks = (int)( ( gpGlobals->curtime - c.flDrawStart ) / STEVE_TICK_INTERVAL );
 	c.flDrawStart = 0.0f;
+	if ( item == steve::HeldItem::Crossbow )
+	{
+		// SteveBowUp: a full charge loads it (and takes a bolt); firing is the next click.
+		if ( pPlayer->IsSteveCrossbowLoaded() || steve::crossbowChargeForTime( ticks ) < 1.0f || pPlayer->GetAmmoCount( TF_AMMO_SECONDARY ) < 1 )
+			return;
+		SteveSetCrossbowLoaded( true );
+		// CrossbowItem.releaseUsing: pitch 1 / (random * 0.5 + 1) + 0.2.
+		SteveClientSound( "Steve.item.crossbow.loading_end", pPlayer->EyePosition(), 1.0f / ( RandomFloat( 0.0f, 1.0f ) * 0.5f + 1.0f ) + 0.2f );
+		return;
+	}
 	if ( item != steve::HeldItem::Bow || pPlayer->GetAmmoCount( TF_AMMO_PRIMARY ) < 1 )
 		return;
 	const float flPower = steve::bowPowerForTime( ticks );
@@ -2186,6 +2231,24 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 	if ( bSecondary && ( !c.bSecondary || gpGlobals->curtime >= c.flNextPlace ) )
 		SteveClientPlace( pPlayer, pGrid, c );
 	c.bSecondary = bSecondary;
+
+	// CrossbowItem.onUseTick: the string creaks back at 20% of the charge and clicks at 50%.
+	if ( item == steve::HeldItem::Crossbow && c.flDrawStart > 0.0f && !pPlayer->IsSteveCrossbowLoaded() )
+	{
+		const float flCharge = ( gpGlobals->curtime - c.flDrawStart ) / STEVE_TICK_INTERVAL / steve::kCrossbowChargeTicks;
+		if ( flCharge < 0.2f )
+			c.bLoadStartPlayed = c.bLoadMidPlayed = false;
+		if ( flCharge >= 0.2f && !c.bLoadStartPlayed )
+		{
+			c.bLoadStartPlayed = true;
+			SteveClientSound( "Steve.item.crossbow.loading_start", pPlayer->EyePosition() );
+		}
+		if ( flCharge >= 0.5f && !c.bLoadMidPlayed )
+		{
+			c.bLoadMidPlayed = true;
+			SteveClientSound( "Steve.item.crossbow.loading_middle", pPlayer->EyePosition() );
+		}
+	}
 
 	if ( pTool )
 	{
