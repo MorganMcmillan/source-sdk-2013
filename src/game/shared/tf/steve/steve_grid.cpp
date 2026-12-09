@@ -280,8 +280,10 @@ steve::DyeColor SteveTeamColor(int iTeam)
 }
 
 #ifdef CLIENT_DLL
-// The client's world only runs the local rider's minecart, which collides with Steve's blocks alone
-// (Minecart::moveMinecartOnRail passes includeWorld = false), so it needs no map geometry or players.
+// The client's world runs the local rider's minecart, which collides with Steve's blocks alone
+// (Minecart::moveMinecartOnRail passes includeWorld = false), and flies the projectiles (c_steve_grid.cpp
+// SteveProjOrigin), which stop at map brushes too (worldClip, as the server's). It needs no players: a hit on one is
+// the server's, and removes the projectile.
 class CSteveClientHooks : public steve::WorldHooks
 {
 public:
@@ -290,7 +292,19 @@ public:
 	virtual bool cellInsideWorldGeometry(const steve::BlockPos &) const OVERRIDE { return false; }
 	virtual double worldCollide(steve::Axis, const steve::AABB &, double distance) const OVERRIDE { return distance; }
 	virtual steve::Vec3d worldPushOut(const steve::AABB &, double) const OVERRIDE { return steve::Vec3d(); }
-	virtual steve::Optional<steve::WorldTraceHit> worldClip(const steve::Vec3d &, const steve::Vec3d &) const OVERRIDE { return steve::Optional<steve::WorldTraceHit>(); }
+	virtual steve::Optional<steve::WorldTraceHit> worldClip(const steve::Vec3d &from, const steve::Vec3d &to) const OVERRIDE
+	{
+		CTraceFilterWorldAndPropsOnly filter;
+		trace_t tr;
+		const Vector start = SteveToSource(from), end = SteveToSource(to);
+		UTIL_TraceLine(start, end, MASK_SOLID_BRUSHONLY, &filter, &tr);
+		// As the server's: a ray that starts on a surface and leaves it doesn't hit it.
+		if (tr.startsolid && (tr.allsolid || tr.fractionleftsolid * (end - start).Length() > 0.5f))
+			return steve::WorldTraceHit{from, steve::Direction::Up};
+		if (tr.fraction >= 1.0f)
+			return steve::none;
+		return steve::WorldTraceHit{SourceToSteve(tr.endpos), SourceNormalToSteve(tr.plane.normal)};
+	}
 	virtual steve::Optional<steve::PlayerTraceHit> playerClip(const steve::Vec3d &, const steve::Vec3d &, int) const OVERRIDE { return steve::Optional<steve::PlayerTraceHit>(); }
 	virtual void onExplosion(const steve::SteveWorld &, const steve::Explosion &) OVERRIDE {}
 };

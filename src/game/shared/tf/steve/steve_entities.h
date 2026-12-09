@@ -93,6 +93,16 @@ public:
 #endif
 };
 
+// What every flying projectile replicates so each client can fly it smoothly by itself, whatever the snapshot rate
+// (the minecart does the same for its rider): its exact state after the server's last sim tick, in grid units
+// (blocks, blocks per tick), and the server time of that tick (0 before the first). The client replays the
+// ticks since with the same steve_core code on its own copy of the blocks (c_steve_grid.cpp SteveProjOrigin).
+#define STEVE_PROJECTILE_NETVARS \
+	CNetworkVector( m_vecSimPos ); \
+	CNetworkVector( m_vecSimDelta ); \
+	CNetworkVar( float, m_flSimTime ); \
+	CNetworkVar( bool, m_bSimStopped );	/* it hit something and stays put until the server removes it */
+
 // AbstractArrowEntity: the server steps it with steve::SteveWorld::tickArrow (steve_weapons_server.cpp);
 // clients draw ArrowRenderer's model at the position and direction it carries.
 class CSteveArrowEntity : public CBaseEntity
@@ -106,11 +116,15 @@ public:
 
 	CNetworkVar( float, m_flArrowYaw );		// Minecraft degrees: atan2(motion.x, motion.z)
 	CNetworkVar( float, m_flArrowPitch );	// degrees, positive = rising
+	STEVE_PROJECTILE_NETVARS
 
 #ifdef CLIENT_DLL
+	virtual ~CSteveArrowEntity();
 	virtual bool ShouldDraw() OVERRIDE { return true; }
-	// No model, so Source would not interpolate these; they move at the snapshot rate otherwise.
-	virtual bool ShouldInterpolate() OVERRIDE { return true; }
+	virtual bool ShouldInterpolate() OVERRIDE { return false; }	// flown by its own sim: ClientThink places it
+	virtual void ClientThink() OVERRIDE;
+	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
+	struct SteveClientSim_t *m_pClientSim;
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_OPAQUE_ENTITY; }
@@ -139,10 +153,15 @@ public:
 
 	CSteveEnderPearlEntity();
 	virtual void Spawn() OVERRIDE;
+	STEVE_PROJECTILE_NETVARS
 
 #ifdef CLIENT_DLL
+	virtual ~CSteveEnderPearlEntity();
 	virtual bool ShouldDraw() OVERRIDE { return true; }
-	virtual bool ShouldInterpolate() OVERRIDE { return true; }
+	virtual bool ShouldInterpolate() OVERRIDE { return false; }
+	virtual void ClientThink() OVERRIDE;
+	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
+	struct SteveClientSim_t *m_pClientSim;
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_OPAQUE_ENTITY; }
@@ -182,10 +201,17 @@ public:
 	CNetworkVar( int, m_iKind );			// SteveFireballKind_t
 	CNetworkVar( float, m_flSkullYaw );		// a skull's heading (Minecraft degrees), to turn its model
 	CNetworkVar( float, m_flSkullPitch );
+	STEVE_PROJECTILE_NETVARS
+	CNetworkVector( m_vecSimPower );		// FireballState::power, which it accelerates by each tick
+	CNetworkVar( float, m_flSimInertia );	// and the share of its motion it keeps
 
 #ifdef CLIENT_DLL
+	virtual ~CSteveFireballEntity();
 	virtual bool ShouldDraw() OVERRIDE { return true; }
-	virtual bool ShouldInterpolate() OVERRIDE { return true; }
+	virtual bool ShouldInterpolate() OVERRIDE { return false; }
+	virtual void ClientThink() OVERRIDE;
+	virtual void OnDataChanged( DataUpdateType_t updateType ) OVERRIDE;
+	struct SteveClientSim_t *m_pClientSim;
 	virtual int DrawModel( int flags ) OVERRIDE;
 	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE;
 	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_OPAQUE_ENTITY; }

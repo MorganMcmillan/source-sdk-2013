@@ -831,6 +831,166 @@ static void SteveDrawMiningCracks( C_SteveGrid *pGrid )
 }
 
 //-----------------------------------------------------------------------------
+// Flying projectiles. The server replicates each one's exact state after its last sim tick (STEVE_PROJECTILE_NETVARS
+// in steve_entities.h), and this client flies it from there with the same steve_core code on its own copy of the
+// blocks and the map's brushes: ticks are deterministic, so the replay lands where the server has it, and the
+// motion is smooth at any snapshot rate, with no interpolation delay. (A hit on a player is the server's: it removes
+// the projectile.) The entity's origin is set every frame from this (ClientThink), so culling follows.
+//-----------------------------------------------------------------------------
+enum SteveProjType_t { STEVE_PROJ_ARROW, STEVE_PROJ_PEARL, STEVE_PROJ_FIREBALL };
+
+struct SteveProjState_t
+{
+	steve::Vec3d pos, delta, power;
+	float inertia;
+	bool inGround;
+	SteveProjState_t() : inertia( 0.95f ), inGround( false ) {}
+};
+
+struct SteveClientSim_t
+{
+	float flSeedTime;		// m_flSimTime of the snapshot this runs from
+	int nTicks;				// ticks run since then
+	bool bDone;				// it has hit something: b is where it ends
+	SteveProjState_t a, b;	// after nTicks ticks, and after one more
+	SteveClientSim_t() : flSeedTime( -1.0f ), nTicks( 0 ), bDone( false ) {}
+};
+
+// One sim tick. False once it has hit something.
+static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjState_t &s )
+{
+	steve::SteveWorld &world = pGrid->ClientWorld();
+	steve::ProjectileTickResult result;
+	switch ( type )
+	{
+	case STEVE_PROJ_ARROW:
+	{
+		steve::ArrowState st;
+		st.pos = s.pos;
+		st.delta = s.delta;
+		st.inGround = s.inGround;
+		result = world.tickArrow( st );
+		s.pos = st.pos;
+		s.delta = st.delta;
+		s.inGround = st.inGround;
+		break;
+	}
+	case STEVE_PROJ_PEARL:
+	{
+		steve::PearlState st;
+		st.pos = s.pos;
+		st.delta = s.delta;
+		result = world.tickPearl( st );
+		s.pos = st.pos;
+		s.delta = st.delta;
+		break;
+	}
+	default:
+	{
+		steve::FireballState st;
+		st.pos = s.pos;
+		st.delta = s.delta;
+		st.power = s.power;
+		st.inertia = s.inertia;
+		result = world.tickFireball( st );
+		s.pos = st.pos;
+		s.delta = st.delta;
+		break;
+	}
+	}
+	return result.kind == steve::ProjectileTickResult::Kind::Flying && !s.inGround;
+}
+
+// Where the projectile is drawn this frame, in Source units. False until the server has sent a state.
+static bool SteveProjOrigin( SteveProjType_t type, SteveClientSim_t *&pSim, const SteveProjState_t &net, float flSimTime, bool bStopped, Vector &vecOut )
+{
+	C_SteveGrid *pGrid = C_SteveGrid::Get();
+	if ( !pGrid || flSimTime <= 0.0f )
+		return false;
+	if ( !pSim )
+		pSim = new SteveClientSim_t;
+	SteveClientSim_t &s = *pSim;
+	if ( s.flSeedTime != flSimTime )
+	{
+		// A new snapshot: restart from the server's state, and take the first tick at once.
+		s.flSeedTime = flSimTime;
+		s.nTicks = 0;
+		s.a = s.b = net;
+		s.bDone = bStopped || !SteveProjTick( pGrid, type, s.b );
+	}
+	// Up to where the server is now: its clock reads about our time plus what the packet took.
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const float flElapsed = clamp( gpGlobals->curtime + ( pNet ? pNet->GetLatency( FLOW_INCOMING ) : 0.0f ) - flSimTime, 0.0f, 0.5f );
+	const int nWanted = (int)( flElapsed / STEVE_TICK_INTERVAL );
+	while ( s.nTicks < nWanted && !s.bDone )
+	{
+		s.a = s.b;
+		++s.nTicks;
+		s.bDone = !SteveProjTick( pGrid, type, s.b );
+	}
+	const double f = s.nTicks >= nWanted ? ( flElapsed - nWanted * STEVE_TICK_INTERVAL ) / STEVE_TICK_INTERVAL : 1.0;
+	const steve::Vec3d &p = s.a.pos, &q = s.b.pos;
+	vecOut = SteveToSource( steve::Vec3d{ p.x + ( q.x - p.x ) * f, p.y + ( q.y - p.y ) * f, p.z + ( q.z - p.z ) * f } );
+	return true;
+}
+
+static SteveProjState_t SteveProjNetState( const Vector &pos, const Vector &delta, const Vector &power = vec3_origin, float flInertia = 0.95f )
+{
+	SteveProjState_t s;
+	s.pos = steve::Vec3d{ pos.x, pos.y, pos.z };
+	s.delta = steve::Vec3d{ delta.x, delta.y, delta.z };
+	s.power = steve::Vec3d{ power.x, power.y, power.z };
+	s.inertia = flInertia;
+	return s;
+}
+
+C_SteveArrowEntity::~C_SteveArrowEntity() { delete m_pClientSim; }
+C_SteveEnderPearlEntity::~C_SteveEnderPearlEntity() { delete m_pClientSim; }
+C_SteveFireballEntity::~C_SteveFireballEntity() { delete m_pClientSim; }
+
+void C_SteveArrowEntity::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	if ( updateType == DATA_UPDATE_CREATED )
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+void C_SteveArrowEntity::ClientThink()
+{
+	Vector vecOrigin;
+	if ( SteveProjOrigin( STEVE_PROJ_ARROW, m_pClientSim, SteveProjNetState( m_vecSimPos, m_vecSimDelta ), m_flSimTime, m_bSimStopped, vecOrigin ) )
+		SetAbsOrigin( vecOrigin );
+}
+
+void C_SteveEnderPearlEntity::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	if ( updateType == DATA_UPDATE_CREATED )
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+void C_SteveEnderPearlEntity::ClientThink()
+{
+	Vector vecOrigin;
+	if ( SteveProjOrigin( STEVE_PROJ_PEARL, m_pClientSim, SteveProjNetState( m_vecSimPos, m_vecSimDelta ), m_flSimTime, m_bSimStopped, vecOrigin ) )
+		SetAbsOrigin( vecOrigin );
+}
+
+void C_SteveFireballEntity::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	if ( updateType == DATA_UPDATE_CREATED )
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+void C_SteveFireballEntity::ClientThink()
+{
+	Vector vecOrigin;
+	if ( SteveProjOrigin( STEVE_PROJ_FIREBALL, m_pClientSim, SteveProjNetState( m_vecSimPos, m_vecSimDelta, m_vecSimPower, m_flSimInertia ), m_flSimTime, m_bSimStopped, vecOrigin ) )
+		SetAbsOrigin( vecOrigin );
+}
+
+//-----------------------------------------------------------------------------
 // Arrow (ArrowRenderer)
 //-----------------------------------------------------------------------------
 int C_SteveArrowEntity::DrawModel( int flags )

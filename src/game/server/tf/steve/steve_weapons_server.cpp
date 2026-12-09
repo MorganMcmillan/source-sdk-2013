@@ -210,6 +210,17 @@ static inline Vector SteveDeltaToSource(const steve::Vec3d &v)
 	return Vector((float)v.x, (float)-v.z, (float)v.y) * STEVE_BLOCK_HU;
 }
 
+// Hands the client a projectile's exact state (STEVE_PROJECTILE_NETVARS in steve_entities.h) so it can fly it
+// smoothly by itself. m_flSimTime is the projectile's own clock, which runs one tick (STEVE_TICK_INTERVAL) per sim
+// tick from its launch and so stays regular however the server's frames fall.
+template <class T>
+static void SteveSyncProjectile(T *pEnt, const steve::Vec3d &pos, const steve::Vec3d &delta, bool bStopped)
+{
+	pEnt->m_vecSimPos = Vector((float)pos.x, (float)pos.y, (float)pos.z);
+	pEnt->m_vecSimDelta = Vector((float)delta.x, (float)delta.y, (float)delta.z);
+	pEnt->m_bSimStopped = bStopped;
+}
+
 //-----------------------------------------------------------------------------
 // The arrow: CSteveArrowEntity (steve_entities.h) steered by steve::SteveWorld::tickArrow.
 //-----------------------------------------------------------------------------
@@ -261,7 +272,8 @@ CSteveArrowEntity *CSteveArrowEntity::Launch(CBaseEntity *pOwner, CBasePlayer *p
 	pArrow->m_pSim->flAcc = 0.0f;
 	pArrow->SetThink(&CSteveArrowEntity::ArrowFrame);
 	pArrow->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
-	pArrow->ArrowThink(); // orient it before the first network update
+	pArrow->m_flSimTime = gpGlobals->curtime; // the launch is its first tick
+	pArrow->ArrowThink();					  // orient it before the first network update
 	return pArrow;
 }
 
@@ -287,6 +299,7 @@ void CSteveArrowEntity::ArrowThink()
 
 	const steve::ArrowTickResult result = pGrid->World().tickArrow(state);
 	SetAbsOrigin(SteveToSource(state.pos));
+	SteveSyncProjectile(this, state.pos, state.delta, state.inGround || result.kind != steve::ArrowTickResult::Kind::Flying);
 	if (!state.inGround)
 	{
 		// ArrowRenderer's yaw and pitch, from the motion.
@@ -347,6 +360,7 @@ void CSteveArrowEntity::ArrowFrame()
 	{
 		m_pSim->flAcc -= STEVE_TICK_INTERVAL;
 		m_pSim->prevPos = m_pSim->state.pos;
+		m_flSimTime = m_flSimTime + STEVE_TICK_INTERVAL;
 		ArrowThink();
 		if (GetEFlags() & EFL_KILLME)
 			return;
@@ -418,6 +432,8 @@ CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw(CBasePlayer *pOwner)
 	pPearl->SetOwnerEntity(pOwner);
 	pPearl->ChangeTeam(pOwner->GetTeamNumber());
 	pPearl->SetAbsOrigin(SteveToSource(st.pos));
+	SteveSyncProjectile(pPearl, st.pos, st.delta, false);
+	pPearl->m_flSimTime = gpGlobals->curtime;
 	DispatchSpawn(pPearl);
 	pPearl->SetThink(&CSteveEnderPearlEntity::PearlFrame);
 	pPearl->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
@@ -466,6 +482,7 @@ void CSteveEnderPearlEntity::PearlThink()
 	steve::PearlState &state = m_pSim->state;
 	const steve::Vec3d delta = state.delta;
 	const steve::ProjectileTickResult result = pGrid->World().tickPearl(state);
+	SteveSyncProjectile(this, state.pos, state.delta, result.kind != steve::ProjectileTickResult::Kind::Flying);
 	if (result.kind == steve::ProjectileTickResult::Kind::Flying)
 		return;
 
@@ -499,6 +516,7 @@ void CSteveEnderPearlEntity::PearlFrame()
 	{
 		m_pSim->flAcc -= STEVE_TICK_INTERVAL;
 		m_pSim->prevPos = m_pSim->state.pos;
+		m_flSimTime = m_flSimTime + STEVE_TICK_INTERVAL;
 		PearlThink();
 		if (GetEFlags() & EFL_KILLME)
 			return;
@@ -524,6 +542,15 @@ struct SteveFireballSim_t
 CSteveFireballEntity::~CSteveFireballEntity()
 {
 	delete m_pSim;
+}
+
+// A fireball's whole flight state, for the client's own sim (SteveSyncProjectile, and its acceleration).
+static void SteveSyncFireball(CSteveFireballEntity *pBall, bool bStopped)
+{
+	const steve::FireballState &st = pBall->m_pSim->state;
+	SteveSyncProjectile(pBall, st.pos, st.delta, bStopped);
+	pBall->m_vecSimPower = Vector((float)st.power.x, (float)st.power.y, (float)st.power.z);
+	pBall->m_flSimInertia = st.inertia;
 }
 
 //-----------------------------------------------------------------------------
@@ -598,6 +625,8 @@ CSteveFireballEntity *CSteveFireballEntity::LaunchWindCharge(CBasePlayer *pOwner
 	pBall->SetOwnerEntity(pOwner);
 	pBall->ChangeTeam(pOwner->GetTeamNumber());
 	pBall->SetAbsOrigin(SteveToSource(st.pos));
+	SteveSyncFireball(pBall, false);
+	pBall->m_flSimTime = gpGlobals->curtime;
 	DispatchSpawn(pBall);
 	pBall->SetThink(&CSteveFireballEntity::FireballFrame);
 	pBall->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
@@ -676,6 +705,8 @@ CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
 	pBall->SetOwnerEntity(pOwner);
 	pBall->ChangeTeam(pOwner->GetTeamNumber());
 	pBall->SetAbsOrigin(SteveToSource(st.pos));
+	SteveSyncFireball(pBall, false);
+	pBall->m_flSimTime = gpGlobals->curtime;
 	DispatchSpawn(pBall);
 	pBall->SetThink(&CSteveFireballEntity::FireballFrame);
 	pBall->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
@@ -709,6 +740,8 @@ CSteveFireballEntity *CSteveFireballEntity::LaunchMob(CBaseEntity *pShooter, CBa
 	pBall->SetOwnerEntity(pShooter);
 	pBall->ChangeTeam(iTeam);
 	pBall->SetAbsOrigin(SteveToSource(st.pos));
+	SteveSyncFireball(pBall, false);
+	pBall->m_flSimTime = gpGlobals->curtime;
 	DispatchSpawn(pBall);
 	pBall->SetThink(&CSteveFireballEntity::FireballFrame);
 	pBall->SetNextThink(gpGlobals->curtime + gpGlobals->interval_per_tick);
@@ -762,6 +795,7 @@ void CSteveFireballEntity::Deflected(CBaseEntity *pDeflectedBy, Vector &vecDir)
 		return;
 	steve::fireballRedirect(m_pSim->state, SourceDirToSteve(vecDir), pPyro->entindex(),
 							steve::BlockOwner{pPyro->entindex(), pPyro->GetTeamNumber()});
+	SteveSyncFireball(this, false); // its new heading, from the next tick on
 	ChangeTeam(pPyro->GetTeamNumber());
 	SetOwnerEntity(pPyro);
 	// A mob's, sent back: now the Pyro's (a reflected fireball kills a ghast outright).
@@ -782,6 +816,7 @@ void CSteveFireballEntity::FireballThink()
 	}
 	steve::FireballState &state = m_pSim->state;
 	const steve::ProjectileTickResult result = pGrid->World().tickFireball(state);
+	SteveSyncFireball(this, result.kind != steve::ProjectileTickResult::Kind::Flying);
 	if (m_iKind == STEVE_FIREBALL_SKULL || m_iKind == STEVE_FIREBALL_SKULL_DANGEROUS)
 	{
 		// ProjectileHelper.rotateTowardsMovement, for the skull's model.
@@ -847,6 +882,7 @@ void CSteveFireballEntity::FireballFrame()
 	{
 		m_pSim->flAcc -= STEVE_TICK_INTERVAL;
 		m_pSim->prevPos = m_pSim->state.pos;
+		m_flSimTime = m_flSimTime + STEVE_TICK_INTERVAL;
 		FireballThink();
 		if (GetEFlags() & EFL_KILLME)
 			return;

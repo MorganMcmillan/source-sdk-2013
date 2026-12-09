@@ -201,9 +201,17 @@ BEGIN_NETWORK_TABLE( CSteveArrowEntity, DT_SteveArrowEntity )
 #ifdef CLIENT_DLL
 	RecvPropFloat( RECVINFO( m_flArrowYaw ) ),
 	RecvPropFloat( RECVINFO( m_flArrowPitch ) ),
+	RecvPropVector( RECVINFO( m_vecSimPos ) ),
+	RecvPropVector( RECVINFO( m_vecSimDelta ) ),
+	RecvPropFloat( RECVINFO( m_flSimTime ) ),
+	RecvPropBool( RECVINFO( m_bSimStopped ) ),
 #else
 	SendPropFloat( SENDINFO( m_flArrowYaw ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flArrowPitch ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSimPos ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSimDelta ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSimTime ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSimStopped ) ),
 #endif
 END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( steve_arrow, CSteveArrowEntity );
@@ -212,8 +220,12 @@ CSteveArrowEntity::CSteveArrowEntity()
 {
 	m_flArrowYaw = 0.0f;
 	m_flArrowPitch = 0.0f;
+	m_flSimTime = 0.0f;
+	m_bSimStopped = false;
 #ifdef GAME_DLL
 	m_pSim = NULL;
+#else
+	m_pClientSim = NULL;
 #endif
 }
 
@@ -229,13 +241,28 @@ void CSteveArrowEntity::Spawn()
 // The ender pearl and fireball carry nothing but their origin (interpolated) and team (CBaseEntity's).
 IMPLEMENT_NETWORKCLASS_ALIASED( SteveEnderPearlEntity, DT_SteveEnderPearlEntity )
 BEGIN_NETWORK_TABLE( CSteveEnderPearlEntity, DT_SteveEnderPearlEntity )
+#ifdef CLIENT_DLL
+	RecvPropVector( RECVINFO( m_vecSimPos ) ),
+	RecvPropVector( RECVINFO( m_vecSimDelta ) ),
+	RecvPropFloat( RECVINFO( m_flSimTime ) ),
+	RecvPropBool( RECVINFO( m_bSimStopped ) ),
+#else
+	SendPropVector( SENDINFO( m_vecSimPos ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSimDelta ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSimTime ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSimStopped ) ),
+#endif
 END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( steve_ender_pearl, CSteveEnderPearlEntity );
 
 CSteveEnderPearlEntity::CSteveEnderPearlEntity()
 {
+	m_flSimTime = 0.0f;
+	m_bSimStopped = false;
 #ifdef GAME_DLL
 	m_pSim = NULL;
+#else
+	m_pClientSim = NULL;
 #endif
 }
 
@@ -254,10 +281,22 @@ BEGIN_NETWORK_TABLE( CSteveFireballEntity, DT_SteveFireballEntity )
 	RecvPropInt( RECVINFO( m_iKind ) ),
 	RecvPropFloat( RECVINFO( m_flSkullYaw ) ),
 	RecvPropFloat( RECVINFO( m_flSkullPitch ) ),
+	RecvPropVector( RECVINFO( m_vecSimPos ) ),
+	RecvPropVector( RECVINFO( m_vecSimDelta ) ),
+	RecvPropFloat( RECVINFO( m_flSimTime ) ),
+	RecvPropBool( RECVINFO( m_bSimStopped ) ),
+	RecvPropVector( RECVINFO( m_vecSimPower ) ),
+	RecvPropFloat( RECVINFO( m_flSimInertia ) ),
 #else
 	SendPropInt( SENDINFO( m_iKind ), 3, SPROP_UNSIGNED ),
 	SendPropFloat( SENDINFO( m_flSkullYaw ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flSkullPitch ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSimPos ), 0, SPROP_NOSCALE ),
+	SendPropVector( SENDINFO( m_vecSimDelta ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSimTime ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_bSimStopped ) ),
+	SendPropVector( SENDINFO( m_vecSimPower ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flSimInertia ), 0, SPROP_NOSCALE ),
 #endif
 END_NETWORK_TABLE()
 LINK_ENTITY_TO_CLASS( steve_fireball, CSteveFireballEntity );
@@ -266,9 +305,14 @@ CSteveFireballEntity::CSteveFireballEntity()
 {
 	m_iKind = STEVE_FIREBALL_STEVE;
 	m_flSkullYaw = m_flSkullPitch = 0.0f;
+	m_flSimTime = 0.0f;
+	m_bSimStopped = false;
+	m_flSimInertia = 0.95f;
 #ifdef GAME_DLL
 	m_pSim = NULL;
 	m_bCrit = false;
+#else
+	m_pClientSim = NULL;
 #endif
 }
 
