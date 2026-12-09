@@ -1168,6 +1168,7 @@ static void SteveMaceSmash(CTFPlayer *pPlayer, SteveWeaponState_t &w, CBaseEntit
 	if (iLevel > 0)
 	{
 		pPlayer->EmitSound("Steve.entity.wind_charge.wind_burst");
+		Steve_SendExplosion(pPlayer->GetAbsOrigin(), steve::kWindBurstRadius, true);
 		SteveWindPush(pPlayer, pPlayer->GetTeamNumber(), pPlayer->GetAbsOrigin(), steve::kWindBurstRadius, steve::kWindBurstKnockback[iLevel - 1], NULL);
 	}
 }

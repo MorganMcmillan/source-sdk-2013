@@ -529,7 +529,7 @@ void Steve_SendExplosion( const Vector &center, float flRadius, bool bGust )
 		WRITE_FLOAT( center.x );
 		WRITE_FLOAT( center.y );
 		WRITE_FLOAT( center.z );
-		WRITE_BYTE( bGust ? 2 : flRadius >= 2.0f );	// 2: GUST_EMITTER_SMALL; else ServerExplosion.isSmall
+		WRITE_BYTE( ( bGust ? 2 : 0 ) + ( flRadius >= 2.0f ) );	// +2: gust emitters instead of the explosion; ServerExplosion.isSmall picks small or large
 	MessageEnd();
 }
 

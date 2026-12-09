@@ -578,7 +578,7 @@ USER_MESSAGE_REGISTER( SteveDamage );
 // Explosions: HugeExplosionSeedParticle (large) spawns 6 HugeExplosionParticles a tick for 8 ticks; a small
 // blast is one of those. The sprites are fullbright and still, and step through explosion_0..15 as they age.
 //-----------------------------------------------------------------------------
-struct SteveExplosionEmitter_t { Vector pos; float flBorn; int nTicks; bool bGust; };
+struct SteveExplosionEmitter_t { Vector pos; float flBorn; int nTicks; bool bGust, bLarge; };
 struct SteveExplosionParticle_t { Vector pos; float flBorn; int nLife; float flScale, flGrey; bool bGust; };
 static CUtlVector< SteveExplosionEmitter_t > s_ExplosionEmitters;
 static CUtlVector< SteveExplosionParticle_t > s_ExplosionParticles;
@@ -601,11 +601,11 @@ void __MsgFunc_SteveExplosion( bf_read &msg )
 	pos.x = msg.ReadFloat();
 	pos.y = msg.ReadFloat();
 	pos.z = msg.ReadFloat();
-	const int nKind = msg.ReadByte();	// 0 small, 1 large, 2 GUST_EMITTER_SMALL
-	if ( nKind == 2 )
-		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0, true } );
+	const int nKind = msg.ReadByte();	// 0 small, 1 large, 2 GUST_EMITTER_SMALL, 3 GUST_EMITTER_LARGE
+	if ( nKind >= 2 )
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0, true, nKind == 3 } );
 	else if ( nKind == 1 )
-		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0, false } );
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ pos, gpGlobals->curtime, 0, false, true } );
 	else
 		SteveAddExplosionParticle( pos, gpGlobals->curtime, 0.0f );
 }
@@ -621,13 +621,13 @@ static void SteveDrawExplosions()
 		SteveExplosionEmitter_t &e = s_ExplosionEmitters[i];
 		const int nAge = (int)( ( now - e.flBorn ) / kExplosionTick );
 		// HugeExplosionSeedParticle: 6 a tick for 8 ticks. GustSeedParticle (small: scale 1, lifetime 3, delay 2):
-		// 3 gusts on the ticks where age % 3 == 0.
-		const int nLifetime = e.bGust ? 3 : 8;
+		// 3 gusts on the ticks where age % 3 == 0. Large (scale 3, lifetime 7, delay 0): 3 gusts every tick.
+		const int nLifetime = e.bGust ? ( e.bLarge ? 7 : 3 ) : 8;
 		for ( ; e.nTicks < MIN( nAge + 1, nLifetime ); ++e.nTicks )
 		{
-			if ( e.bGust && e.nTicks % 3 )
+			if ( e.bGust && !e.bLarge && e.nTicks % 3 )
 				continue;
-			const float flSpread = ( e.bGust ? 1.0f : 4.0f ) * STEVE_BLOCK_HU;
+			const float flSpread = ( e.bGust ? ( e.bLarge ? 3.0f : 1.0f ) : 4.0f ) * STEVE_BLOCK_HU;
 			for ( int n = 0; n < ( e.bGust ? 3 : 6 ); ++n )
 			{
 				Vector off;
