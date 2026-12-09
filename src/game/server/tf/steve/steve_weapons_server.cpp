@@ -1087,7 +1087,7 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	default:
 		break;
 	}
-	w.flNextPlace = gpGlobals->curtime + 0.05f; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to four times as fast
+	w.flNextPlace = gpGlobals->curtime + 0.075f; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to about three times as fast
 }
 
 static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
