@@ -79,7 +79,7 @@ Vector Steve_DuckView(const CBaseEntity *pEnt, const Vector &vecDefault)
 ConVar steve_cart_speed("steve_cart_speed", "0.8333", FCVAR_REPLICATED | FCVAR_NOTIFY, "Speed rails push a minecart to, blocks/tick (0.8333 = 800 u/s; a rider goes 3/4 of that). Max 0.9.");
 ConVar steve_crit_airtime("steve_crit_airtime", "0.2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Seconds Steve must be in the air before a sword swing is a crit. -1 lets him crit on the ground too.");
 ConVar steve_cost_wool("steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block.");
-ConVar steve_cost_rail("steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail.");
+ConVar steve_cost_rail("steve_cost_rail", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail.");
 ConVar steve_cost_ladder("steve_cost_ladder", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ladder.");
 ConVar steve_cost_tnt("steve_cost_tnt", "40", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT.");
 ConVar steve_cost_ice("steve_cost_ice", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ice block.");
@@ -105,15 +105,15 @@ ConVar steve_mob_spawn_reach("steve_mob_spawn_reach", "5", FCVAR_REPLICATED | FC
 // a count at its cap in yellow and his menu won't pick it.
 ConVar steve_mob_cap_zombie("steve_mob_cap_zombie", "10", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most zombies one Steve can have alive at once.");
 ConVar steve_mob_cap_skeleton("steve_mob_cap_skeleton", "6", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most skeletons one Steve can have alive at once.");
-ConVar steve_mob_cap_wither_skeleton("steve_mob_cap_wither_skeleton", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most wither skeletons one Steve can have alive at once.");
+ConVar steve_mob_cap_wither_skeleton("steve_mob_cap_wither_skeleton", "3", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most wither skeletons one Steve can have alive at once.");
 ConVar steve_mob_cap_creeper("steve_mob_cap_creeper", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most creepers one Steve can have alive at once.");
-ConVar steve_mob_cap_vindicator("steve_mob_cap_vindicator", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most vindicators one Steve can have alive at once.");
+ConVar steve_mob_cap_vindicator("steve_mob_cap_vindicator", "3", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most vindicators one Steve can have alive at once.");
 ConVar steve_mob_cap_ravager("steve_mob_cap_ravager", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ravagers one Steve can have alive at once.");
 ConVar steve_mob_cap_ghast("steve_mob_cap_ghast", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ghasts one Steve can have alive at once.");
 ConVar steve_mob_cap_wither("steve_mob_cap_wither", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most withers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
-ConVar steve_mob_cap_enderman("steve_mob_cap_enderman", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most endermen one Steve can have alive at once.");
-ConVar steve_mob_cap_magma_cube("steve_mob_cap_magma_cube", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most magma cubes one Steve can have alive at once (the pieces one splits into don't count).");
-ConVar steve_mob_cap_piglin_brute("steve_mob_cap_piglin_brute", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most piglin brutes one Steve can have alive at once.");
+ConVar steve_mob_cap_enderman("steve_mob_cap_enderman", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most endermen one Steve can have alive at once.");
+ConVar steve_mob_cap_magma_cube("steve_mob_cap_magma_cube", "3", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most magma cubes one Steve can have alive at once (the pieces one splits into don't count).");
+ConVar steve_mob_cap_piglin_brute("steve_mob_cap_piglin_brute", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most piglin brutes one Steve can have alive at once.");
 ConVar *const g_pSteveMobCaps[] = {
 	// steve::MobType order
 	&steve_mob_cap_zombie,

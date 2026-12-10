@@ -156,18 +156,18 @@ static void SteveSendSelfEffect(CBasePlayer *pOwner, const SteveSelfEffect_t &e)
 }
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
-ConVar steve_egg_cooldown_zombie("steve_egg_cooldown_zombie", "9", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg.");
-ConVar steve_egg_cooldown_skeleton("steve_egg_cooldown_skeleton", "16", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg.");
-ConVar steve_egg_cooldown_wither_skeleton("steve_egg_cooldown_wither_skeleton", "70", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg.");
-ConVar steve_egg_cooldown_creeper("steve_egg_cooldown_creeper", "24", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg.");
-ConVar steve_egg_cooldown_vindicator("steve_egg_cooldown_vindicator", "55", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg.");
+ConVar steve_egg_cooldown_zombie("steve_egg_cooldown_zombie", "10", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg.");
+ConVar steve_egg_cooldown_skeleton("steve_egg_cooldown_skeleton", "18", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg.");
+ConVar steve_egg_cooldown_wither_skeleton("steve_egg_cooldown_wither_skeleton", "45", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg.");
+ConVar steve_egg_cooldown_creeper("steve_egg_cooldown_creeper", "30", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg.");
+ConVar steve_egg_cooldown_vindicator("steve_egg_cooldown_vindicator", "70", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg.");
 ConVar steve_egg_cooldown_ravager("steve_egg_cooldown_ravager", "200", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg.");
-ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "40", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
+ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "55", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
 // Spawning a Wither should have the same significance as an Ubercharge
-ConVar steve_egg_cooldown_wither("steve_egg_cooldown_wither", "200", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls.");
-ConVar steve_egg_cooldown_enderman("steve_egg_cooldown_enderman", "30", FCVAR_NOTIFY, "Seconds between endermen from the enderman spawn egg.");
+ConVar steve_egg_cooldown_wither("steve_egg_cooldown_wither", "300", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls.");
+ConVar steve_egg_cooldown_enderman("steve_egg_cooldown_enderman", "60", FCVAR_NOTIFY, "Seconds between endermen from the enderman spawn egg.");
 ConVar steve_egg_cooldown_magma_cube("steve_egg_cooldown_magma_cube", "60", FCVAR_NOTIFY, "Seconds between magma cubes from the magma cube spawn egg.");
-ConVar steve_egg_cooldown_piglin_brute("steve_egg_cooldown_piglin_brute", "180", FCVAR_NOTIFY, "Seconds between piglin brutes from the piglin brute spawn egg.");
+ConVar steve_egg_cooldown_piglin_brute("steve_egg_cooldown_piglin_brute", "140", FCVAR_NOTIFY, "Seconds between piglin brutes from the piglin brute spawn egg.");
 static ConVar *const s_pEggCooldowns[] = {
 	// steve::MobType order
 	&steve_egg_cooldown_zombie,
@@ -667,7 +667,7 @@ struct SteveFireballSim_t
 	float flBornTime;
 	steve::Vec3d prevPos;
 	float flAcc;
-	int nShotCmd = 0;	// as StevePearlSim_t
+	int nShotCmd = 0; // as StevePearlSim_t
 	int nTicks = 0;
 	Vector vecStart = vec3_origin;
 	int nForeseenTicks = 0;
@@ -1071,9 +1071,9 @@ struct SteveWeaponState_t
 	float flNextPearl;
 	float flNextFireball;
 	float flNextWindCharge;
-	float flFallPeakZ;							  // the highest he has been since he last stood on something (the mace's fall distance)
-	float flNextHorn;							  // the goat horn is ready again
-	float flHornApplyAt;						  // when the tooted mode takes effect (0 = none pending)
+	float flFallPeakZ;	 // the highest he has been since he last stood on something (the mace's fall distance)
+	float flNextHorn;	 // the goat horn is ready again
+	float flHornApplyAt; // when the tooted mode takes effect (0 = none pending)
 	int iHornPending;
 	Vector vecHornPending;						  // the aimed spot, for Target
 	float flNextEgg[(int)steve::MobType::Count];  // each mob's egg has its own cooldown; it isn't reset by dying
@@ -1827,7 +1827,7 @@ public:
 				s_Weapon[i].flHornApplyAt = 0.0f;
 				if (pPlayer && !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 					pPlayer->SetSteveHornMode(0); // his mobs are gone with the class
-				s_SelfEffects[i].RemoveAll();	// bursts of the shots of his last life
+				s_SelfEffects[i].RemoveAll();	  // bursts of the shots of his last life
 				// The client can't send "-steve_*" for a button released while Steve is dead, so don't
 				// carry a held right or left click (or a half-drawn bow) into the next life.
 				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;
