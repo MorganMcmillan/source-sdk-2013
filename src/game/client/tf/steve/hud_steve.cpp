@@ -828,11 +828,15 @@ private:
 		const int px = w / 2 - W / 2, py = h / 2 - H / 2 - 20;
 		const int t = m_iSwitcher;
 		// The panel: the body of Minecraft's nine-slice (no title band), its 4 px edges kept and the flat rest stretched.
-		DrawSprite( t, scale, px, py, 0, 21, 4, 4 );
-		DrawSprite( t, scale, px + W - 4, py, 121, 21, 4, 4 );
+		// The top corners and edge are the bottom ones turned over (the sheet's body has no rounded top), a row at a time.
+		for ( int r = 0; r < 4; ++r )
+		{
+			DrawTexels( t, scale, px, py + r, 0, 74 - r, 4, 1, 255, 255, 255, 255 );
+			DrawTexels( t, scale, px + W - 4, py + r, 121, 74 - r, 4, 1, 255, 255, 255, 255 );
+			DrawTexels( t, scale, px + 4, py + r, 60, 74 - r, 1, 1, 255, 255, 255, 255, false, W - 8, 1 );
+		}
 		DrawSprite( t, scale, px, py + H - 4, 0, 71, 4, 4 );
 		DrawSprite( t, scale, px + W - 4, py + H - 4, 121, 71, 4, 4 );
-		DrawTexels( t, scale, px + 4, py, 60, 21, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
 		DrawTexels( t, scale, px + 4, py + H - 4, 60, 71, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
 		DrawTexels( t, scale, px, py + 4, 0, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
 		DrawTexels( t, scale, px + W - 4, py + 4, 121, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
