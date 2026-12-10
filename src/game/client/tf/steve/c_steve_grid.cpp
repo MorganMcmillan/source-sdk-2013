@@ -2412,7 +2412,7 @@ static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClie
 			return;
 		if ( prediction->IsFirstTimePredicted() )
 			SteveClientIgnite( pPlayer, pGrid );
-		c.flNextFlint = gpGlobals->curtime + 0.2f;
+		c.flNextFlint = gpGlobals->curtime + 0.4f;
 		return;
 	}
 	steve::BlockPos cell;

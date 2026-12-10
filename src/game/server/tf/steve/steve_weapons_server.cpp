@@ -1603,7 +1603,7 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		if (gpGlobals->curtime >= w.flNextFlint)
 		{
 			SteveServer_Ignite(pPlayer);
-			w.flNextFlint = gpGlobals->curtime + 0.2f;
+			w.flNextFlint = gpGlobals->curtime + 0.4f;
 		}
 		return; // leaves the block placing cooldown alone
 	case STEVE_HELD_RAIL:
