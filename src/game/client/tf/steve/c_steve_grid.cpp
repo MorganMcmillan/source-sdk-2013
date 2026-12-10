@@ -3335,16 +3335,129 @@ void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam )
 }
 
 //-----------------------------------------------------------------------------
-// The goat horn's Target marker (steve_mob_server.cpp GetCommandWalkTo): while the local Crafter's mode is Target,
-// the teleporter's team-coloured ground circle sits on the spot with the capture point's arrow floating over it.
-// Only the owner sees it; the mobs' commands are server-side.
+// The goat horn's Target marker (steve_mob_server.cpp GetCommandWalkTo): a team-coloured ring on the ground, 2 blocks across
+// (how close the mobs get before they stop), with an arrow bobbing over it. Drawn here rather than from TF2's models and
+// particles, whose circle is tiny and whose arrows are map scenery. Only the owner sees it, and only while the horn is held
+// (SteveHornMarkerPoint); the mobs' commands are server-side.
 //-----------------------------------------------------------------------------
 bool SteveHornMarkerPoint( Vector &vecAt );	// hud_steve.cpp
+
+class C_SteveHornMarkerEnt : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_SteveHornMarkerEnt, C_BaseEntity );
+
+	C_SteveHornMarkerEnt() : m_iTeam( 0 ) {}
+	void SetTeam( int iTeam ) { m_iTeam = iTeam; }
+	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
+	virtual ShadowType_t ShadowCastType() OVERRIDE { return SHADOWS_NONE; }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
+	{
+		const float r = 2.0f * STEVE_BLOCK_HU;
+		mins.Init( -r, -r, 0.0f );
+		maxs.Init( r, r, 4.0f * STEVE_BLOCK_HU );
+	}
+
+	virtual int DrawModel( int flags ) OVERRIDE
+	{
+		if ( !( flags & STUDIO_RENDER ) && !( flags & STUDIO_TRANSPARENCY ) )
+			return 0;
+		static IMaterial *s_pRing = SteveHornMaterial( "steve_horn_ring", "vgui/white", false );
+		static IMaterial *s_pArrow = SteveHornMaterial( "steve_horn_arrow", "hud/arrow_big_down", true );
+		if ( !s_pRing || !s_pArrow )
+			return 0;
+		const byte r = m_iTeam == TF_TEAM_BLUE ? 90 : 255, g = m_iTeam == TF_TEAM_BLUE ? 140 : 70, b = m_iTeam == TF_TEAM_BLUE ? 255 : 50;
+		const Vector vecAt = GetAbsOrigin();
+		const float flOuter = 2.0f * STEVE_BLOCK_HU, flInner = flOuter - 0.2f * STEVE_BLOCK_HU;
+		const int kSegments = 48;
+
+		CMatRenderContextPtr pRenderContext( materials );
+		pRenderContext->Bind( s_pRing );
+		IMesh *pMesh = pRenderContext->GetDynamicMesh();
+		CMeshBuilder mb;
+		mb.Begin( pMesh, MATERIAL_TRIANGLES, kSegments );
+		for ( int k = 0; k < kSegments; ++k )
+		{
+			// A faint disc (the area the mobs gather in)...
+			const float a0 = 2.0f * M_PI * k / kSegments, a1 = 2.0f * M_PI * ( k + 1 ) / kSegments;
+			const Vector p0 = vecAt + Vector( cosf( a0 ) * flInner, sinf( a0 ) * flInner, 0 ), p1 = vecAt + Vector( cosf( a1 ) * flInner, sinf( a1 ) * flInner, 0 );
+			for ( int v = 0; v < 3; ++v )
+			{
+				mb.Position3fv( ( v == 0 ? vecAt : v == 1 ? p0 : p1 ).Base() );
+				mb.Color4ub( r, g, b, 45 );
+				mb.TexCoord2f( 0, 0, 0 );
+				mb.AdvanceVertex();
+			}
+		}
+		mb.End();
+		pMesh->Draw();
+		pMesh = pRenderContext->GetDynamicMesh();
+		mb.Begin( pMesh, MATERIAL_QUADS, kSegments );
+		for ( int k = 0; k < kSegments; ++k )
+		{
+			// ...and its solid rim.
+			const float a0 = 2.0f * M_PI * k / kSegments, a1 = 2.0f * M_PI * ( k + 1 ) / kSegments;
+			const float c0 = cosf( a0 ), s0 = sinf( a0 ), c1 = cosf( a1 ), s1 = sinf( a1 );
+			const Vector q[4] = { vecAt + Vector( c0 * flInner, s0 * flInner, 0 ), vecAt + Vector( c0 * flOuter, s0 * flOuter, 0 ),
+								  vecAt + Vector( c1 * flOuter, s1 * flOuter, 0 ), vecAt + Vector( c1 * flInner, s1 * flInner, 0 ) };
+			for ( int v = 0; v < 4; ++v )
+			{
+				mb.Position3fv( q[v].Base() );
+				mb.Color4ub( r, g, b, 220 );
+				mb.TexCoord2f( 0, 0, 0 );
+				mb.AdvanceVertex();
+			}
+		}
+		mb.End();
+		pMesh->Draw();
+
+		// The arrow: a sprite that turns to face him but stays upright, its tip a little over the spot, bobbing.
+		const float flSize = 0.9f * STEVE_BLOCK_HU;
+		const Vector vecRight = MainViewRight() * flSize * 0.5f;
+		const Vector vecTip = vecAt + Vector( 0, 0, 0.4f * STEVE_BLOCK_HU + 0.15f * STEVE_BLOCK_HU * sinf( gpGlobals->curtime * 3.0f ) );
+		const Vector vecTop = vecTip + Vector( 0, 0, flSize );
+		pRenderContext->Bind( s_pArrow );
+		pMesh = pRenderContext->GetDynamicMesh();
+		mb.Begin( pMesh, MATERIAL_QUADS, 1 );
+		const Vector corners[4] = { vecTop - vecRight, vecTop + vecRight, vecTip + vecRight, vecTip - vecRight };
+		const float uv[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+		for ( int v = 0; v < 4; ++v )
+		{
+			mb.Position3fv( corners[v].Base() );
+			mb.Color4ub( r, g, b, 255 );
+			mb.TexCoord2f( 0, uv[v][0], uv[v][1] );
+			mb.AdvanceVertex();
+		}
+		mb.End();
+		pMesh->Draw();
+		return 1;
+	}
+
+private:
+	// An unlit translucent material, tinted by vertex colour; bIgnoreZ shows the arrow through walls too.
+	static IMaterial *SteveHornMaterial( const char *pszName, const char *pszTexture, bool bIgnoreZ )
+	{
+		KeyValues *pKV = new KeyValues( "UnlitGeneric" );
+		pKV->SetString( "$basetexture", pszTexture );
+		pKV->SetInt( "$translucent", 1 );
+		pKV->SetInt( "$vertexalpha", 1 );
+		pKV->SetInt( "$vertexcolor", 1 );
+		pKV->SetInt( "$nocull", 1 );
+		pKV->SetInt( "$ignorez", bIgnoreZ ? 1 : 0 );
+		IMaterial *pMaterial = materials->CreateMaterial( pszName, pKV );
+		if ( pMaterial )
+			pMaterial->IncrementReferenceCount();
+		return pMaterial;
+	}
+
+	int m_iTeam;
+};
 
 class CSteveHornMarker : public CAutoGameSystemPerFrame
 {
 public:
-	CSteveHornMarker() : CAutoGameSystemPerFrame( "CSteveHornMarker" ), m_pArrow( NULL ), m_iTeam( 0 ) {}
+	CSteveHornMarker() : CAutoGameSystemPerFrame( "CSteveHornMarker" ), m_pMarker( NULL ) {}
 
 	virtual void LevelShutdownPreEntity() OVERRIDE { Clear(); }
 	virtual void Shutdown() OVERRIDE { Clear(); }
@@ -3353,66 +3466,35 @@ public:
 	{
 		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 		Vector vecAt;
-		// While he aims a Target, it follows his crosshair; once sent, it stays on the spot the mobs were sent to, as long as the horn is held.
-		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
+		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || !SteveHornMarkerPoint( vecAt ) )
 		{
-			Clear();
+			Clear();	// no Steve, the horn isn't held, or the mobs aren't on Target
 			return;
 		}
-		if ( !SteveHornMarkerPoint( vecAt ) )
+		if ( !m_pMarker )
 		{
-			Clear();	// the horn isn't held, or the mobs aren't on Target
-			return;
-		}
-		const int iTeam = pPlayer->GetTeamNumber();
-		if ( !m_pCircle.IsValid() || !m_pArrow || iTeam != m_iTeam )
-		{
-			Clear();
-			m_iTeam = iTeam;
-			m_pCircle = CNewParticleEffect::Create( NULL, iTeam == TF_TEAM_BLUE ? "teleporter_arms_circle_blue" : "teleporter_arms_circle_red" );
-			m_pArrow = new C_BaseAnimating;
-			if ( !m_pArrow->InitializeAsClientEntity( "models/props_hydro/cap_point_arrow.mdl", RENDER_GROUP_OPAQUE_ENTITY ) )
+			m_pMarker = new C_SteveHornMarkerEnt;
+			if ( !m_pMarker->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
 			{
-				m_pArrow->Release();
-				m_pArrow = NULL;
-			}
-			else
-			{
-				m_pArrow->SetModelScale( 0.4f );
-				m_pArrow->m_nSkin = iTeam == TF_TEAM_BLUE ? 1 : 0;	// the model has a red and a blue skin
+				m_pMarker->Release();
+				m_pMarker = NULL;
+				return;
 			}
 		}
-		if ( vecAt != m_vecAt )
-		{
-			m_vecAt = vecAt;
-			if ( m_pCircle.IsValid() )
-			{
-				m_pCircle->SetSortOrigin( m_vecAt );
-				m_pCircle->SetControlPoint( 0, m_vecAt );
-			}
-		}
-		if ( m_pArrow )
-		{
-			// It turns and bobs a little over the spot.
-			m_pArrow->SetAbsOrigin( m_vecAt + Vector( 0, 0, 56.0f + 6.0f * sinf( gpGlobals->curtime * 3.0f ) ) );
-			m_pArrow->SetAbsAngles( QAngle( 0, gpGlobals->curtime * 90.0f, 0 ) );
-		}
+		m_pMarker->SetTeam( pPlayer->GetTeamNumber() );
+		m_pMarker->SetAbsOrigin( vecAt );
+		if ( m_pMarker->RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+			ClientLeafSystem()->RenderableChanged( m_pMarker->RenderHandle() );
 	}
 
 private:
 	void Clear()
 	{
-		if ( m_pCircle.IsValid() )
-			m_pCircle->StopEmission( false, false, true );
-		m_pCircle = NULL;
-		if ( m_pArrow )
-			m_pArrow->Release();
-		m_pArrow = NULL;
+		if ( m_pMarker )
+			m_pMarker->Release();
+		m_pMarker = NULL;
 	}
 
-	CSmartPtr<CNewParticleEffect> m_pCircle;
-	C_BaseAnimating *m_pArrow;
-	Vector m_vecAt;
-	int m_iTeam;
+	C_SteveHornMarkerEnt *m_pMarker;
 };
 static CSteveHornMarker s_SteveHornMarker;

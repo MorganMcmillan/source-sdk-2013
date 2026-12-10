@@ -3181,11 +3181,6 @@ void CTFPlayer::Precache()
 	*/
 	PrecacheTFPlayer();
 
-	// Steve's goat horn Target marker is drawn client-side, which can only load what the server has precached.
-	PrecacheModel( "models/props_hydro/cap_point_arrow.mdl" );
-	PrecacheParticleSystem( "teleporter_arms_circle_red" );
-	PrecacheParticleSystem( "teleporter_arms_circle_blue" );
-
 	BaseClass::Precache();
 }
 
