@@ -342,7 +342,10 @@ static int SteveItemCost( steve::HeldItem item )
 
 static void SteveSelectHotbarSlot( int iSlot )
 {
-	if ( iSlot != steve_selected_slot.GetInt() )
+	// The slot to go back to is the last real weapon: the Spawn Egg Chicken and the Goat Horn are menus, so switching from one to
+	// the other (or into either from a weapon and back) never makes them the one to return to.
+	const steve::HeldItem current = SteveHotbarItem( steve_selected_slot.GetInt() );
+	if ( iSlot != steve_selected_slot.GetInt() && current != steve::HeldItem::SpawnEggChicken && current != steve::HeldItem::GoatHorn )
 		s_iPrevSlot = steve_selected_slot.GetInt();
 	steve_selected_slot.SetValue( iSlot );
 	s_iEggPick = -1;	// the chicken's menu is up again whenever it is picked
