@@ -763,8 +763,9 @@ private:
 		}
 	}
 
-	// ItemRenderer's durability bar under the 16x16 icon at (x, y), for the weakest mob of a type: 13 px wide on a black
-	// strip, shown once it's hurt, its width its health (iLow, 0-255 of the maximum) and its colour Mth.hsvToRgb(health / 3, 1, 1).
+	// GuiGraphicsExtractor.itemBar under the 16x16 icon at (x, y), for the weakest mob of a type: a 13 x 2 black strip, shown
+	// once it's hurt, filled for round(13 * health) px (Item.getBarWidth) in Mth.hsvToRgb(health / 3, 1, 1) (Item.getBarColor).
+	// iLow is its health as 0-255 of the maximum, 255 for unhurt.
 	static void DrawDurabilityBar( int x, int y, int scale, int iLow )
 	{
 		if ( iLow <= 0 || iLow >= 255 )

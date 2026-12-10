@@ -2062,7 +2062,7 @@ int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob)
 }
 
 // The health of the weakest live mob of steve::MobType iMob the player owns, as 0-255 of its maximum (1 at the least while
-// alive), or 0 with none: the egg grid's durability bar.
+// alive, 254 at the most while hurt, so any damage shows the bar like ItemStack.isBarVisible), or 0 with none: the egg grid's durability bar.
 int SteveServer_LowMobHealth(CTFPlayer *pPlayer, int iMob)
 {
 	float flLow = 2.0f;
@@ -2072,7 +2072,9 @@ int SteveServer_LowMobHealth(CTFPlayer *pPlayer, int iMob)
 		if (pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
 			flLow = MIN(flLow, (float)pMob->GetHealth() / MAX(1, pMob->GetMaxHealth()));
 	}
-	return flLow > 1.0f ? 0 : MAX(1, (int)(flLow * 255.0f + 0.5f));
+	if (flLow > 1.0f)
+		return 0;
+	return flLow >= 1.0f ? 255 : clamp((int)(flLow * 255.0f + 0.5f), 1, 254);
 }
 
 void SteveServer_DropLeashes(CTFPlayer *pPlayer)
