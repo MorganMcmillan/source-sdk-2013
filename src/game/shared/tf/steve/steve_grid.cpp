@@ -11,6 +11,7 @@
 #include "tf_shareddefs.h"
 #include "steve/steve_hull.h"
 #include "steve_entities.h"
+#include "steve_mob.h"
 #include "in_buttons.h"
 #ifdef CLIENT_DLL
 #include "c_tf_player.h"
@@ -99,6 +100,23 @@ ConVar steve_mace_wind_burst_level("steve_mace_wind_burst_level", "1", FCVAR_REP
 ConVar steve_mob_max_hull_height("steve_mob_max_hull_height", "2.5", FCVAR_REPLICATED | FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size.");
 ConVar steve_mob_max_hull("steve_mob_max_hull", "1.25", FCVAR_REPLICATED | FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size.");
 ConVar steve_mob_spawn_reach("steve_mob_spawn_reach", "5", FCVAR_REPLICATED | FCVAR_NOTIFY, "How far away (in blocks) Steve can place a mob with a spawn egg.");
+
+// How many of each mob one Steve can have alive at once; another is refused (SteveServer_UseSpawnEgg). Replicated: his HUD shows
+// a count at its cap in yellow and his menu won't pick it.
+ConVar steve_mob_cap_zombie("steve_mob_cap_zombie", "10", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most zombies one Steve can have alive at once.");
+ConVar steve_mob_cap_skeleton("steve_mob_cap_skeleton", "6", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most skeletons one Steve can have alive at once.");
+ConVar steve_mob_cap_wither_skeleton("steve_mob_cap_wither_skeleton", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most wither skeletons one Steve can have alive at once.");
+ConVar steve_mob_cap_creeper("steve_mob_cap_creeper", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most creepers one Steve can have alive at once.");
+ConVar steve_mob_cap_vindicator("steve_mob_cap_vindicator", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most vindicators one Steve can have alive at once.");
+ConVar steve_mob_cap_ravager("steve_mob_cap_ravager", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ravagers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
+ConVar steve_mob_cap_ghast("steve_mob_cap_ghast", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ghasts one Steve can have alive at once.");
+ConVar steve_mob_cap_wither("steve_mob_cap_wither", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most withers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
+ConVar *const g_pSteveMobCaps[] = {
+	// steve::MobType order
+	&steve_mob_cap_zombie, &steve_mob_cap_skeleton, &steve_mob_cap_wither_skeleton, &steve_mob_cap_creeper,
+	&steve_mob_cap_vindicator, &steve_mob_cap_ravager, &steve_mob_cap_ghast, &steve_mob_cap_wither,
+};
+COMPILE_TIME_ASSERT( ARRAYSIZE( g_pSteveMobCaps ) == (int)steve::MobType::Count );
 
 // What a shot's blast does to Steve himself. Replicated: the shooter's client works out the push as the server will
 // (steve_shots.h SteveShotBurst), so he's moved the moment his shot lands.
@@ -831,7 +849,7 @@ void SteveGrid_MergeTrace(const Ray_t &ray, unsigned int fMask, trace_t &pm)
 // Placement, shared by the server and the client's placement preview (steve_grid.h).
 //-----------------------------------------------------------------------------
 ConVar steve_reach("steve_reach", "7", FCVAR_REPLICATED | FCVAR_NOTIFY, "Placement reach in blocks.");
-ConVar steve_rail_range("steve_rail_range", "32", FCVAR_REPLICATED | FCVAR_NOTIFY,
+ConVar steve_rail_range("steve_rail_range", "4", FCVAR_REPLICATED | FCVAR_NOTIFY | FCVAR_CHEAT,
 						"How many rails of a run a rail aimed at the track walks along to place past its end.", true, 1, false, 0);
 
 int Steve_CostOf(steve::BlockState state)
