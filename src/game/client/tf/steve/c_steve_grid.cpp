@@ -2364,6 +2364,7 @@ struct SteveClientCmd_t
 {
 	bool bPrimary, bSecondary;
 	float flNextPlace;			// right-click repeat
+	float flNextFlint;			// flint and steel's own cooldown, apart from placing's
 	float flLastSwing;
 	float flDrawStart;			// bow / crossbow draw start, 0 when not drawing
 	bool bLoadStartPlayed, bLoadMidPlayed;	// the crossbow's string creaks at 20% and clicks at 50% of the charge
@@ -2407,9 +2408,11 @@ static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClie
 {
 	if ( SteveHeldItem() == steve::HeldItem::FlintAndSteel )
 	{
+		if ( gpGlobals->curtime < c.flNextFlint )
+			return;
 		if ( prediction->IsFirstTimePredicted() )
 			SteveClientIgnite( pPlayer, pGrid );
-		c.flNextPlace = gpGlobals->curtime + 0.1f;
+		c.flNextFlint = gpGlobals->curtime + 0.2f;
 		return;
 	}
 	steve::BlockPos cell;
@@ -2687,7 +2690,7 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 		SteveClientSecondaryDown( pPlayer, pGrid, c, item );
 	else if ( !bSecondary && c.bSecondary )
 		SteveClientSecondaryUp( pPlayer, c, item );
-	if ( bSecondary && ( !c.bSecondary || gpGlobals->curtime >= c.flNextPlace ) )
+	if ( bSecondary && ( !c.bSecondary || gpGlobals->curtime >= ( item == steve::HeldItem::FlintAndSteel ? c.flNextFlint : c.flNextPlace ) ) )
 		SteveClientPlace( pPlayer, pGrid, c );
 	c.bSecondary = bSecondary;
 

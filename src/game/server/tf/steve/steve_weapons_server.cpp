@@ -1073,6 +1073,7 @@ struct SteveWeaponState_t
 	float flNextEgg[(int)steve::MobType::Count];  // each mob's egg has its own cooldown; it isn't reset by dying
 	bool bEggCooling[(int)steve::MobType::Count]; // the egg was on cooldown last tick, so its recharge still needs announcing
 	float flNextPlace;							  // right-click repeat
+	float flNextFlint;							  // flint and steel's own cooldown, apart from placing's
 	bool bAmmoGiven;							  // this life's arrows and bolts have been handed out
 	int iEggPick;								  // the Spawn Egg Chicken's chosen mob + 1 (steve_egg_pick), 0 for none: the menu is up
 	bool bWasDead;								  // not alive as Steve last tick: his next life starts every egg's cooldown
@@ -1599,8 +1600,12 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		SteveServer_Place(pPlayer, "ladder");
 		break;
 	case STEVE_HELD_FLINT:
-		SteveServer_Ignite(pPlayer);
-		break;
+		if (gpGlobals->curtime >= w.flNextFlint)
+		{
+			SteveServer_Ignite(pPlayer);
+			w.flNextFlint = gpGlobals->curtime + 0.2f;
+		}
+		return; // leaves the block placing cooldown alone
 	case STEVE_HELD_RAIL:
 		SteveServer_Place(pPlayer, "rail");
 		break;
@@ -1731,7 +1736,7 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 	const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
 	if (w.bPrimary && held == STEVE_HELD_SWORD && gpGlobals->curtime - w.flLastSwing >= 20.0f / SteveHeldMeleeTool(pPlayer, w).attackSpeed * STEVE_TICK_INTERVAL)
 		SteveSwordSwing(pPlayer, w);
-	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= w.flNextPlace)
+	if (w.bSecondary && (SteveHeldIsPlaced(held) || held == STEVE_HELD_FLINT) && gpGlobals->curtime >= (held == STEVE_HELD_FLINT ? w.flNextFlint : w.flNextPlace))
 		StevePlaceSlot(pPlayer, w);
 
 	// The bursts of his shots that land at the end of this command (his client applies them in its run of it, after its clicks).
