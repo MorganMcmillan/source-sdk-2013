@@ -29,7 +29,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-extern int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire );
+extern int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire, float flAlpha = 1.0f );
 extern void SteveMobArrived( C_BaseEntity *pMob, int iType );	// c_steve_grid.cpp: the Crafter's own predicted mob can go
 
 class C_SteveMob : public C_NextBotCombatCharacter

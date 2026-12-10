@@ -3923,6 +3923,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_TFPlayer, DT_TFPlayer, CTFPlayer )
 	RecvPropBool( RECVINFO( m_bViewingCYOAPDA ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_flSteveCooldownEnd ), RecvPropFloat( RECVINFO( m_flSteveCooldownEnd[0] ) ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_nSteveMobCount ), RecvPropInt( RECVINFO( m_nSteveMobCount[0] ) ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_nSteveMobLowHealth ), RecvPropInt( RECVINFO( m_nSteveMobLowHealth[0] ) ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_flSteveCooldownLength ), RecvPropFloat( RECVINFO( m_flSteveCooldownLength[0] ) ) ),
 	RecvPropString( RECVINFO( m_szSteveSkinName ) ),
 	RecvPropBool( RECVINFO( m_bSteveCrossbowLoaded ) ),
@@ -4122,7 +4123,7 @@ C_TFPlayer::C_TFPlayer() :
 		m_flSteveCooldownEnd[i] = 0.0f;
 		m_flSteveCooldownLength[i] = 0.0f;
 		if ( i < STEVE_MOB_TYPES )
-			m_nSteveMobCount[i] = 0;
+			m_nSteveMobCount[i] = m_nSteveMobLowHealth[i] = 0;
 	}
 	m_bSteveCrossbowLoaded = false;
 	m_flSteveDrawStart = 0.0f;

@@ -182,6 +182,7 @@ extern bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type);
 extern bool SteveServer_LeashUse(CTFPlayer *pPlayer);
 extern void SteveServer_DropLeashes(CTFPlayer *pPlayer);
 extern int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob);
+extern int SteveServer_LowMobHealth(CTFPlayer *pPlayer, int iMob);
 
 // What the held hotbar slot does, given this life's loadout.
 enum SteveHeld_t
@@ -1065,6 +1066,8 @@ struct SteveWeaponState_t
 	bool bEggCooling[(int)steve::MobType::Count]; // the egg was on cooldown last tick, so its recharge still needs announcing
 	float flNextPlace;							  // right-click repeat
 	bool bAmmoGiven;							  // this life's arrows and bolts have been handed out
+	int iEggPick;								  // the Spawn Egg Chicken's chosen mob + 1 (steve_egg_pick), 0 for none: the menu is up
+	bool bWasDead;								  // not alive as Steve last tick: his next life starts every egg's cooldown
 	// Mining
 	bool bMining;
 	steve::BlockPos mineCell;
@@ -1122,7 +1125,19 @@ CON_COMMAND(steve_select, "steve_select <1-8>: the hotbar slot the client is hol
 	w.iSlot = clamp(atoi(args.Arg(1)), 1, (int)STEVE_HOTBAR_COUNT);
 	w.flDrawStart = 0.0f;
 	w.bMining = false;
+	w.iEggPick = 0; // leaving the chicken (or pressing its key again) puts its menu back up
 	SteveSyncActiveWeapon(pPlayer, w);
+}
+
+CON_COMMAND(steve_egg_pick, "steve_egg_pick <mob>: the mob the held Spawn Egg Chicken places next (steve::MobType), or -1 to go back to its menu.")
+{
+	CTFPlayer *pPlayer = SteveWeaponPlayer();
+	if (!pPlayer || args.ArgC() < 2)
+		return;
+	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
+	const int iMob = atoi(args.Arg(1));
+	if (iMob < 0 || (SteveMobPlayable(iMob) && SteveHeldItem(pPlayer, w.iSlot) == STEVE_HELD_EGG))
+		w.iEggPick = iMob + 1; // -1 gives 0
 }
 
 // A Minecraft sound at a pitch (1 = as recorded), heard by everyone near the player.
@@ -1249,13 +1264,20 @@ static void SteveWindChargeShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 // Unlimited uses; each mob has its own cooldown.
 static void SteveEggUse(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
-	const int iMob = SteveHotbarMob(pPlayer, w.iSlot - 1);
-	if (iMob < 0 || iMob >= (int)steve::MobType::Count || gpGlobals->curtime < w.flNextEgg[iMob])
+	const int iMob = w.iEggPick - 1;
+	if (!SteveMobPlayable(iMob) || gpGlobals->curtime < w.flNextEgg[iMob])
 		return;
+	if (SteveServer_CountMobs(pPlayer, iMob) >= SteveMobCap(iMob))
+	{
+		SteveServer_Deny(pPlayer); // at its cap (steve_mob_cap_*): refused, and the cooldown isn't spent
+		return;
+	}
 	if (SteveServer_UseSpawnEgg(pPlayer, (steve::MobType)iMob))
 	{
 		w.flNextEgg[iMob] = gpGlobals->curtime + s_pEggCooldowns[iMob]->GetFloat();
 		w.bEggCooling[iMob] = true;
+		w.iEggPick = 0;
+		engine->ClientCommand(pPlayer->edict(), "steve_egg_done\n"); // he goes back to the weapon he had (hud_steve.cpp); the server can't pick his slot
 	}
 }
 
@@ -1288,7 +1310,7 @@ static void SteveSlotCooldown(CTFPlayer *pPlayer, const SteveWeaponState_t &w, i
 		break;
 	case STEVE_ITEM_SPAWN_EGG:
 	{
-		const int iMob = SteveHotbarMob(pPlayer, iSlot);
+		const int iMob = w.iEggPick - 1;
 		if (iMob >= 0 && iMob < (int)steve::MobType::Count)
 		{
 			flEnd = w.flNextEgg[iMob];
@@ -1701,19 +1723,15 @@ public:
 	{
 		StopListeningForAllEvents();
 	}
-	// A round starting (its setup countdown, and every restart) hands everyone fresh egg cooldowns: a Wither's 90 s
-	// from the last round shouldn't keep Steve from raising one in this one. The hotbar overlay follows on the next tick.
+	// A round starting (its setup countdown, and every restart) hands everyone fresh cooldowns, as a respawn does: the next
+	// tick starts them from now for a Steve who's alive, and he starts them when he respawns otherwise. The hotbar overlay follows.
 	virtual void FireGameEvent(IGameEvent *event) OVERRIDE
 	{
 		if (!FStrEq(event->GetName(), "teamplay_round_start"))
 			return;
 		for (int i = 0; i <= MAX_PLAYERS; ++i)
 		{
-			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
-			{
-				s_Weapon[i].flNextEgg[iMob] = 0.0f;
-				s_Weapon[i].bEggCooling[iMob] = false; // no "recharged" chime for a reset
-			}
+			s_Weapon[i].bWasDead = true;
 		}
 	}
 	virtual void FrameUpdatePostEntityThink() OVERRIDE
@@ -1739,6 +1757,8 @@ public:
 			if (!pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 			{
 				s_Weapon[i].bAmmoGiven = false;
+				s_Weapon[i].bWasDead = true;
+				s_Weapon[i].iEggPick = 0;
 				s_SelfEffects[i].RemoveAll();	// bursts of the shots of his last life
 				// The client can't send "-steve_*" for a button released while Steve is dead, so don't
 				// carry a held right or left click (or a half-drawn bow) into the next life.
@@ -1749,13 +1769,29 @@ public:
 					pPlayer->SetSteveMining(false);
 					// The egg grid stays up while Steve waits to respawn, so keep its alive-mob counts current.
 					for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
+					{
 						pPlayer->SetSteveMobCount(iMob, SteveServer_CountMobs(pPlayer, iMob));
+						pPlayer->SetSteveMobLowHealth(iMob, SteveServer_LowMobHealth(pPlayer, iMob));
+						// The cooldowns wait for the respawn, so they show full until then.
+						if (SteveMobPlayable(iMob))
+							pPlayer->SetSteveCooldown(3 + iMob, gpGlobals->curtime + s_pEggCooldowns[iMob]->GetFloat(), s_pEggCooldowns[iMob]->GetFloat());
+					}
 				}
 				s_Weapon[i].flDrawStart = 0.0f;
 				s_Weapon[i].bCrossbowLoaded = false;
 				continue;
 			}
 			SteveWeaponState_t &w = s_Weapon[i];
+			if (w.bWasDead)
+			{
+				// Respawning starts every mob's cooldown (the time spent dead doesn't count down), with no "recharged" chime.
+				w.bWasDead = false;
+				for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
+				{
+					w.flNextEgg[iMob] = SteveMobPlayable(iMob) ? gpGlobals->curtime + s_pEggCooldowns[iMob]->GetFloat() : 0.0f;
+					w.bEggCooling[iMob] = false;
+				}
+			}
 			if (pPlayer->GetGroundEntity() != NULL)
 				w.flLastGrounded = gpGlobals->curtime;
 			if (!w.bAmmoGiven)
@@ -1789,7 +1825,10 @@ public:
 			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
 				pPlayer->SetSteveCooldown(3 + iMob, w.flNextEgg[iMob], s_pEggCooldowns[iMob]->GetFloat());
 			for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
+			{
 				pPlayer->SetSteveMobCount(iMob, SteveServer_CountMobs(pPlayer, iMob));
+				pPlayer->SetSteveMobLowHealth(iMob, SteveServer_LowMobHealth(pPlayer, iMob));
+			}
 			pPlayer->SetSteveCrossbowLoaded(w.bCrossbowLoaded);
 			pPlayer->SetSteveDrawStart(w.flDrawStart);
 			const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);

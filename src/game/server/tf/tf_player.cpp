@@ -850,6 +850,7 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropArray3( SENDINFO_ARRAY3( m_flSteveCooldownEnd ), SendPropFloat( SENDINFO_ARRAY( m_flSteveCooldownEnd ), 0, SPROP_NOSCALE ) ),
 	SendPropArray3( SENDINFO_ARRAY3( m_flSteveCooldownLength ), SendPropFloat( SENDINFO_ARRAY( m_flSteveCooldownLength ), 0, SPROP_NOSCALE ) ),
 	SendPropArray3( SENDINFO_ARRAY3( m_nSteveMobCount ), SendPropInt( SENDINFO_ARRAY( m_nSteveMobCount ), 8, SPROP_UNSIGNED ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_nSteveMobLowHealth ), SendPropInt( SENDINFO_ARRAY( m_nSteveMobLowHealth ), 8, SPROP_UNSIGNED ) ),
 	SendPropString( SENDINFO( m_szSteveSkinName ) ),
 	SendPropBool( SENDINFO( m_bSteveCrossbowLoaded ) ),
 	SendPropFloat( SENDINFO( m_flSteveDrawStart ), 0, SPROP_NOSCALE ),

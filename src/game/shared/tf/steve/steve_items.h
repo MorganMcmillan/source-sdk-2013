@@ -35,14 +35,7 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_LADDER		= 60013,
 	STEVE_ITEMDEF_WIND_CHARGE	= 60014,	// a jumper: it can't carry the intelligence
 
-	STEVE_ITEMDEF_EGG_ZOMBIE	= 60020,	// secondary: spawn eggs (steve/steve_mob.h), 60020 + steve::MobType
-	STEVE_ITEMDEF_EGG_SKELETON	= 60021,
-	STEVE_ITEMDEF_EGG_WITHER_SKELETON = 60022,
-	STEVE_ITEMDEF_EGG_CREEPER	= 60023,
-	STEVE_ITEMDEF_EGG_VINDICATOR = 60024,
-	STEVE_ITEMDEF_EGG_RAVAGER	= 60025,
-	STEVE_ITEMDEF_EGG_GHAST		= 60026,
-	STEVE_ITEMDEF_SUMMON_WITHER	= 60027,	// not an egg: the soul sand and skulls that summon it
+	STEVE_ITEMDEF_SPAWN_CHICKEN	= 60020,	// secondary: the Spawn Egg Chicken, which places any of the mobs (SteveMobPlayable)
 
 	STEVE_ITEMDEF_SWORD			= 60030,	// melee (stock)
 	STEVE_ITEMDEF_DIAMOND_AXE	= 60031,	// melee alternates
@@ -75,7 +68,7 @@ enum SteveItemKind_t
 	STEVE_ITEM_HOE,
 	STEVE_ITEM_MACE,		// swings like the sword; a smash from a fall hits much harder and bursts (SteveSwordSwing)
 	STEVE_ITEM_BUILDER,
-	STEVE_ITEM_SPAWN_EGG,	// SteveItemInfo_t::iMob says which mob
+	STEVE_ITEM_SPAWN_EGG,	// the Spawn Egg Chicken: Steve picks the mob with 1-6 while holding it
 	STEVE_ITEM_LADDER,
 	STEVE_ITEM_WIND_CHARGE,	// a gust that blows him and his enemies along the surface it hits
 };
@@ -84,7 +77,7 @@ struct SteveItemInfo_t
 {
 	int				iDefIndex;
 	SteveItemKind_t	eKind;
-	int				iMob;		// steve::MobType for a spawn egg, or -1
+	int				iMob;		// unused (-1): the Spawn Egg Chicken's mob is picked in game
 	int				iBlock;		// steve::BlockType a building-slot item places with the block key (hotbar key 2), or 0
 };
 

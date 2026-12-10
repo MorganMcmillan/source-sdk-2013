@@ -985,6 +985,8 @@ public:
 		return flLeft <= 0.0f ? 0.0f : MIN( 1.0f, flLeft / m_flSteveCooldownLength[iSlot] );
 	}
 	int GetSteveMobCount( int iMob ) const { return iMob >= 0 && iMob < STEVE_MOB_TYPES ? m_nSteveMobCount[iMob] : 0; }
+	// Health of the weakest live mob of the type, 0-255 of its maximum (the egg grid's durability bar).
+	int GetSteveMobLowHealth( int iMob ) const { return iMob >= 0 && iMob < STEVE_MOB_TYPES ? m_nSteveMobLowHealth[iMob] : 0; }
 	float GetSteveCooldownLength( int iSlot ) const { return iSlot >= 0 && iSlot < STEVE_COOLDOWN_COUNT ? m_flSteveCooldownLength[iSlot] : 0.0f; }
 	const char *GetSteveSkinName() const { return m_szSteveSkinName; }
 	virtual int GetHealth() const OVERRIDE;	// his own: less what his shots' bursts have cost him that the server hasn't taken off yet (steve/c_steve_grid.cpp)
@@ -1003,6 +1005,7 @@ private:
 	bool m_bSteveMining;
 	bool m_bSteveSneaking;
 	int m_nSteveMobCount[STEVE_MOB_TYPES];
+	int m_nSteveMobLowHealth[STEVE_MOB_TYPES];
 	float m_flSteveCooldownEnd[STEVE_COOLDOWN_COUNT];
 	float m_flSteveCooldownLength[STEVE_COOLDOWN_COUNT];
 };

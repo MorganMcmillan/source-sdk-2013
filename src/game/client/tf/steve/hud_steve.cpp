@@ -60,6 +60,21 @@ static const float kSteveSwingTime = 0.3f;	// Minecraft's 6-tick swing
 // Bow / crossbow draw: the time the right button went down with either held, or -1.
 static float s_flSteveDrawStart = -1.0f;
 
+// The Spawn Egg Chicken: the mob picked from its menu (steve::MobType), or -1 while the menu is up. The server keeps its own
+// copy (steve_egg_pick). s_iEggLast is the last pick, which the menu's title and frame stay on; s_iPrevSlot is the slot held
+// before the chicken, which the chicken goes back to; the menu stays down until s_flEggMenuAt while the server confirms a placement.
+static int s_iEggPick = -1, s_iEggLast = 0, s_iPrevSlot = 0;
+static float s_flEggMenuAt = 0.0f;
+int SteveEggPick() { return s_iEggPick; }
+
+// A placement the client predicted: the chicken puts its menu away until the server's "steve_egg_done" switches back.
+void SteveEggPlaced()
+{
+	s_iEggLast = s_iEggPick;
+	s_iEggPick = -1;
+	s_flEggMenuAt = gpGlobals->curtime + 1.0f;
+}
+
 // Ticks the bow has been drawn for, or -1 when it is not being drawn.
 int SteveDrawTicks()
 {
@@ -90,6 +105,23 @@ static steve::HeldItem SteveEggItem( int iMob )
 	}
 }
 
+// The mobs Steve can spawn (SteveMobPlayable), shortest cooldown first: the egg grid's order and the Spawn Egg
+// Chicken's keys. The lengths are the server's ConVars (networked), so this follows any change to them.
+static int SteveEggOrder( C_TFPlayer *pPlayer, int *order )
+{
+	int n = 0;
+	for ( int i = 0; i < (int)steve::MobType::Count; ++i )
+	{
+		if ( !SteveMobPlayable( i ) )
+			continue;
+		int j = n++;	// insertion sort; stable, so equal (or not yet networked) lengths keep MobType order
+		for ( ; j > 0 && pPlayer->GetSteveCooldownLength( 3 + order[j - 1] ) > pPlayer->GetSteveCooldownLength( 3 + i ); --j )
+			order[j] = order[j - 1];
+		order[j] = i;
+	}
+	return n;
+}
+
 // The item an item kind is held as; iMob is only read for a spawn egg.
 static steve::HeldItem SteveKindItem( SteveItemKind_t eKind, int iMob )
 {
@@ -107,7 +139,7 @@ static steve::HeldItem SteveKindItem( SteveItemKind_t eKind, int iMob )
 	case STEVE_ITEM_HOE:			return steve::HeldItem::NetheriteHoe;
 	case STEVE_ITEM_MACE:			return steve::HeldItem::Mace;
 	case STEVE_ITEM_WIND_CHARGE:	return steve::HeldItem::WindCharge;
-	case STEVE_ITEM_SPAWN_EGG:		return SteveEggItem( iMob );
+	case STEVE_ITEM_SPAWN_EGG:		return steve::HeldItem::SpawnEggChicken;
 	case STEVE_ITEM_BOW:
 	default:						return steve::HeldItem::Bow;
 	}
@@ -173,6 +205,13 @@ steve::HeldItem SteveHeldItem()
 	return SteveHotbarItem( SteveHeldSlot() );
 }
 
+// The Spawn Egg Chicken is in hand and no mob is picked: its menu is up, and 1-6 pick from it (SteveHandlesKeyInput).
+static bool SteveEggMenuOpen( C_TFPlayer *pPlayer )
+{
+	return pPlayer && pPlayer->IsAlive() && !SteveMedieval() && SteveHeldItem() == steve::HeldItem::SpawnEggChicken
+		&& s_iEggPick < 0 && gpGlobals->curtime >= s_flEggMenuAt;
+}
+
 static bool SteveItemIsDrawn( steve::HeldItem item )
 {
 	return item == steve::HeldItem::Bow || item == steve::HeldItem::Crossbow;
@@ -224,6 +263,23 @@ static int SteveItemCost( steve::HeldItem item )
 	}
 }
 
+static void SteveSelectHotbarSlot( int iSlot )
+{
+	if ( iSlot != steve_selected_slot.GetInt() )
+		s_iPrevSlot = steve_selected_slot.GetInt();
+	steve_selected_slot.SetValue( iSlot );
+	s_iEggPick = -1;	// the chicken's menu is up again whenever it is picked
+	s_flEggMenuAt = 0.0f;
+	s_flSteveDrawStart = -1.0f;
+	engine->ClientCmd( VarArgs( "steve_select %d\n", steve_selected_slot.GetInt() + 1 ) );
+
+	// Switch TF2's active weapon too (the server does the same), so prediction agrees.
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	C_TFSteveWeapon *pWeapon = SteveHotbarWeapon( pPlayer, steve_selected_slot.GetInt() );
+	if ( pPlayer && pWeapon && pPlayer->GetActiveWeapon() != pWeapon )
+		::input->MakeWeaponSelection( pWeapon );
+}
+
 CON_COMMAND( steve_slot, "Select Steve's hotbar key: steve_slot <1-7>" )
 {
 	if ( args.ArgC() < 2 )
@@ -234,15 +290,30 @@ CON_COMMAND( steve_slot, "Select Steve's hotbar key: steve_slot <1-7>" )
 	const int iKey = atoi( args.Arg( 1 ) ) - 1;
 	if ( iKey < 0 || iKey >= nKeys )
 		return;
-	steve_selected_slot.SetValue( iLayout[iKey] );
-	s_flSteveDrawStart = -1.0f;
-	engine->ClientCmd( VarArgs( "steve_select %d\n", steve_selected_slot.GetInt() + 1 ) );
+	SteveSelectHotbarSlot( iLayout[iKey] );
+}
 
-	// Switch TF2's active weapon too (the server does the same), so prediction agrees.
+// Picks the Spawn Egg Chicken's next mob (its menu's 1-6, and the autotest): steve_egg_choose <steve::MobType>.
+CON_COMMAND( steve_egg_choose, "steve_egg_choose <mob>: the mob the held Spawn Egg Chicken places next (steve::MobType: 0 zombie, 1 skeleton, 2 wither skeleton, 3 creeper, 4 vindicator, 6 ghast)." )
+{
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
-	C_TFSteveWeapon *pWeapon = SteveHotbarWeapon( pPlayer, steve_selected_slot.GetInt() );
-	if ( pPlayer && pWeapon && pPlayer->GetActiveWeapon() != pWeapon )
-		::input->MakeWeaponSelection( pWeapon );
+	const int iMob = args.ArgC() < 2 ? -1 : atoi( args.Arg( 1 ) );
+	if ( !pPlayer || !SteveMobPlayable( iMob ) || SteveHeldItem() != steve::HeldItem::SpawnEggChicken )
+		return;
+	if ( pPlayer->GetSteveMobCount( iMob ) >= SteveMobCap( iMob ) || pPlayer->GetSteveCooldownFraction( 3 + iMob ) > 0.0f )
+	{
+		pPlayer->EmitSound( "Player.DenyWeaponSelection" );	// at its cap, or still cooling down
+		return;
+	}
+	s_iEggPick = s_iEggLast = iMob;
+	engine->ClientCmd( VarArgs( "steve_egg_pick %d\n", iMob ) );
+}
+
+// Back to the weapon held before the Spawn Egg Chicken, as the Engineer's PDA goes back to his last one. The server sends it
+// once a mob is placed (steve_weapons_server.cpp SteveEggUse).
+CON_COMMAND_F( steve_egg_done, "Go back to the weapon held before the Spawn Egg Chicken.", FCVAR_HIDDEN | FCVAR_SERVER_CAN_EXECUTE )
+{
+	SteveSelectHotbarSlot( s_iPrevSlot );
 }
 
 // Equips one of Steve's items as the loadout screen would, then tells the server. A stock item
@@ -370,6 +441,7 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	case steve::HeldItem::SpawnEggVindicator:       pszToken = "#Steve_Item_EggVindicator"; break;
 	case steve::HeldItem::SpawnEggGhast:            pszToken = "#Steve_Item_EggGhast"; break;
 	case steve::HeldItem::WitherSummon:             pszToken = "#Steve_Item_SummonWither"; break;
+	case steve::HeldItem::SpawnEggChicken:          pszToken = "#Steve_Item_SpawnChicken"; break;
 	default: break;
 	}
 	pszOut[0] = '\0';
@@ -429,7 +501,7 @@ public:
 		SetParent( g_pClientMode->GetViewport() );
 		SetZPos( 1000 );	// above the stock escort bar, which otherwise covers the item name
 		SetHiddenBits( HIDEHUD_MISCSTATUS | HIDEHUD_BUILDING_STATUS );	// the Engineer's building panels' bits: observing hides health, not these
-		m_iIcons = m_iIconsBlu = m_iWidgets = m_iBars = -1;
+		m_iIcons = m_iIconsBlu = m_iWidgets = m_iBars = m_iSwitcher = -1;
 		for ( int i = 0; i < ARRAYSIZE( m_iItems ); ++i )
 			m_iItems[i] = -1;
 		m_iWoolTeam = -1;
@@ -483,30 +555,22 @@ public:
 		if ( !steve_hud.GetBool() && !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
 			return;
 
-		// Every egg's cooldown, in a 4-wide grid of hotbar cells where the Engineer's building panels go
+		// Every egg's cooldown, in a 3-wide grid of hotbar cells where the Engineer's building panels go
 		// (CHudBuildingStatusContainer::RepositionObjectPanels). Rows overlap by a pixel to share a border.
 		// Below the spectator GUI's top bar while it's up, as CTFSpectatorGUI::ShowPanel moves the Engineer's panels.
 		const int iTopBar = g_pSpectatorGUI && g_pSpectatorGUI->IsVisible() ? g_pSpectatorGUI->GetTopBarHeight() : 0;
 		const int gx = (int)XRES( 9 ) / scale, gy = ( iTopBar + (int)YRES( 9 ) ) / scale;
-		const int nMobs = SteveMedieval() ? 0 : (int)steve::MobType::Count, nRows = ( nMobs + 3 ) / 4;	// no eggs in Medieval
+		int order[ (int)steve::MobType::Count ];
+		const int nMobs = SteveMedieval() ? 0 : SteveEggOrder( pPlayer, order ), nRows = ( nMobs + 2 ) / 3;	// no eggs in Medieval
 		for ( int r = 0; r < nRows; ++r )
 		{
-			DrawSprite( m_iWidgets, scale, gx, gy + 21 * r, 0, 0, 81, 22 );		// the hotbar's first four cells
-			DrawSprite( m_iWidgets, scale, gx + 81, gy + 21 * r, 181, 0, 1, 22 );	// and its right edge
-		}
-		// Shortest cooldown first. The lengths are the server's ConVars (networked), so this follows any change to them.
-		int order[ (int)steve::MobType::Count ];
-		for ( int i = 0; i < nMobs; ++i )
-		{
-			int j = i;	// insertion sort; stable, so equal (or not yet networked) lengths keep MobType order
-			for ( ; j > 0 && pPlayer->GetSteveCooldownLength( 3 + order[j - 1] ) > pPlayer->GetSteveCooldownLength( 3 + i ); --j )
-				order[j] = order[j - 1];
-			order[j] = i;
+			DrawSprite( m_iWidgets, scale, gx, gy + 21 * r, 0, 0, 61, 22 );		// the hotbar's first three cells
+			DrawSprite( m_iWidgets, scale, gx + 61, gy + 21 * r, 181, 0, 1, 22 );	// and its right edge
 		}
 		for ( int n = 0; n < nMobs; ++n )
 		{
 			const int i = order[n];
-			const int x = gx + 3 + 20 * ( n % 4 ), y = gy + 3 + 21 * ( n / 4 );
+			const int x = gx + 3 + 20 * ( n % 3 ), y = gy + 3 + 21 * ( n / 3 );
 			const int iTexture = m_iItems[ (int)SteveEggItem( i ) ];
 			if ( iTexture != -1 )
 			{
@@ -514,13 +578,14 @@ public:
 				vgui::surface()->DrawSetTexture( iTexture );
 				vgui::surface()->DrawTexturedRect( x * scale, y * scale, ( x + 16 ) * scale, ( y + 16 ) * scale );
 			}
+			DrawDurabilityBar( x, y, scale, pPlayer->GetSteveMobLowHealth( i ) );
 			DrawCooldown( x, y, scale, pPlayer->GetSteveCooldownFraction( 3 + i ) );
-			// Alive mobs of this type, in the corner like a stack count; nothing at 0.
+			// Alive mobs of this type, in the corner like a stack count; nothing at 0, yellow at its cap.
 			if ( const int nAlive = pPlayer->GetSteveMobCount( i ) )
 			{
 				char szCount[16];
 				V_snprintf( szCount, sizeof( szCount ), "%d", nAlive );
-				DrawMcText( szCount, x + 17 - TextWidth( szCount ), y + 9, 0xFFFFFF, 255, scale, true );
+				DrawMcText( szCount, x + 17 - TextWidth( szCount ), y + 9, nAlive >= SteveMobCap( i ) ? 0xFFFF55 : 0xFFFFFF, 255, scale, true );
 			}
 		}
 
@@ -533,6 +598,8 @@ public:
 		// Minecraft's crosshair.
 		DrawSprite( m_iIcons, scale, w / 2 - 7, h / 2 - 7, 0, 0, 15, 15 );
 		DrawAttackIndicator( pPlayer, scale, w, h );
+		if ( SteveEggMenuOpen( pPlayer ) )
+			DrawEggMenu( pPlayer, scale, w, h );
 
 		// Hotbar
 		int iLayout[STEVE_HOTBAR_COUNT];
@@ -696,6 +763,107 @@ private:
 		}
 	}
 
+	// ItemRenderer's durability bar under the 16x16 icon at (x, y), for the weakest mob of a type: 13 px wide on a black
+	// strip, shown once it's hurt, its width its health (iLow, 0-255 of the maximum) and its colour Mth.hsvToRgb(health / 3, 1, 1).
+	static void DrawDurabilityBar( int x, int y, int scale, int iLow )
+	{
+		if ( iLow <= 0 || iLow >= 255 )
+			return;
+		const float flHealth = iLow / 255.0f, flHue6 = flHealth * 2.0f;	// the hue, times six
+		const int r = (int)( 255.0f * ( flHue6 < 1.0f ? 1.0f : 2.0f - flHue6 ) ), g = (int)( 255.0f * MIN( 1.0f, flHue6 ) );
+		vgui::surface()->DrawSetColor( 0, 0, 0, 255 );
+		vgui::surface()->DrawFilledRect( ( x + 2 ) * scale, ( y + 13 ) * scale, ( x + 15 ) * scale, ( y + 15 ) * scale );
+		vgui::surface()->DrawSetColor( r, g, 0, 255 );
+		vgui::surface()->DrawFilledRect( ( x + 2 ) * scale, ( y + 13 ) * scale, ( x + 2 + (int)( flHealth * 13.0f + 0.5f ) ) * scale, ( y + 14 ) * scale );
+	}
+
+	// What a mob costs in metal: 0 while the mobs only have cooldowns. Above 0 the menu shows it in place of the cooldown's
+	// length, and "Need" while there isn't enough (the server would have to take it in SteveEggUse as well).
+	static int SteveEggCost( int iMob ) { return 0; }
+
+	// The Spawn Egg Chicken's menu, laid out like Minecraft's game mode switcher (gamemode_switcher.png, drawn from the
+	// "switcher" sheet: the panel at 0, 0 and the slot and selection frame under it). A slot per mob in the egg grid's order:
+	// its key, its icon, alive / most allowed, its cooldown's length, and what it's doing now.
+	void DrawEggMenu( C_TFPlayer *pPlayer, int scale, int w, int h )
+	{
+		int order[ (int)steve::MobType::Count ];
+		const int n = SteveEggOrder( pPlayer, order );
+		const int kPitch = 34, W = n * kPitch + 8, H = 98;
+		const int px = w / 2 - W / 2, py = h / 2 - H / 2 - 20;
+		const int t = m_iSwitcher;
+		// The panel: Minecraft's nine-slice, its 4 px edges and 22 px title band kept, the flat rest stretched.
+		DrawSprite( t, scale, px, py, 0, 0, 4, 22 );
+		DrawSprite( t, scale, px + W - 4, py, 121, 0, 4, 22 );
+		DrawSprite( t, scale, px, py + H - 4, 0, 71, 4, 4 );
+		DrawSprite( t, scale, px + W - 4, py + H - 4, 121, 71, 4, 4 );
+		DrawTexels( t, scale, px + 4, py, 60, 0, 1, 22, 255, 255, 255, 255, false, W - 8, 22 );
+		DrawTexels( t, scale, px + 4, py + H - 4, 60, 71, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
+		DrawTexels( t, scale, px, py + 22, 0, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 26 );
+		DrawTexels( t, scale, px + W - 4, py + 22, 121, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 26 );
+		DrawTexels( t, scale, px + 4, py + 22, 60, 40, 1, 1, 255, 255, 255, 255, false, W - 8, H - 26 );
+
+		char sz[64];
+		if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + s_iEggLast, sz, sizeof( sz ) ) )
+			DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + 6, 0xFFFFFF, 255, scale, true );
+		const int iMetal = pPlayer->GetAmmoCount( TF_AMMO_METAL );
+		for ( int k = 0; k < n; ++k )
+		{
+			const int iMob = order[k], sx = px + 8 + kPitch * k, sy = py + 25, cx = sx + 13;
+			DrawSprite( t, scale, sx, sy, 0, 128, 26, 26 );
+			const int iTexture = m_iItems[ (int)SteveEggItem( iMob ) ];
+			if ( iTexture != -1 )
+			{
+				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+				vgui::surface()->DrawSetTexture( iTexture );
+				vgui::surface()->DrawTexturedRect( ( sx + 5 ) * scale, ( sy + 5 ) * scale, ( sx + 21 ) * scale, ( sy + 21 ) * scale );
+			}
+			DrawDurabilityBar( sx + 5, sy + 5, scale, pPlayer->GetSteveMobLowHealth( iMob ) );
+			const float flLeft = pPlayer->GetSteveCooldownFraction( 3 + iMob );
+			DrawCooldown( sx + 5, sy + 5, scale, flLeft );
+			if ( iMob == s_iEggLast )
+				DrawSprite( t, scale, sx, sy, 26, 128, 26, 26 );
+			V_snprintf( sz, sizeof( sz ), "%d", k + 1 );
+			DrawMcText( sz, sx + 3, sy + 3, 0xAAAAAA, 255, scale, true );
+			// Alive / most allowed, yellow at the most.
+			const int nAlive = pPlayer->GetSteveMobCount( iMob ), nMost = SteveMobCap( iMob );
+			V_snprintf( sz, sizeof( sz ), "%d/%d", nAlive, nMost );
+			DrawMcText( sz, cx - TextWidth( sz ) / 2, sy + 29, nAlive >= nMost ? 0xFFFF55 : 0xFFFFFF, 255, scale, true );
+			// Its cooldown's length, or its cost in metal.
+			const int iCost = SteveEggCost( iMob );
+			const float flLength = pPlayer->GetSteveCooldownLength( 3 + iMob );
+			if ( iCost > 0 )
+				V_snprintf( sz, sizeof( sz ), "%d", iCost );
+			else
+				V_snprintf( sz, sizeof( sz ), "%gs", floorf( flLength + 0.5f ) );
+			DrawMcText( sz, cx - TextWidth( sz ) / 2, sy + 41, 0xAAAAAA, 255, scale, true );
+			// What it's doing now.
+			int rgb = 0xFFFFFF;
+			if ( nAlive >= nMost )
+			{
+				V_strncpy( sz, "Max", sizeof( sz ) );
+				rgb = 0xFFFF55;
+			}
+			else if ( flLeft > 0.0f )
+			{
+				const float flSeconds = flLeft * flLength;
+				V_snprintf( sz, sizeof( sz ), flSeconds >= 10.0f ? "%.0fs" : "%.1fs", flSeconds );
+			}
+			else if ( iCost > iMetal )
+			{
+				V_strncpy( sz, "Need", sizeof( sz ) );
+				rgb = 0xFF5555;
+			}
+			else
+			{
+				V_strncpy( sz, "Ready", sizeof( sz ) );
+				rgb = 0x55FF55;
+			}
+			DrawMcText( sz, cx - TextWidth( sz ) / 2, sy + 51, rgb, 255, scale, true );
+		}
+		V_snprintf( sz, sizeof( sz ), "Press 1-%d, then right-click", n );
+		DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + H - 12, 0xAAAAAA, 255, scale, true );
+	}
+
 	// ItemRenderer.renderGuiItemDecorations' cooldown over the 16x16 icon at (x, y).
 	static void DrawCooldown( int x, int y, int scale, float flFraction )
 	{
@@ -848,8 +1016,13 @@ private:
 
 	// The sw x sh texels at (u, v) of the sheet drawn at GUI position (x, y), each texel a scale x scale block,
 	// tinted by (r, g, b) and alpha.
-	void DrawTexels( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r, int g, int b, int a, bool bFilled = false )
+	void DrawTexels( int texture, int scale, int x, int y, int u, int v, int sw, int sh, int r, int g, int b, int a, bool bFilled = false, int dw = 0, int dh = 0 )
 	{
+		// dw, dh: stretch a sprite that is the same along that axis (a 1 texel strip) over a larger area.
+		if ( !dw )
+			dw = sw;
+		if ( !dh )
+			dh = sh;
 		const std::map< int, Sheet >::iterator itSheet = m_Sheets.find( texture );
 		if ( itSheet == m_Sheets.end() || itSheet->second.rgba.empty() )
 			return;
@@ -877,7 +1050,7 @@ private:
 			}
 			vgui::surface()->DrawSetColor( r, g, b, a );
 			vgui::surface()->DrawSetTexture( id );
-			vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + sw ) * scale, ( y + sh ) * scale,
+			vgui::surface()->DrawTexturedSubRect( x * scale, y * scale, ( x + dw ) * scale, ( y + dh ) * scale,
 				0.0f, 0.0f, (float)( sw * scale ) / pw, (float)( sh * scale ) / ph );
 			return;
 		}
@@ -981,6 +1154,8 @@ private:
 			m_iWidgets = LoadSheet( "vgui/steve/widgets" );
 		if ( m_iBars == -1 )
 			m_iBars = LoadSheet( "vgui/steve/bars" );
+		if ( m_iSwitcher == -1 )
+			m_iSwitcher = LoadSheet( "vgui/steve/switcher" );
 		if ( m_iFont == -1 )
 			m_iFont = LoadSheet( "vgui/steve/font_ascii" );
 		if ( !m_bWidthsLoaded )
@@ -1003,7 +1178,8 @@ private:
 											"vgui/steve/items/lead", "vgui/steve/items/ladder",
 											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe",
 											"vgui/steve/items/ice", pszPlanks, "vgui/steve/items/end_stone", "vgui/steve/items/obsidian",
-											"vgui/steve/items/mace", "vgui/steve/items/wind_charge" };
+											"vgui/steve/items/mace", "vgui/steve/items/wind_charge",
+											"vgui/steve/items/chicken_spawn_egg" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Planks || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured
@@ -1014,7 +1190,7 @@ private:
 	}
 
 	static const int kNumItems = steve::kHeldItemCount;
-	int m_iIcons, m_iIconsBlu, m_iWidgets, m_iBars;
+	int m_iIcons, m_iIconsBlu, m_iWidgets, m_iBars, m_iSwitcher;
 	int m_iItems[kNumItems];
 	int m_iWoolTeam;
 	int m_iFont;
@@ -1063,6 +1239,14 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 		CHudMenu *pMenu = GET_HUDELEMENT( CHudMenu );
 		if ( pMenu && pMenu->IsMenuOpen() )
 			return false;
+		// The Spawn Egg Chicken's menu: 1-6 pick a mob, as 1-4 pick a building from the Engineer's PDA. The rest are still the hotbar.
+		int order[ (int)steve::MobType::Count ];
+		if ( SteveEggMenuOpen( pPlayer ) && (int)( keynum - KEY_1 ) < SteveEggOrder( pPlayer, order ) )
+		{
+			if ( down )
+				engine->ClientCmd( VarArgs( "steve_egg_choose %d\n", order[ keynum - KEY_1 ] ) );
+			return true;
+		}
 		// 1-9 are the hotbar.
 		const int iSlot = (int)( keynum - KEY_1 ) + 1;
 		int iLayout[STEVE_HOTBAR_COUNT];
@@ -1084,6 +1268,19 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 		return true;
 	}
 	// Minecraft's controls: left click breaks blocks (or swings the sword), right click places or uses.
+	if ( keynum == MOUSE_LEFT && down && SteveHeldItem() == steve::HeldItem::SpawnEggChicken )
+	{
+		// The Engineer's PDA goes back to his last weapon on a left click. With a mob picked it goes back to the menu first.
+		if ( s_iEggPick >= 0 )
+		{
+			s_iEggPick = -1;
+			s_flEggMenuAt = 0.0f;
+			engine->ClientCmd( "steve_egg_pick -1\n" );
+		}
+		else
+			SteveSelectHotbarSlot( s_iPrevSlot );
+		return true;
+	}
 	if ( keynum == MOUSE_LEFT )
 	{
 		s_bSteveLeftHeld = down != 0;

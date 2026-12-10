@@ -356,13 +356,13 @@ inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t 
 // Where a spawn egg puts a mob. The server places the mob there (steve_mob_server.cpp SteveServer_UseSpawnEgg, which
 // goes on to check the nav mesh and no-build zones) and the Crafter's client shows it there at once.
 //-----------------------------------------------------------------------------
-// The height a mob moves (and spawns) with: its Minecraft height, capped by steve_mob_max_hull_height.
+// The height a mob moves with: its Minecraft height, capped by steve_mob_max_hull_height.
 inline float SteveMobMoveHeight( steve::MobType type )
 {
 	return MIN( steve::mobStats( type ).height, steve_mob_max_hull_height.GetFloat() ) * STEVE_BLOCK_HU;
 }
 
-// Half the width a mob moves (and spawns) with: its Minecraft width, capped by steve_mob_max_hull.
+// Half the width a mob moves with: its Minecraft width, capped by steve_mob_max_hull.
 inline float SteveMobMoveHalfWidth( steve::MobType type )
 {
 	return MIN( steve::mobStats( type ).width, steve_mob_max_hull.GetFloat() ) * 0.5f * STEVE_BLOCK_HU;
@@ -388,13 +388,11 @@ inline bool SteveMobSpawnSite( CBasePlayer *pPlayer, steve::MobType type, float 
 		return false;
 	}
 
+	// Room for its whole hitbox, not just the movement hull big mobs (the ghast) move with: what's shown before it's placed
+	// is its full-size model, and it mustn't overlap a wall or the ceiling.
 	Vector mins, maxs;
 	SteveMobBounds( type, mins, maxs );
-	// Room for it to move: its movement hull (big mobs' is narrower than their hitbox).
-	const float flHalf = SteveMobMoveHalfWidth( type );
-	mins.x = mins.y = -flHalf;
-	maxs.x = maxs.y = flHalf;
-	maxs.z = SteveMobMoveHeight( type );
+	const float flHalf = maxs.x;
 	// Where the mob goes: under the aimed point, or out from a wall at its foot. Anything facing up at all
 	// (floors, slopes, stair treads, bumpy displacements) counts as ground.
 	Vector vecPoint = tr.endpos;

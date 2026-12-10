@@ -15,7 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 9 = target ID on mobs, 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = zombie spawn egg, 5 = ravager spawn egg." );
+ConVar steve_autotest( "steve_autotest", "0", FCVAR_NONE, "Run Steve's scripted self-test once in-game, then quit. 9 = target ID on mobs, 1 = building test, 2 = class select and Steve class, 3 = weapons and loadout items, 4 = the Spawn Egg Chicken placing a zombie, 5 = a ravager (steve_spawn_mob)." );
 
 struct AutoStep_t
 {
@@ -203,13 +203,15 @@ static const AutoStep_t s_MobSteps[] = {
 	// Out of the spawn room (eggs don't work there), into an open area, looking at the floor.
 	{ 12.0f, "steve_mob_test_arena" },
 	{ 10.2f, "steve_slot 4" },
-	// Use the egg, then again while it cools down (refused).
+	{ 10.3f, "steve_egg_choose 0" },
+	// Place the zombie, then try again while it cools down (refused).
 	{ 10.5f, "+attack2" },
 	{ 10.6f, "-attack2" },
 	{ 11.0f, "steve_mobs; steve_cl_mobs; steve_mob_test_pitch 15" },
 	{ 11.4f, "jpeg" },
-	{ 11.6f, "steve_mob_test_pitch 60; +attack2" },
-	{ 11.7f, "-attack2" },
+	{ 11.6f, "steve_mob_test_pitch 60; steve_slot 4; steve_egg_choose 0" },
+	{ 11.7f, "+attack2" },
+	{ 11.8f, "-attack2" },
 	{ 12.0f, "steve_mobs; steve_mob_test_pitch 15" },
 	// A target: the zombie should walk to it and hit it.
 	{ 12.2f, "steve_mob_test_bring Target 6" },
@@ -372,12 +374,9 @@ static const AutoStep_t s_RavagerSteps[] = {
 	{ 8.2f, "hidepanel class_red" },
 	{ 8.3f, "god; steve_mob_debug 1" },
 	{ 8.5f, "bot -team blue -class Heavy -name Target" },
-	{ 9.0f, "steve_equip 60025" },
 	{ 9.6f, "steve_cl_items; steve_items" },
 	{ 9.8f, "steve_mob_test_arena" },
-	{ 10.2f, "steve_slot 4" },
-	{ 10.5f, "+attack2" },
-	{ 10.6f, "-attack2" },
+	{ 10.5f, "steve_spawn_mob ravager" },
 	{ 11.0f, "steve_mobs; steve_cl_mobs" },
 	{ 11.2f, "steve_mob_test_view 5" },
 	{ 11.5f, "jpeg" },

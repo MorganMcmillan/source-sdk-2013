@@ -1567,6 +1567,7 @@ public:
 	// The Minecraft name the player picked with steve_skin_name ("" = use the player name); validated by the caller.
 	void SetSteveSkinName( const char *psz ) { Q_strncpy( m_szSteveSkinName.GetForModify(), psz, 17 ); }
 	void SetSteveMobCount( int iMob, int n ) { if ( iMob >= 0 && iMob < STEVE_MOB_TYPES && m_nSteveMobCount[iMob] != n ) m_nSteveMobCount.Set( iMob, n ); }
+	void SetSteveMobLowHealth( int iMob, int n ) { if ( iMob >= 0 && iMob < STEVE_MOB_TYPES && m_nSteveMobLowHealth[iMob] != n ) m_nSteveMobLowHealth.Set( iMob, n ); }
 	void SetSteveCrossbowLoaded( bool b ) { m_bSteveCrossbowLoaded = b; }
 	// When the bow or crossbow draw began (0 = not drawing), for the third-person model's pose and sprite.
 	void SetSteveDrawStart( float fl ) { m_flSteveDrawStart = fl; }
@@ -1585,6 +1586,7 @@ private:
 	CNetworkArray( float, m_flSteveCooldownEnd, STEVE_COOLDOWN_COUNT );
 	CNetworkArray( float, m_flSteveCooldownLength, STEVE_COOLDOWN_COUNT );
 	CNetworkArray( int, m_nSteveMobCount, STEVE_MOB_TYPES );
+	CNetworkArray( int, m_nSteveMobLowHealth, STEVE_MOB_TYPES );
 
 	CUtlMap<int, float> m_PlayersExtinguished;	// userID and most recent time they were extinguished for bonus points
 

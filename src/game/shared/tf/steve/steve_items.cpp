@@ -37,14 +37,7 @@ static const SteveItemEntry_t s_SteveItems[] =
 	{ { STEVE_ITEMDEF_FIRE_CHARGE,	STEVE_ITEM_FIRE_CHARGE,	-1, 0 },	false },
 	{ { STEVE_ITEMDEF_LADDER,		STEVE_ITEM_LADDER,		-1, 0 },	false },
 	{ { STEVE_ITEMDEF_WIND_CHARGE,	STEVE_ITEM_WIND_CHARGE,	-1, 0 },	false },
-	{ { STEVE_ITEMDEF_EGG_ZOMBIE,	STEVE_ITEM_SPAWN_EGG,	0, 0 },	false },	// steve::MobType::Zombie
-	{ { STEVE_ITEMDEF_EGG_SKELETON,	STEVE_ITEM_SPAWN_EGG,	1, 0 },	false },	// steve::MobType::Skeleton
-	{ { STEVE_ITEMDEF_EGG_WITHER_SKELETON, STEVE_ITEM_SPAWN_EGG, 2, 0 },	false },	// steve::MobType::WitherSkeleton
-	{ { STEVE_ITEMDEF_EGG_CREEPER,	STEVE_ITEM_SPAWN_EGG,	3, 0 },	false },	// steve::MobType::Creeper
-	{ { STEVE_ITEMDEF_EGG_VINDICATOR, STEVE_ITEM_SPAWN_EGG,	4, 0 },	false },	// steve::MobType::Vindicator
-	{ { STEVE_ITEMDEF_EGG_RAVAGER,	STEVE_ITEM_SPAWN_EGG,	5, 0 },	false },	// steve::MobType::Ravager
-	{ { STEVE_ITEMDEF_EGG_GHAST,	STEVE_ITEM_SPAWN_EGG,	6, 0 },	false },	// steve::MobType::Ghast
-	{ { STEVE_ITEMDEF_SUMMON_WITHER, STEVE_ITEM_SPAWN_EGG,	7, 0 },	false },	// steve::MobType::Wither (used like an egg)
+	{ { STEVE_ITEMDEF_SPAWN_CHICKEN, STEVE_ITEM_SPAWN_EGG,	-1, 0 },	false },
 	{ { STEVE_ITEMDEF_SWORD,		STEVE_ITEM_SWORD,		-1, 0 },	true },
 	{ { STEVE_ITEMDEF_DIAMOND_AXE,	STEVE_ITEM_AXE,			-1, 0 },	false },
 	{ { STEVE_ITEMDEF_DIAMOND_PICKAXE, STEVE_ITEM_PICKAXE,	-1, 0 },	false },

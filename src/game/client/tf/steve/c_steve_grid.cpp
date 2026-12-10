@@ -1921,6 +1921,17 @@ static bool SteveClientNoBuild( C_TFPlayer *pPlayer, const steve::BlockPos &cell
 	return false;
 }
 
+// Where the Spawn Egg Chicken puts a mob: the server's spot (steve_shots.h SteveMobSpawnSite), unless it's in a no-build zone.
+static bool SteveClientEggSite( C_TFPlayer *pPlayer, int iMob, Vector &vecPos )
+{
+	char szFail[200];
+	if ( !SteveMobSpawnSite( pPlayer, (steve::MobType)iMob, steve_mob_spawn_reach.GetFloat(), vecPos, szFail, sizeof( szFail ) ) )
+		return false;
+	const steve::Vec3d g = SourceToSteve( vecPos + Vector( 0, 0, 8 ) );
+	const steve::BlockPos cell = { (int)floorf( (float)g.x ), (int)floorf( (float)g.y ), (int)floorf( (float)g.z ) };
+	return !SteveClientNoBuild( pPlayer, cell );
+}
+
 class CSteveClientPlacement : public steve::PlacementWorld
 {
 public:
@@ -2073,7 +2084,9 @@ static C_StevePlaceGhost *s_pStevePlaceGhost = NULL;
 // moment it's used, standing there until the server's own mob arrives, which takes its place, or the server refuses
 // (no nav mesh, a no-build zone) and it goes.
 //-----------------------------------------------------------------------------
-int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire );
+int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire, float flAlpha = 1.0f );
+extern int SteveEggPick();
+extern void SteveEggPlaced();
 
 class C_SteveMobGhost : public C_BaseEntity
 {
@@ -2136,6 +2149,45 @@ static void SteveSpawnMobGhost( C_TFPlayer *pOwner, steve::MobType type, const V
 	pGhost->SetNextClientThink( CLIENT_THINK_ALWAYS );
 	s_MobGhosts.AddToTail( EHANDLE( pGhost ) );
 }
+
+//-----------------------------------------------------------------------------
+// The Spawn Egg Chicken's picked mob, see-through where a right click would put it and facing away from him, as the placed
+// mob does. Like C_StevePlaceGhost it draws itself in world space from wherever the player aims. Nothing shows when the
+// spot is no good: the mob's whole hitbox has to fit there (SteveMobSpawnSite), so a ghast doesn't overlap a wall.
+//-----------------------------------------------------------------------------
+class C_SteveEggPreview : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_SteveEggPreview, C_BaseEntity );
+
+	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual const Vector &GetRenderOrigin() OVERRIDE { return MainViewOrigin(); }
+	virtual const QAngle &GetRenderAngles() OVERRIDE { return vec3_angle; }
+	virtual ShadowType_t ShadowCastType() OVERRIDE { return SHADOWS_NONE; }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
+	{
+		const float r = 16.0f * STEVE_BLOCK_HU;
+		mins.Init( -r, -r, -r );
+		maxs.Init( r, r, r );
+	}
+	virtual int DrawModel( int flags ) OVERRIDE
+	{
+		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+		const int iMob = SteveEggPick();
+		Vector vecPos;
+		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || !SteveMobPlayable( iMob ) ||
+			 SteveHeldItem() != steve::HeldItem::SpawnEggChicken || !SteveClientEggSite( pPlayer, iMob, vecPos ) )
+			return 0;
+		steve::MobPose pose;
+		pose.position = SourceToSteve( vecPos );
+		pose.bodyYaw = -90.0f - pPlayer->EyeAngles().y;	// Source yaw to Minecraft yaw
+		pose.ageInTicks = gpGlobals->curtime / STEVE_TICK_INTERVAL;
+		pose.team = SteveTeamColor( pPlayer->GetTeamNumber() );
+		const steve::MobStats &stats = steve::mobStats( (steve::MobType)iMob );
+		return SteveDrawMob( (steve::MobType)iMob, pose, vecPos + Vector( 0, 0, stats.height * 0.5f * STEVE_BLOCK_HU ), false, false, 0.5f );
+	}
+};
+static C_SteveEggPreview *s_pSteveEggPreview = NULL;
 
 // One of Steve's mobs has arrived from the server: if it's one this client showed at once, that one's job is done.
 void SteveMobArrived( C_BaseEntity *pMob, int iType )
@@ -2428,17 +2480,18 @@ static void SteveClientSecondaryDown( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, S
 		return;
 	if ( SteveHotbarKind( pPlayer, SteveHeldSlot() ) == STEVE_ITEM_SPAWN_EGG )
 	{
-		// SteveEggUse: the mob shows where the server will put it. Each mob's egg has its own cooldown.
-		const int iMob = SteveHotbarMob( pPlayer, SteveHeldSlot() );
-		if ( iMob < 0 || iMob >= (int)steve::MobType::Count || gpGlobals->curtime < c.flNextEgg[iMob] || pPlayer->GetSteveCooldownFraction( 3 + iMob ) > 0.0f )
+		// SteveEggUse: the mob picked from the chicken's menu shows where the server will put it. Each mob has its own cooldown.
+		const int iMob = SteveEggPick();
+		if ( !SteveMobPlayable( iMob ) || gpGlobals->curtime < c.flNextEgg[iMob] || pPlayer->GetSteveCooldownFraction( 3 + iMob ) > 0.0f ||
+			 pPlayer->GetSteveMobCount( iMob ) >= SteveMobCap( iMob ) )	// at its cap: the server refuses it
 			return;
 		Vector vecPos;
-		char szFail[200];
-		if ( !SteveMobSpawnSite( pPlayer, (steve::MobType)iMob, steve_mob_spawn_reach.GetFloat(), vecPos, szFail, sizeof( szFail ) ) )
+		if ( !SteveClientEggSite( pPlayer, iMob, vecPos ) )
 			return;
 		const float flLength = pPlayer->GetSteveCooldownLength( 3 + iMob );
 		c.flNextEgg[iMob] = gpGlobals->curtime + ( flLength > 0.0f ? flLength : 3.0f );
 		SteveSpawnMobGhost( pPlayer, (steve::MobType)iMob, vecPos );
+		SteveEggPlaced();
 		return;
 	}
 	const Vector eye = pPlayer->EyePosition();
@@ -2841,6 +2894,12 @@ public:
 			s_pStevePlaceGhost->Release();
 			s_pStevePlaceGhost = NULL;
 		}
+		s_pSteveEggPreview = new C_SteveEggPreview;
+		if ( !s_pSteveEggPreview->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+		{
+			s_pSteveEggPreview->Release();
+			s_pSteveEggPreview = NULL;
+		}
 	}
 	virtual void LevelShutdownPreEntity() OVERRIDE
 	{
@@ -2853,6 +2912,11 @@ public:
 		{
 			s_pStevePlaceGhost->Release();
 			s_pStevePlaceGhost = NULL;
+		}
+		if ( s_pSteveEggPreview )
+		{
+			s_pSteveEggPreview->Release();
+			s_pSteveEggPreview = NULL;
 		}
 	}
 };
@@ -3085,11 +3149,11 @@ int SteveDrawPlayerModel( C_TFPlayer *pPlayer )
 }
 
 // Steve's mobs (c_steve_mob.cpp): the ported model, lit at the mob's middle, red while hurt or dying.
-int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire )
+int SteveDrawMob( steve::MobType type, const steve::MobPose &pose, const Vector &vecLightPos, bool bHurt, bool bOnFire, float flAlpha )
 {
 	std::vector< steve::Quad > quads;
 	steve::appendMobQuads( type, pose, quads );
-	SteveDrawQuads( quads, vecLightPos, 1.0f, NULL, bHurt );
+	SteveDrawQuads( quads, vecLightPos, flAlpha, NULL, bHurt );
 	if ( bOnFire )
 	{
 		const steve::MobStats &stats = steve::mobStats( type );
