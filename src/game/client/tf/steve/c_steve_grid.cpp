@@ -1210,6 +1210,29 @@ static void SteveAddClientEffect( const SteveSelfEffect_t &e, bool bConfirmed )
 	s_ClientEffects.AddToTail( c );
 }
 
+// A mace smash's sound and wind burst, as SteveMaceSmash plays them; the server leaves him out of them.
+static void SteveClientMaceVisuals( int iSound, const Vector &vecAt )
+{
+	SteveClientSound( SteveMaceSmashSoundName( iSound ), vecAt );
+	if ( steve_mace_wind_burst_level.GetInt() > 0 )
+	{
+		SteveClientSound( "Steve.entity.wind_charge.wind_burst", vecAt );
+		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ vecAt, gpGlobals->curtime, 0, true, steve::kWindBurstRadius >= 2.0f } );	// Steve_SendExplosion's gust
+	}
+}
+
+// The commands his last few predicted smashes were made in, so the server's word on one isn't played a second time.
+static int s_iPredictedSmashes[8];
+static int s_iNextPredictedSmash = 0;
+
+static bool SteveSmashWasPredicted( int iCmd )
+{
+	for ( int i = 0; i < ARRAYSIZE( s_iPredictedSmashes ); ++i )
+		if ( s_iPredictedSmashes[i] == iCmd )
+			return true;
+	return false;
+}
+
 void __MsgFunc_SteveSelfEffect( bf_read &msg )
 {
 	SteveSelfEffect_t e;
@@ -1222,6 +1245,8 @@ void __MsgFunc_SteveSelfEffect( bf_read &msg )
 	e.vecB.x = msg.ReadFloat();
 	e.vecB.y = msg.ReadFloat();
 	e.vecB.z = msg.ReadFloat();
+	if ( e.kind == STEVE_EFFECT_MACE && !SteveSmashWasPredicted( e.id ) )
+		SteveClientMaceVisuals( (int)e.vecB.x, e.vecA );	// a smash his client didn't see coming: heard now
 	SteveAddClientEffect( e, true );
 }
 USER_MESSAGE_REGISTER( SteveSelfEffect );
@@ -2252,6 +2277,7 @@ struct SteveClientCmd_t
 	bool bLoadStartPlayed, bLoadMidPlayed;	// the crossbow's string creaks at 20% and clicks at 50% of the charge
 	bool bCrossbowSpent;		// the loaded crossbow was fired here and the server hasn't said so yet
 	float flNextThrow;			// pearls, fireballs and wind charges have a cooldown
+	float flFallPeakZ;			// the highest he has been since something last held him up (the mace's fall distance)
 	float flNextEgg[ (int)steve::MobType::Count ];	// each mob's egg has its own
 	bool bMining;
 	steve::BlockPos mineCell;
@@ -2493,6 +2519,40 @@ static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClien
 		s_BlockDamage[ aim.gridPos ] = MAX( s_BlockDamage[ aim.gridPos ], c.flMineProgress );
 }
 
+// SteveSwordSwing's mace smash: if the swing hits something (not the map, not a teammate) after a long enough fall, his
+// fall stops and the wind burst bounces him now, in this command, as the server will in its run of it. The trace is
+// against what he sees, which is what the server's lag compensation puts back, so the two mostly agree; when they don't,
+// the server's word settles it (see SteveClientApplyEffects).
+static void SteveClientMaceSwing( C_TFPlayer *pPlayer, SteveClientCmd_t &c )
+{
+	if ( SteveHotbarKind( pPlayer, SteveHeldSlot() ) != STEVE_ITEM_MACE )
+		return;
+	const float flFall = SteveFallDistanceFrom( pPlayer, c.flFallPeakZ );
+	if ( !steve::maceCanSmash( flFall ) )
+		return;
+	Vector fwd;
+	AngleVectors( pPlayer->EyeAngles(), &fwd );
+	const Vector start = pPlayer->EyePosition();
+	const Vector end = start + fwd * steve_sword_reach.GetFloat() * STEVE_BLOCK_HU;
+	const Vector ext( 10, 10, 10 );
+	trace_t tr;
+	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
+	UTIL_TraceHull( start, end, -ext, ext, MASK_SOLID, &filter, &tr );
+	if ( !tr.m_pEnt || tr.m_pEnt->IsWorld() )
+		return;
+	if ( tr.m_pEnt->IsPlayer() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber() )
+		return;
+	SteveSelfEffect_t e;
+	e.id = e.applyCmd = pPlayer->CurrentCommandNumber();
+	e.kind = STEVE_EFFECT_MACE;
+	e.vecA = pPlayer->GetAbsOrigin();
+	e.vecB.x = (float)SteveMaceSmashSound( tr.m_pEnt, flFall );
+	SteveAddClientEffect( e, false );
+	s_iPredictedSmashes[ s_iNextPredictedSmash++ % ARRAYSIZE( s_iPredictedSmashes ) ] = e.id;
+	c.flFallPeakZ = pPlayer->GetAbsOrigin().z;
+	SteveClientMaceVisuals( (int)e.vecB.x, e.vecA );
+}
+
 static void SteveClientClicks( C_TFPlayer *pPlayer )
 {
 	static ConVarRef cl_predictweapons( "cl_predictweapons" );
@@ -2524,6 +2584,8 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 		SteveClientPlace( pPlayer, pGrid, c );
 	c.bSecondary = bSecondary;
 
+	SteveTrackFallPeak( pPlayer, c.flFallPeakZ );	// per command, as the server keeps it
+
 	// CrossbowItem.onUseTick: the string creaks back at 20% of the charge and clicks at 50%.
 	if ( item == steve::HeldItem::Crossbow && c.flDrawStart > 0.0f && !pPlayer->IsSteveCrossbowLoaded() )
 	{
@@ -2550,6 +2612,7 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 		{
 			c.flLastSwing = gpGlobals->curtime;
 			SteveClientSound( "Steve.entity.player.attack.strong", pPlayer->EyePosition() );
+			SteveClientMaceSwing( pPlayer, c );
 		}
 		c.bMining = false;
 	}
@@ -2644,7 +2707,10 @@ static void SteveClientApplyEffects( C_TFPlayer *pPlayer )
 	{
 		SteveClientEffect_t &c = s_ClientEffects[i];
 		const double flAge = Plat_FloatTime() - c.flAdded;
-		if ( flAge > 4.0 || ( !c.bConfirmed && flAge > flRoundTrip + 0.4 ) )
+		// A smash lands in the very command it was swung in, and the server tells him before it acknowledges that command:
+		// once the server's state is past it with no word, the server's swing missed.
+		const bool bSmashMissed = c.e.kind == STEVE_EFFECT_MACE && !c.bConfirmed && s_iRunFirstCommand > c.e.applyCmd;
+		if ( flAge > 4.0 || ( !c.bConfirmed && flAge > flRoundTrip + 0.4 ) || bSmashMissed )
 		{
 			s_ClientEffects.Remove( i );
 			continue;

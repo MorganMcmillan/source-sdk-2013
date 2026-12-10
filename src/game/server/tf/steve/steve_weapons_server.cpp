@@ -64,12 +64,11 @@ extern ConVar steve_crit_airtime; // steve_grid.cpp: shared, so the client's cri
 ConVar steve_pickaxe_boost_time("steve_pickaxe_boost_time", "3", FCVAR_NOTIFY, "Seconds of TF2 speed boost a diamond pickaxe kill grants.");
 ConVar steve_hoe_heal_fraction("steve_hoe_heal_fraction", "0.2", FCVAR_NOTIFY, "Fraction of his maximum health a netherite hoe jump-crit heals.");
 ConVar steve_hoe_charged_heal_fraction("steve_hoe_charged_heal_fraction", "0.1", FCVAR_NOTIFY, "Fraction of his maximum health a netherite hoe hit with a full attack meter (but no crit) heals.");
-ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_NOTIFY, "Sword reach in blocks.");
+extern ConVar steve_sword_reach, steve_mace_wind_burst_level; // steve_grid.cpp: shared, so his client can work out his own smash
 ConVar steve_wind_charge_cooldown("steve_wind_charge_cooldown", "0.5", FCVAR_NOTIFY, "Seconds between wind charge throws (Minecraft: 10 ticks).");
 extern ConVar steve_wind_speed, steve_wind_charge_knockback_scale, steve_fireball_damage_scale, steve_fireball_radius; // steve_grid.cpp: shared, so the client can work out the shooter's push
 ConVar steve_mace_smash_scale("steve_mace_smash_scale", "1", FCVAR_NOTIFY, "Scale on the mace's fall-distance bonus damage (Minecraft's half-hearts, scaled like Steve's hearts).");
 ConVar steve_mace_knockback_scale("steve_mace_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the push a mace smash gives enemies near the one it hits.");
-ConVar steve_mace_wind_burst_level("steve_mace_wind_burst_level", "1", FCVAR_NOTIFY, "The wind burst a mace smash sets off at Steve's feet, bouncing him up and pushing enemies away: level 1-3 (Minecraft's enchantment), 0 for none.");
 extern ConVar steve_pearl_damage_scale; // steve_grid.cpp: shared, so the client can show the fall damage
 ConVar steve_pearl_cooldown("steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks).");
 ConVar steve_fireball_cooldown("steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs.");
@@ -88,6 +87,8 @@ static float SteveTfScale(void)
 //-----------------------------------------------------------------------------
 static CUtlVector<SteveSelfEffect_t> s_SelfEffects[MAX_PLAYERS + 1];
 
+static void SteveSendSelfEffect(CBasePlayer *pOwner, const SteveSelfEffect_t &e);
+
 static bool SteveScheduleSelfEffect(CBasePlayer *pOwner, int nShotCmd, int nTicks, int iKind, const Vector &vecStart, const Vector &vecA, const Vector &vecB)
 {
 	if (!pOwner || !nShotCmd || !pOwner->IsPredictingWeapons() || !SteveBurstIsPredicted(iKind, vecStart, vecA))
@@ -99,7 +100,13 @@ static bool SteveScheduleSelfEffect(CBasePlayer *pOwner, int nShotCmd, int nTick
 	e.vecB = vecB;
 	e.applyCmd = MAX(SteveBurstCommand(nShotCmd, nTicks), pOwner->GetLastUserCommand()->command_number + 1);
 	s_SelfEffects[pOwner->entindex()].AddToTail(e);
+	SteveSendSelfEffect(pOwner, e);
+	return true;
+}
 
+// Tells his client an effect of his, and the command it lands at (the "SteveSelfEffect" message, c_steve_grid.cpp).
+static void SteveSendSelfEffect(CBasePlayer *pOwner, const SteveSelfEffect_t &e)
+{
 	CSingleUserRecipientFilter filter(pOwner);
 	filter.MakeReliable();
 	UserMessageBegin(filter, "SteveSelfEffect");
@@ -113,7 +120,6 @@ static bool SteveScheduleSelfEffect(CBasePlayer *pOwner, int nShotCmd, int nTick
 	WRITE_FLOAT(e.vecB.y);
 	WRITE_FLOAT(e.vecB.z);
 	MessageEnd();
-	return true;
 }
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
@@ -1230,23 +1236,35 @@ static const steve::MeleeTool &SteveHeldMeleeTool(CTFPlayer *pPlayer, const Stev
 // How far he has fallen (blocks): from the highest point since he last stood on something. The mace's smash needs 1.5.
 static float SteveFallDistance(CTFPlayer *pPlayer, const SteveWeaponState_t &w)
 {
-	if (pPlayer->GetGroundEntity() != NULL)
-		return 0.0f;
-	return MAX(0.0f, (w.flFallPeakZ - pPlayer->GetAbsOrigin().z) / STEVE_BLOCK_HU);
+	return SteveFallDistanceFrom(pPlayer, w.flFallPeakZ);
 }
 
 // MaceItem.hurtEnemy and the Wind Burst enchantment, after a smash hit on pVictim: his fall stops (and starts over from
 // here), enemies near the victim are thrown, and a burst at his feet bounces him up and pushes enemies off him.
 static void SteveMaceSmash(CTFPlayer *pPlayer, SteveWeaponState_t &w, CBaseEntity *pVictim, float flFall)
 {
-	Vector vecVel = pPlayer->GetAbsVelocity();
-	vecVel.z = 0.01f * STEVE_BLOCK_HU / STEVE_TICK_INTERVAL; // setDeltaMovement(Y 0.01): he stops falling
-	pPlayer->SetAbsVelocity(vecVel);
+	// What it does to him (his fall stops, the wind burst bounces him) is the shared effect, which his client applies in
+	// its run of this same command when its own swing hit too. It's told this one happened, in case it didn't see it.
+	const bool bPredicted = pPlayer->IsPredictingWeapons() && pPlayer->GetCurrentCommand();
+	SteveSelfEffect_t e;
+	e.id = bPredicted ? pPlayer->CurrentCommandNumber() : 0;
+	e.applyCmd = e.id;
+	e.kind = STEVE_EFFECT_MACE;
+	e.vecA = pPlayer->GetAbsOrigin();
+	e.vecB.x = (float)SteveMaceSmashSound(pVictim, flFall);
+	SteveApplySelfEffect(pPlayer, e);
 	w.flFallPeakZ = pPlayer->GetAbsOrigin().z;
+	if (bPredicted)
+		SteveSendSelfEffect(pPlayer, e);
 
-	pPlayer->EmitSound(!(pVictim->GetFlags() & FL_ONGROUND)		 ? "Steve.item.mace.smash_air"
-					   : flFall > steve::kMaceHeavyFallThreshold ? "Steve.item.mace.smash_ground_heavy"
-																 : "Steve.item.mace.smash_ground");
+	// His client plays the smash itself (when it saw it, or when it's told), so he's left out of these.
+	const char *pszSmash = SteveMaceSmashSoundName((int)e.vecB.x);
+	{
+		CPASAttenuationFilter filter(pPlayer, pszSmash);
+		if (bPredicted)
+			filter.UsePredictionRules();
+		pPlayer->EmitSound(filter, pPlayer->entindex(), pszSmash);
+	}
 
 	// MaceItem.knockback: other enemies within 3.5 blocks of the victim, away from it and 0.7 up.
 	const Vector vecAt = pVictim->GetAbsOrigin();
@@ -1268,9 +1286,12 @@ static void SteveMaceSmash(CTFPlayer *pPlayer, SteveWeaponState_t &w, CBaseEntit
 	const int iLevel = clamp(steve_mace_wind_burst_level.GetInt(), 0, 3);
 	if (iLevel > 0)
 	{
-		pPlayer->EmitSound("Steve.entity.wind_charge.wind_burst");
-		Steve_SendExplosion(pPlayer->GetAbsOrigin(), steve::kWindBurstRadius, true);
-		SteveWindPush(pPlayer, pPlayer->GetTeamNumber(), pPlayer->GetAbsOrigin(), steve::kWindBurstRadius, steve::kWindBurstKnockback[iLevel - 1], NULL);
+		CPASAttenuationFilter filter(pPlayer, "Steve.entity.wind_charge.wind_burst");
+		if (bPredicted)
+			filter.UsePredictionRules();
+		pPlayer->EmitSound(filter, pPlayer->entindex(), "Steve.entity.wind_charge.wind_burst");
+		Steve_SendExplosion(e.vecA, steve::kWindBurstRadius, true, bPredicted ? pPlayer : NULL);
+		SteveWindPush(pPlayer, pPlayer->GetTeamNumber(), e.vecA, steve::kWindBurstRadius, steve::kWindBurstKnockback[iLevel - 1], NULL, true); // his own bounce was the effect's
 	}
 }
 
@@ -1526,6 +1547,9 @@ void SteveServer_RunCommand(CTFPlayer *pPlayer)
 	if (!pPlayer->GetCurrentCommand() || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
 		return;
 	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
+	// The mace's fall distance counts from the highest he has been since he last stood on, or was held up by, something.
+	// Per command, as his client keeps it, so the two agree on whether a swing smashes.
+	SteveTrackFallPeak(pPlayer, w.flFallPeakZ);
 	// Right click first: a left and right click in one command place before they swing, as the console commands did.
 	// The losing team can't use items once the round is decided (same rule as CTFPlayer::CanAttack); reads as released buttons.
 	const bool bLoser = TFGameRules() && TFGameRules()->State_Get() == GR_STATE_TEAM_WIN && TFGameRules()->GetWinningTeam() != pPlayer->GetTeamNumber();
@@ -1637,11 +1661,6 @@ public:
 			SteveWeaponState_t &w = s_Weapon[i];
 			if (pPlayer->GetGroundEntity() != NULL)
 				w.flLastGrounded = gpGlobals->curtime;
-			// The mace's fall distance counts from the highest he has been since he last stood on, or was held up by, something.
-			if (pPlayer->GetGroundEntity() != NULL || pPlayer->GetMoveType() == MOVETYPE_LADDER || pPlayer->GetWaterLevel() >= 2 || pPlayer->GetMoveParent())
-				w.flFallPeakZ = pPlayer->GetAbsOrigin().z;
-			else
-				w.flFallPeakZ = MAX(w.flFallPeakZ, pPlayer->GetAbsOrigin().z);
 			if (!w.bAmmoGiven)
 			{
 				w.bAmmoGiven = true;

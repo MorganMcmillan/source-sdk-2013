@@ -91,6 +91,10 @@ ConVar steve_ignore_nobuild("steve_ignore_nobuild", "0", FCVAR_REPLICATED | FCVA
 
 ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
 
+// The melee swing's reach and the mace's wind burst: his client works out his own swings and smashes (steve_shots.h).
+ConVar steve_sword_reach("steve_sword_reach", "3", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sword reach in blocks.");
+ConVar steve_mace_wind_burst_level("steve_mace_wind_burst_level", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "The wind burst a mace smash sets off at Steve's feet, bouncing him up and pushing enemies away: level 1-3 (Minecraft's enchantment), 0 for none.");
+
 // Where a spawn egg puts a mob. Replicated: the Crafter's client shows the mob there at once (steve_shots.h SteveMobSpawnSite).
 ConVar steve_mob_max_hull_height("steve_mob_max_hull_height", "2.5", FCVAR_REPLICATED | FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size.");
 ConVar steve_mob_max_hull("steve_mob_max_hull", "1.25", FCVAR_REPLICATED | FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size.");

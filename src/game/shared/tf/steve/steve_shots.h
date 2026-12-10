@@ -27,6 +27,7 @@
 extern ConVar steve_wind_speed, steve_wind_charge_knockback_scale, steve_fireball_damage_scale, steve_fireball_radius;	// steve_grid.cpp
 extern ConVar steve_mob_max_hull_height, steve_mob_max_hull, steve_mob_spawn_reach;
 extern ConVar steve_pearl_damage_scale;
+extern ConVar steve_sword_reach, steve_mace_wind_burst_level;
 
 struct SteveShot_t
 {
@@ -126,6 +127,7 @@ struct SteveZone_t
 // sides, so the two agree.
 //-----------------------------------------------------------------------------
 enum SteveEffectKind_t { STEVE_EFFECT_NONE = 0, STEVE_EFFECT_WIND, STEVE_EFFECT_FIREBALL, STEVE_EFFECT_PEARL,
+						 STEVE_EFFECT_MACE /* a mace smash: his fall stops and its wind burst bounces him; vecB.x is SteveMaceSmashSound's choice */,
 						 STEVE_EFFECT_ARROW_LANDS /* not an effect on him: an arrow's landing sound, which the client plays when it predicts it */ };
 
 struct SteveSelfEffect_t
@@ -304,6 +306,30 @@ inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t 
 			*pflDamage = flDamage;
 		return true;
 	}
+	case STEVE_EFFECT_MACE:
+	{
+		// MaceItem.hurtEnemy: setDeltaMovement(Y 0.01), so he stops falling.
+		Vector vecVel = pPlayer->GetAbsVelocity();
+		vecVel.z = 0.01f * STEVE_BLOCK_HU / STEVE_TICK_INTERVAL;
+		pPlayer->SetAbsVelocity( vecVel );
+		// The Wind Burst enchantment: a burst at his feet. SteveWindPush for the one it's his: no line of sight needed, and
+		// on the ground he's hopped off it.
+		const int iLevel = clamp( steve_mace_wind_burst_level.GetInt(), 0, 3 );
+		if ( iLevel > 0 )
+		{
+			const Vector vecCenter = pPlayer->GetAbsOrigin();
+			const float flKnock = steve::windKnockback( 0.0f, steve::kWindBurstRadius, steve::kWindBurstKnockback[iLevel - 1] );
+			Vector vecDir = pPlayer->EyePosition() - vecCenter;
+			if ( VectorNormalize( vecDir ) < 0.001f )
+				vecDir.Init( 0, 0, 1 );
+			Vector vecImpulse = vecDir * ( flKnock * steve_wind_speed.GetFloat() );
+			if ( ( pPlayer->GetFlags() & FL_ONGROUND ) && vecImpulse.z < 268.3f )
+				vecImpulse.z = 268.3f;
+			pPlayer->RemoveFlag( FL_ONGROUND );
+			pPlayer->ApplyAbsVelocityImpulse( vecImpulse );
+		}
+		return true;
+	}
 	case STEVE_EFFECT_PEARL:
 	{
 		Vector vecLand;
@@ -426,6 +452,38 @@ inline bool SteveMobSpawnSite( CBasePlayer *pPlayer, steve::MobType type, float 
 	}
 	vecPos.z += 1.0f;
 	return true;
+}
+
+//-----------------------------------------------------------------------------
+// The mace's smash, which his client predicts when its own swing hits something as his fall is long enough.
+//-----------------------------------------------------------------------------
+// Whatever holds him up starts his fall over: the ground, a ladder, water, a cart. flPeak is the highest he has been
+// since; both sides keep it per command.
+inline void SteveTrackFallPeak( CBasePlayer *pPlayer, float &flPeak )
+{
+	if ( pPlayer->GetGroundEntity() != NULL || pPlayer->GetMoveType() == MOVETYPE_LADDER || pPlayer->GetWaterLevel() >= 2 || pPlayer->GetMoveParent() )
+		flPeak = pPlayer->GetAbsOrigin().z;
+	else
+		flPeak = MAX( flPeak, pPlayer->GetAbsOrigin().z );
+}
+
+// How far he has fallen (blocks) since flPeak. The mace's smash needs 1.5.
+inline float SteveFallDistanceFrom( CBasePlayer *pPlayer, float flPeak )
+{
+	if ( pPlayer->GetGroundEntity() != NULL )
+		return 0.0f;
+	return MAX( 0.0f, ( flPeak - pPlayer->GetAbsOrigin().z ) / STEVE_BLOCK_HU );
+}
+
+// The smash's sound: 0 a victim in the air, 1 on the ground, 2 on the ground after a long fall.
+inline int SteveMaceSmashSound( CBaseEntity *pVictim, float flFall )
+{
+	return !( pVictim->GetFlags() & FL_ONGROUND ) ? 0 : flFall > steve::kMaceHeavyFallThreshold ? 2 : 1;
+}
+
+inline const char *SteveMaceSmashSoundName( int iSound )
+{
+	return iSound == 0 ? "Steve.item.mace.smash_air" : iSound == 2 ? "Steve.item.mace.smash_ground_heavy" : "Steve.item.mace.smash_ground";
 }
 
 #endif // STEVE_SHOTS_H
