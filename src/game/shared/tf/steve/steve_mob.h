@@ -51,11 +51,11 @@ inline const char *SteveMobClassname( steve::MobType type )
 	}
 }
 
-// The mobs Steve can spawn in play (the Spawn Egg Chicken's menu, the HUD's egg grid). The Ravager and the Wither are
-// left out; steve_spawn_mob still makes them.
+// The mobs Steve can spawn in play (the Spawn Egg Chicken's menu, the HUD's egg grid). The Wither is left out;
+// steve_spawn_mob still makes it.
 inline bool SteveMobPlayable( int iMob )
 {
-	return iMob >= 0 && iMob < (int)steve::MobType::Count && iMob != (int)steve::MobType::Ravager && iMob != (int)steve::MobType::Wither;
+	return iMob >= 0 && iMob < (int)steve::MobType::Count && iMob != (int)steve::MobType::Wither;
 }
 
 // How many of a mob one Steve can have alive at once (steve_mob_cap_*, steve_grid.cpp).

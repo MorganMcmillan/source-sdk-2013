@@ -108,7 +108,7 @@ ConVar steve_mob_cap_skeleton("steve_mob_cap_skeleton", "6", FCVAR_REPLICATED | 
 ConVar steve_mob_cap_wither_skeleton("steve_mob_cap_wither_skeleton", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most wither skeletons one Steve can have alive at once.");
 ConVar steve_mob_cap_creeper("steve_mob_cap_creeper", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most creepers one Steve can have alive at once.");
 ConVar steve_mob_cap_vindicator("steve_mob_cap_vindicator", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most vindicators one Steve can have alive at once.");
-ConVar steve_mob_cap_ravager("steve_mob_cap_ravager", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ravagers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
+ConVar steve_mob_cap_ravager("steve_mob_cap_ravager", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ravagers one Steve can have alive at once.");
 ConVar steve_mob_cap_ghast("steve_mob_cap_ghast", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ghasts one Steve can have alive at once.");
 ConVar steve_mob_cap_wither("steve_mob_cap_wither", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most withers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
 ConVar steve_mob_cap_enderman("steve_mob_cap_enderman", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most endermen one Steve can have alive at once.");

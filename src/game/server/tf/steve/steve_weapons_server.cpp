@@ -161,7 +161,7 @@ ConVar steve_egg_cooldown_skeleton("steve_egg_cooldown_skeleton", "16", FCVAR_NO
 ConVar steve_egg_cooldown_wither_skeleton("steve_egg_cooldown_wither_skeleton", "70", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg.");
 ConVar steve_egg_cooldown_creeper("steve_egg_cooldown_creeper", "24", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg.");
 ConVar steve_egg_cooldown_vindicator("steve_egg_cooldown_vindicator", "55", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg.");
-ConVar steve_egg_cooldown_ravager("steve_egg_cooldown_ravager", "90", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg.");
+ConVar steve_egg_cooldown_ravager("steve_egg_cooldown_ravager", "200", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg.");
 ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "40", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
 // Spawning a Wither should have the same significance as an Ubercharge
 ConVar steve_egg_cooldown_wither("steve_egg_cooldown_wither", "200", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls.");

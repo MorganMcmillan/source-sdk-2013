@@ -711,7 +711,9 @@ public:
 		for ( int n = 0; n < nMobs; ++n )
 		{
 			const int i = order[n];
-			const int x = gx + 3 + 20 * ( n % 3 ), y = gy + 3 + 21 * ( n / 3 );
+			// A last row with fewer than three eggs is centred in the row, like justify-content: center (half a cell, 10 px, per empty cell).
+			const int nInRow = MIN( 3, nMobs - n / 3 * 3 );
+			const int x = gx + 3 + 20 * ( n % 3 ) + ( 3 - nInRow ) * 10, y = gy + 3 + 21 * ( n / 3 );
 			const int iTexture = m_iItems[ (int)SteveEggItem( i ) ];
 			if ( iTexture != -1 )
 			{
@@ -965,7 +967,7 @@ private:
 				DrawCooldown( sx + 5, sy + 5, scale, flLeft );
 			if ( iMob == s_iEggLast )
 				DrawSprite( t, scale, sx, sy, 26, 128, 26, 26 );
-			V_snprintf( sz, sizeof( sz ), "%d", k + 1 );
+			V_snprintf( sz, sizeof( sz ), "%d", ( k + 1 ) % 10 );	// the tenth is key 0
 			DrawMcText( sz, sx + 3, sy + 3, 0xAAAAAA, 255, scale, true );
 			// Alive / most allowed, yellow at the most.
 			const int nAlive = pPlayer->GetSteveMobCount( iMob ), nMost = SteveMobCap( iMob );
@@ -1007,7 +1009,10 @@ private:
 		}
 		if ( bCompact )
 			return;
-		V_snprintf( sz, sizeof( sz ), "Press 1-%d, then right-click", n );
+		if ( n > 9 )
+			V_snprintf( sz, sizeof( sz ), "Press 1-9 or 0, then right-click" );
+		else
+			V_snprintf( sz, sizeof( sz ), "Press 1-%d, then right-click", n );
 		DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + H - 13, 0xAAAAAA, 255, scale, true );
 	}
 
@@ -1437,6 +1442,17 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 	if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
 		return false;
 
+	// The Spawn Egg Chicken's menu has ten mobs: 0 picks the tenth.
+	if ( keynum == KEY_0 )
+	{
+		CHudMenu *pMenu = GET_HUDELEMENT( CHudMenu );
+		int order[ (int)steve::MobType::Count ];
+		if ( ( pMenu && pMenu->IsMenuOpen() ) || !SteveEggMenuOpen( pPlayer ) || SteveEggOrder( pPlayer, order ) < 10 )
+			return false;
+		if ( down )
+			engine->ClientCmd( VarArgs( "steve_egg_choose %d\n", order[9] ) );
+		return true;
+	}
 	if ( keynum >= KEY_1 && keynum <= KEY_9 )
 	{
 		// An open HUD menu (the z/x/c voice menu) owns the number keys: let them reach its slotN binds.
