@@ -318,6 +318,7 @@ struct SteveArrowSim_t
 	EHANDLE hInflictor;			  // a mob that shot it (the kill feed names the mob, as it does a sentry), else NULL
 	float flDamageScale;		  // TF2 damage per half-heart; 0 = steve_arrow_damage_scale
 	bool bPredicted = false;	  // his client flies its own copy of it and plays its landing itself
+	bool bRandomCrit = false;	  // TF's random crit roll hit: full crit damage, not a mini-crit
 };
 
 CSteveArrowEntity::~CSteveArrowEntity()
@@ -413,10 +414,15 @@ void CSteveArrowEntity::ArrowThink()
 								 DMG_BULLET | DMG_PREVENT_PHYSICS_FORCE, TF_DMG_CUSTOM_NONE);
 			info.SetDamagePosition(SteveToSource(result.location));
 			info.SetDamageForce(SteveDeltaToSource(state.delta));
-			if (state.crit)
+			if (m_pSim->bRandomCrit)
+			{
+				info.AddDamageType(DMG_CRITICAL); // 3x, as the sword's jump crit (CRIT_FULL alone does nothing)
+				info.SetCritType(CTakeDamageInfo::CRIT_FULL);
+			}
+			else if (state.crit)
 				info.SetCritType(CTakeDamageInfo::CRIT_MINI);
 			pVictim->TakeDamage(info);
-			Steve_SendHit(pVictim, false);
+			Steve_SendHit(pVictim, m_pSim->bRandomCrit);
 			if (pVictim->IsPlayer())
 				EmitSound("Steve.entity.arrow.hit");
 		}
@@ -1220,7 +1226,18 @@ static void StevePitchedSound(CTFPlayer *pPlayer, const char *pszSound, float fl
 	CBaseEntity::EmitSound(filter, pPlayer->entindex(), ep);
 }
 
-static void SteveShootArrows(CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows, float flPower = -1.0f)
+// TF's random crit roll (CTFWeaponBase::CalcIsAttackCritical) for the weapon backing a hotbar slot. Always false when
+// the server has random crits off, as CalcIsAttackCritical only rolls when they're on.
+static bool SteveRollRandomCrit(CTFPlayer *pPlayer, int iHotbarSlot)
+{
+	CTFSteveWeapon *pWeapon = SteveHotbarWeapon(pPlayer, iHotbarSlot);
+	if (!pWeapon)
+		return false;
+	pWeapon->CalcIsAttackCritical();
+	return pWeapon->IsCurrentAttackARandomCrit();
+}
+
+static void SteveShootArrows(CTFPlayer *pPlayer, float flVelocity, bool bCrit, double flBaseDamage, const float *pSpread, int nArrows, float flPower = -1.0f, bool bRandomCrit = false)
 {
 	CSteveGrid *pGrid = CSteveGrid::Get();
 	if (!pGrid)
@@ -1233,7 +1250,9 @@ static void SteveShootArrows(CTFPlayer *pPlayer, float flVelocity, bool bCrit, d
 	for (int i = 0; i < nArrows; ++i)
 	{
 		const steve::Vec3d delta = SteveShotArrowDelta(shot, flVelocity, pSpread ? pSpread[i] : 0.0f, shotRng);
-		CSteveArrowEntity::Launch(pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage);
+		CSteveArrowEntity *pArrow = CSteveArrowEntity::Launch(pPlayer, eye.x, eye.y, eye.z, delta.x, delta.y, delta.z, bCrit, flBaseDamage);
+		if (pArrow)
+			pArrow->m_pSim->bRandomCrit = bRandomCrit;
 	}
 	steve::JavaRandom &rand = pGrid->World().random();
 	if (flPower < 0.0f)
@@ -1310,7 +1329,9 @@ static void SteveFireballShoot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		return;
 	w.flNextFireball = gpGlobals->curtime + steve_fireball_cooldown.GetFloat();
 	StevePitchedSound(pPlayer, "Steve.entity.ghast.shoot", 0.0f, true);
-	CSteveFireballEntity::Launch(pPlayer);
+	CSteveFireballEntity *pBall = CSteveFireballEntity::Launch(pPlayer);
+	if (pBall && SteveRollRandomCrit(pPlayer, STEVE_HOTBAR_SECONDARY))
+		pBall->m_bCrit = true; // its blast is DMG_CRITICAL, as a reflected crit rocket's
 }
 
 // WindChargeItem.use: throw a wind charge (the fire charge's ammo pool), then a 10-tick cooldown.
@@ -1564,7 +1585,8 @@ static void SteveBowUp(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		const float power = steve::bowPowerForTime(ticks);
 		if (!steve::bowCanFire(power) || !SteveSpendArrows(pPlayer, TF_AMMO_PRIMARY))
 			return;
-		SteveShootArrows(pPlayer, steve::bowVelocity(power), steve::bowIsCrit(power), steve::kBowArrowBaseDamage, NULL, 1, power);
+		SteveShootArrows(pPlayer, steve::bowVelocity(power), steve::bowIsCrit(power), steve::kBowArrowBaseDamage, NULL, 1, power,
+						 SteveRollRandomCrit(pPlayer, STEVE_HOTBAR_RANGED));
 	}
 	else if (held == STEVE_HELD_CROSSBOW)
 	{
@@ -1582,7 +1604,7 @@ static void SteveBowUp(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 static void SteveCrossbowFire(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 {
 	w.bCrossbowLoaded = false;
-	SteveShootArrows(pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3);
+	SteveShootArrows(pPlayer, steve::kCrossbowVelocity, true, 2.0, steve::kMultishotAngles.data(), 3, -1.0f, SteveRollRandomCrit(pPlayer, STEVE_HOTBAR_RANGED));
 }
 
 static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)

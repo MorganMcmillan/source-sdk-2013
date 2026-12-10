@@ -255,7 +255,7 @@ public:
 	void FireballThink();
 	void FireballFrame();
 	struct SteveFireballSim_t *m_pSim;
-	bool m_bCrit;	// reflected by a crit-boosted Pyro: the impact is a mini-crit
+	bool m_bCrit;	// a crit: Steve's own shot rolled one (TF's random crit), or a crit-boosted Pyro reflected it; the blast is DMG_CRITICAL
 #endif
 };
 
