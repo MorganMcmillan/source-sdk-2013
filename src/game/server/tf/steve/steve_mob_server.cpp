@@ -46,6 +46,7 @@
 ConVar steve_mob_speed_scale("steve_mob_speed_scale", "1", FCVAR_NOTIFY, "Scale on mobs' Minecraft walking speed (a zombie walks about 112 Hammer units a second).");
 ConVar steve_mob_burn_time("steve_mob_burn_time", "8", FCVAR_NOTIFY, "Seconds a mob burns after a Pyro's flames or a flare, or fire, sets it alight (Minecraft: 8).");
 ConVar steve_mob_burn_damage("steve_mob_burn_damage", "1", FCVAR_NOTIFY, "Half-hearts a burning mob loses each second (Minecraft: 1).");
+ConVar steve_mob_spawn_ai_delay("steve_mob_spawn_ai_delay", "1", FCVAR_NOTIFY, "Seconds a newly placed mob's AI stays off.");
 ConVar steve_mob_max("steve_mob_max", "32", FCVAR_NOTIFY, "Most of Steve's mobs alive on the server at once; spawning past it removes the oldest.");
 ConVar steve_mob_knockback_scale("steve_mob_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the knockback a mob's hit gives (Minecraft's LivingEntity.knockback, strength 0.4).");
 ConVar steve_mob_zombie_damage_scale("steve_mob_zombie_damage_scale", "1", FCVAR_NOTIFY, "Scale on a zombie's hit (Minecraft's 3 half-hearts, scaled like Steve's hearts: 24).");
@@ -806,6 +807,10 @@ void CSteveMobIntention::Reset(void)
 
 void CSteveMobIntention::Update(void)
 {
+	// A newly placed mob stands still for a moment before its AI starts (it still falls to the ground), so it can't hit anyone at once.
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot());
+	if (!me->IsDying() && gpGlobals->curtime < me->GetSpawnTime() + steve_mob_spawn_ai_delay.GetFloat())
+		return;
 	m_behavior->Update(static_cast<CSteveMob *>(GetBot()), GetUpdateInterval());
 }
 
