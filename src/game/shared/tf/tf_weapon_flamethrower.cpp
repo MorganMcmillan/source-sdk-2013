@@ -1676,7 +1676,7 @@ bool CTFFlameThrower::DeflectPlayer( CTFPlayer *pTarget, CTFPlayer *pOwner, Vect
 		}
 		else
 		{
-			vecToTarget = pTarget->WorldSpaceCenter() - pOwner->WorldSpaceCenter();
+			vecToTarget = pTarget->WorldSpaceCenter() - ( m_bAirblastSource ? m_vecAirblastOrigin : pOwner->WorldSpaceCenter() );
 			VectorNormalize( vecToTarget );
 		}
 
@@ -1684,7 +1684,7 @@ bool CTFFlameThrower::DeflectPlayer( CTFPlayer *pTarget, CTFPlayer *pOwner, Vect
 		CALL_ATTRIB_HOOK_FLOAT( flAirblastConeScale, mult_airblast_cone_scale );
 
 		truncatedcone_t testCone;
-		testCone.origin	= pOwner->EyePosition();
+		testCone.origin	= AirblastOrigin( pOwner );
 		testCone.normal	= vecForward;
 		testCone.h		= 2.f * GetDeflectionRadius(); // diameter of enum sphere
 		testCone.theta	= flAirblastConeScale * tf_flamethrower_airblast_cone_angle;

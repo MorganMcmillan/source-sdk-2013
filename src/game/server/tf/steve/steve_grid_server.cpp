@@ -805,6 +805,19 @@ void CSteveGrid::SyncMirrorEntities()
 // Per-player effects: standing in fire, flamethrowers lighting wool and TNT,
 // airblast putting fires out.
 //-----------------------------------------------------------------------------
+void Steve_AirblastBlocks( const Vector &vecOrigin, const Vector &vecDir, int iPlayer, int iTeam )
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	if ( !pGrid )
+		return;
+	steve::SteveWorld &world = pGrid->World();
+	const steve::Vec3d center = SourceToSteve( vecOrigin + vecDir * 2.0f * STEVE_BLOCK_HU );
+	if ( world.extinguishInRadius( center, 2.5 ) > 0 )
+		PlaySteveSound( "Steve.block.fire.extinguish", SteveToSource( center ) );
+	// Primed TNT in the blast is knocked ahead and becomes the Pyro's.
+	world.airblastTnt( center, 3.0, SourceToSteve( vecOrigin + vecDir ) - SourceToSteve( vecOrigin ), steve::BlockOwner{ iPlayer, iTeam } );
+}
+
 void CSteveGrid::UpdatePlayers()
 {
 	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
@@ -872,11 +885,7 @@ void CSteveGrid::UpdatePlayers()
 		const float flNext = pFlamer->m_flNextSecondaryAttack;
 		if ( flNext > s_flLastAirblastTime[i] + 0.05f && flNext > gpGlobals->curtime )
 		{
-			const steve::Vec3d center = SourceToSteve( eye + vecForward * 2.0f * STEVE_BLOCK_HU );
-			if ( m_pWorld->extinguishInRadius( center, 2.5 ) > 0 )
-				PlaySteveSound( "Steve.block.fire.extinguish", SteveToSource( center ) );
-			// Primed TNT in the blast is knocked ahead and becomes the Pyro's.
-			m_pWorld->airblastTnt( center, 3.0, SourceToSteve( eye + vecForward ) - SourceToSteve( eye ), steve::BlockOwner{ i, pPlayer->GetTeamNumber() } );
+			Steve_AirblastBlocks( eye, vecForward, i, pPlayer->GetTeamNumber() );
 		}
 		s_flLastAirblastTime[i] = flNext;
 	}

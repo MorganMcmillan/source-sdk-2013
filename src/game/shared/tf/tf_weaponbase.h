@@ -419,6 +419,12 @@ class CTFWeaponBase : public CBaseCombatWeapon, public IHasOwner, public IHasGen
 	virtual void	Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 
 	virtual bool	DeflectProjectiles();
+	// Steve's wind burst: an airblast fired from a point and direction instead of the owner's eye.
+	void			SetAirblastSource( const Vector &vecOrigin, const Vector &vecForward ) { m_bAirblastSource = true; m_vecAirblastOrigin = vecOrigin; m_vecAirblastForward = vecForward; }
+	Vector			AirblastOrigin( CTFPlayer *pOwner );
+	bool			m_bAirblastSource = false;
+	Vector			m_vecAirblastOrigin;
+	Vector			m_vecAirblastForward;
 	virtual bool	DeflectPlayer( CTFPlayer *pTarget, CTFPlayer *pOwner, Vector &vecForward );
 	virtual bool	DeflectEntity( CBaseEntity *pTarget, CTFPlayer *pOwner, Vector &vecForward );
 	static void		SendObjectDeflectedEvent( CTFPlayer *pNewOwner, CTFPlayer *pPrevOwner, int iWeaponID, CBaseAnimating *pObject );

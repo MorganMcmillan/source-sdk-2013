@@ -710,57 +710,48 @@ static void SteveSyncFireball(CSteveFireballEntity *pBall, bool bStopped)
 }
 
 //-----------------------------------------------------------------------------
-// Wind: the wind charge's burst and the mace's wind burst (ServerExplosion.hurtEntities with a calculator that
-// damages nobody). Everyone within twice the radius who isn't on iTeam (but pSelf always) is pushed by
-// steve::windKnockback, scaled by how much of them the centre can see. pFixedDir pushes everyone along one direction
-// (a wind charge blows away from the surface it hit); NULL pushes from the centre toward their eyes, as Minecraft does.
-// The units of steve::windKnockback are blocks per tick, which steve_wind_speed turns into Hammer units per second.
+// Wind: the wind charge's burst and the mace's wind burst are Pyro airblasts (SteveAirblast), which never move the
+// Pyro himself. What they do to Steve is this: steve::windKnockback along vecDir, which steve_wind_speed turns from
+// blocks per tick into Hammer units per second. On the ground he's hopped off it as an airblast does. (His own client
+// applies the same push in its run of the command when it flew the charge too: SteveScheduleSelfEffect.)
 //-----------------------------------------------------------------------------
-static void SteveWindPush(CBasePlayer *pSelf, int iTeam, const Vector &vecCenter, float flRadius, float flMultiplier, const Vector *pFixedDir, bool bSkipSelf = false)
+static void SteveWindPushSelf(CBasePlayer *pSelf, const Vector &vecCenter, float flRadius, float flMultiplier, const Vector &vecDir)
 {
-	for (int i = 1; i <= gpGlobals->maxClients; ++i)
+	if (!pSelf || !pSelf->IsAlive())
+		return;
+	const float flDist = (pSelf->GetAbsOrigin() - vecCenter).Length() / STEVE_BLOCK_HU;
+	const float flKnock = steve::windKnockback(flDist, flRadius, flMultiplier);
+	if (flKnock <= 0.0f)
+		return;
+	Vector vecImpulse = vecDir * (flKnock * steve_wind_speed.GetFloat());
+	if ((pSelf->GetFlags() & FL_ONGROUND) && vecImpulse.z < 268.3f)
+		vecImpulse.z = 268.3f;
+	pSelf->RemoveFlag(FL_ONGROUND);
+	pSelf->ApplyAbsVelocityImpulse(vecImpulse);
+}
+
+// Set while Steve's airblast runs, so CSteveFireballEntity::Deflected takes it for a flamethrower's.
+static bool g_bSteveAirblast = false;
+
+// A real Pyro airblast (CTFWeaponBase::DeflectProjectiles) from vecOrigin along vecDir, by Steve: it reflects projectiles,
+// puts out burning teammates and throws enemies as a flamethrower's does. The weapon is a transient flamethrower
+// nobody holds; the blocks (fire, primed TNT) get the same blast.
+static void SteveAirblast(CBasePlayer *pOwner, const Vector &vecOrigin, const Vector &vecDir)
+{
+	CTFPlayer *pTF = ToTFPlayer(pOwner);
+	if (!pTF || !pTF->IsAlive() || pTF->GetPlayerClass()->GetClassIndex() != TF_CLASS_STEVE)
+		return;
+	CTFFlameThrower *pProxy = dynamic_cast<CTFFlameThrower *>(CreateEntityByName("tf_weapon_flamethrower"));
+	if (pProxy)
 	{
-		CTFPlayer *pTarget = ToTFPlayer(UTIL_PlayerByIndex(i));
-		if (!pTarget || !pTarget->IsAlive())
-			continue;
-		const bool bSelf = pTarget == pSelf;
-		if (bSelf && bSkipSelf)
-			continue; // his push is a scheduled effect (SteveScheduleSelfEffect)
-		if (!bSelf && pTarget->GetTeamNumber() == iTeam)
-			continue; // like the airblast, it never moves teammates
-		const float flDist = (pTarget->GetAbsOrigin() - vecCenter).Length() / STEVE_BLOCK_HU;
-		const float flKnock = steve::windKnockback(flDist, flRadius, flMultiplier);
-		if (flKnock <= 0.0f)
-			continue;
-		Vector vecDir;
-		if (pFixedDir)
-			vecDir = *pFixedDir;
-		else
-		{
-			vecDir = pTarget->EyePosition() - vecCenter;
-			if (VectorNormalize(vecDir) < 0.001f)
-				vecDir.Init(0, 0, 1);
-		}
-		// Exposure: whether the centre can see them (Minecraft samples the bounding box; one line to the middle here).
-		trace_t tr;
-		UTIL_TraceLine(vecCenter, pTarget->WorldSpaceCenter(), MASK_SOLID_BRUSHONLY, pTarget, COLLISION_GROUP_NONE, &tr);
-		if (tr.fraction < 1.0f && !bSelf)
-			continue;
-		const Vector vecPush = vecDir * (flKnock * steve_wind_speed.GetFloat());
-		if (bSelf)
-		{
-			// Always works, even through a knockout powerup; on the ground he's hopped off it as an airblast does.
-			Vector vecImpulse = vecPush;
-			if ((pTarget->GetFlags() & FL_ONGROUND) && vecImpulse.z < 268.3f)
-				vecImpulse.z = 268.3f;
-			pTarget->RemoveFlag(FL_ONGROUND);
-			pTarget->ApplyAbsVelocityImpulse(vecImpulse);
-		}
-		else
-		{
-			pTarget->ApplyGenericPushbackImpulse(vecPush, ToTFPlayer(pSelf));
-		}
+		pProxy->SetOwner(pTF);
+		pProxy->SetAirblastSource(vecOrigin, vecDir);
+		g_bSteveAirblast = true;
+		pProxy->DeflectProjectiles();
+		g_bSteveAirblast = false;
+		UTIL_Remove(pProxy);
 	}
+	Steve_AirblastBlocks(vecOrigin, vecDir, pTF->entindex(), pTF->GetTeamNumber());
 }
 
 // The wind charge: from Steve's eye along his view, in a straight line (steve::windChargeLaunch).
@@ -828,7 +819,9 @@ void CSteveFireballEntity::WindBurst(const steve::ArrowTickResult &result)
 		EmitSound(filter, entindex(), "Steve.entity.wind_charge.wind_burst");
 	}
 	Steve_SendExplosion(vecCenter, steve::kWindChargeRadius, true, bPredicted ? pOwner : NULL);
-	SteveWindPush(pOwner, GetTeamNumber(), vecCenter, steve::kWindChargeRadius, steve::kWindChargeKnockback * steve_wind_charge_knockback_scale.GetFloat(), &vecNormal, bPredicted);
+	SteveAirblast(pOwner, vecCenter, vecNormal);
+	if (!bPredicted)
+		SteveWindPushSelf(pOwner, vecCenter, steve::kWindChargeRadius, steve::kWindChargeKnockback * steve_wind_charge_knockback_scale.GetFloat(), vecNormal);
 }
 
 CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
@@ -935,7 +928,7 @@ void CSteveFireballEntity::MobImpact(const steve::ProjectileTickResult &result)
 void CSteveFireballEntity::Deflected(CBaseEntity *pDeflectedBy, Vector &vecDir)
 {
 	CTFPlayer *pPyro = ToTFPlayer(pDeflectedBy);
-	if (!pPyro || !m_pSim || !dynamic_cast<CTFFlameThrower *>(pPyro->GetActiveTFWeapon()))
+	if (!pPyro || !m_pSim || (!g_bSteveAirblast && !dynamic_cast<CTFFlameThrower *>(pPyro->GetActiveTFWeapon())))
 		return;
 	CBasePlayer *pShooter = ToBasePlayer(GetOwnerEntity()); // before it's the Pyro's
 	steve::fireballRedirect(m_pSim->state, SourceDirToSteve(vecDir), pPyro->entindex(),
@@ -1390,7 +1383,7 @@ static void SteveMaceSmash(CTFPlayer *pPlayer, SteveWeaponState_t &w, CBaseEntit
 			filter.UsePredictionRules();
 		pPlayer->EmitSound(filter, pPlayer->entindex(), "Steve.entity.wind_charge.wind_burst");
 		Steve_SendExplosion(e.vecA, steve::kWindBurstRadius, true, bPredicted ? pPlayer : NULL);
-		SteveWindPush(pPlayer, pPlayer->GetTeamNumber(), e.vecA, steve::kWindBurstRadius, steve::kWindBurstKnockback[iLevel - 1], NULL, true); // his own bounce was the effect's
+		SteveAirblast(pPlayer, e.vecA, Vector(0, 0, 1)); // his own bounce was the effect's
 	}
 }
 

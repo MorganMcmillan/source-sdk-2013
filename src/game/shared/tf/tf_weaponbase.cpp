@@ -5897,6 +5897,14 @@ void CTFWeaponBase::ChangeTeam( int iTeamNum )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+// Whether pTarget can be seen from a wind burst's origin (FVisible from the owner's eye, but from a point).
+static bool AirblastSeen( const Vector &vecFrom, CBaseEntity *pOwner, CBaseEntity *pTarget )
+{
+	trace_t tr;
+	UTIL_TraceLine( vecFrom, pTarget->WorldSpaceCenter(), MASK_SOLID, pOwner, COLLISION_GROUP_NONE, &tr );
+	return tr.fraction == 1.0f || tr.m_pEnt == pTarget;
+}
+
 bool CTFWeaponBase::DeflectProjectiles()
 {
 	CTFPlayer *pOwner = ToTFPlayer( GetPlayerOwner() );
@@ -5906,11 +5914,17 @@ bool CTFWeaponBase::DeflectProjectiles()
 	if ( pOwner->GetWaterLevel() == WL_Eyes )
 		return false;
 
-	lagcompensation->StartLagCompensation( pOwner, pOwner->GetCurrentCommand() );
+	// A wind burst fires from a projectile's think, with no usercmd to compensate for.
+	const bool bLagComp = pOwner->GetCurrentCommand() != NULL;
+	if ( bLagComp )
+		lagcompensation->StartLagCompensation( pOwner, pOwner->GetCurrentCommand() );
 
-	Vector vecEye = pOwner->EyePosition();
+	Vector vecEye = AirblastOrigin( pOwner );
 	Vector vecForward, vecRight, vecUp;
-	AngleVectors( pOwner->EyeAngles(), &vecForward, &vecRight, &vecUp );
+	if ( m_bAirblastSource )
+		vecForward = m_vecAirblastForward;
+	else
+		AngleVectors( pOwner->EyeAngles(), &vecForward, &vecRight, &vecUp );
 	Vector vecCenter = vecEye + vecForward * GetDeflectionRadius();
 
 	// Get a list of entities in the box defined by vecSize at VecCenter.
@@ -5935,7 +5949,7 @@ bool CTFWeaponBase::DeflectProjectiles()
 		if ( pObjects[i]->IsPlayer() && pObjects[i]->GetTeamNumber() == TEAM_SPECTATOR )
 			continue;
 
-		if ( pOwner->FVisible( pObjects[i], MASK_SOLID ) == false )
+		if ( m_bAirblastSource ? !AirblastSeen( vecEye, pOwner, pObjects[i] ) : pOwner->FVisible( pObjects[i], MASK_SOLID ) == false )
 			continue;
 
 		if ( bTruce && ( pObjects[i]->GetTeamNumber() == iEnemyTeam ) )
@@ -5966,9 +5980,15 @@ bool CTFWeaponBase::DeflectProjectiles()
 		PlayDeflectionSound( bDeflectedPlayer );
 	}
 
-	lagcompensation->FinishLagCompensation( pOwner );
+	if ( bLagComp )
+		lagcompensation->FinishLagCompensation( pOwner );
 
 	return true;
+}
+
+Vector CTFWeaponBase::AirblastOrigin( CTFPlayer *pOwner )
+{
+	return m_bAirblastSource ? m_vecAirblastOrigin : pOwner->EyePosition();
 }
 
 //-----------------------------------------------------------------------------
@@ -6021,7 +6041,7 @@ bool CTFWeaponBase::DeflectEntity( CBaseEntity *pTarget, CTFPlayer *pOwner, Vect
 	Assert( pTarget );
 	Assert( pOwner );
 
-	Vector vecEye = pOwner->EyePosition();
+	Vector vecEye = AirblastOrigin( pOwner );
 	Vector vecVel = pTarget->GetAbsVelocity();
 
 	// apply an impulse instead if this is a prop physics object
