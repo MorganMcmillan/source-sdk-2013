@@ -411,7 +411,7 @@ public:
 		const Vector pos = SteveToSource( e.position );
 		switch ( e.type )
 		{
-		case steve::WorldEventType::TntPrimed: PlaySteveSound( "Steve.entity.tnt.primed", pos ); break;
+		case steve::WorldEventType::TntPrimed: PlaySteveSound( "Steve.entity.tnt.primed", pos, PITCH_NORM, false, e.block == s_MinedCell ? s_pMiner : NULL ); break;
 		case steve::WorldEventType::Explosion: PlaySteveSound( "Steve.entity.generic.explode", pos ); break;
 		case steve::WorldEventType::BlockDestroyed:
 			PlaySteveSound( BreakSound( e.state ), pos, PITCH_NORM, false, e.block == s_MinedCell ? s_pMiner : NULL );
@@ -1129,7 +1129,10 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 	Vector vecSound;
 	if ( hit.layer == steve::PlacementHit::Layer::Grid )
 	{
-		bLit = world.igniteTnt( hit.gridPos, owner ) || world.igniteTeam( hit.gridPos.relative( hit.face ), steve::opposite( hit.face ), owner );
+		SteveServer_SetMiner( pPlayer, hit.gridPos );	// his client plays the TNT's priming itself
+		bLit = world.igniteTnt( hit.gridPos, owner );
+		SteveServer_SetMiner( NULL, hit.gridPos );
+		bLit = bLit || world.igniteTeam( hit.gridPos.relative( hit.face ), steve::opposite( hit.face ), owner );
 		vecSound = SteveCellCenter( hit.gridPos );
 	}
 	else
@@ -1139,7 +1142,7 @@ bool SteveServer_Ignite( CTFPlayer *pPlayer )
 		vecSound = SteveCellCenter( cell );
 	}
 	if ( bLit )
-		PlaySteveSound( "Steve.item.flintandsteel.use", vecSound );
+		PlaySteveSound( "Steve.item.flintandsteel.use", vecSound, PITCH_NORM, true );	// his client plays it itself
 	return bLit;
 }
 

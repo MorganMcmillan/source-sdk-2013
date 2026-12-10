@@ -305,9 +305,19 @@ steve::DyeColor SteveTeamColor(int iTeam)
 class CSteveClientHooks : public steve::WorldHooks
 {
 public:
-	virtual bool worldSupportsFloor(const steve::BlockPos &) const OVERRIDE { return false; }
-	virtual bool worldSupportsWall(const steve::BlockPos &, steve::Direction) const OVERRIDE { return true; } // the server decides when a ladder drops
-	virtual bool cellInsideWorldGeometry(const steve::BlockPos &) const OVERRIDE { return false; }
+	// The map's floors, walls and brushes, as the server's, for what the client works out ahead (a flint and steel fire
+	// that can survive on a surface, steve_grid.cpp SteveClientLightFire).
+	virtual bool worldSupportsFloor(const steve::BlockPos &cell) const OVERRIDE { return Steve_WorldSupportsFloor(cell); }
+	virtual bool worldSupportsWall(const steve::BlockPos &wallCell, steve::Direction face) const OVERRIDE { return Steve_WorldSupportsWall(wallCell, face); }
+	virtual bool cellInsideWorldGeometry(const steve::BlockPos &cell) const OVERRIDE
+	{
+		const Vector c = SteveCellCenter(cell);
+		const float e = STEVE_BLOCK_HU * 0.5f - 0.5f;
+		CTraceFilterWorldAndPropsOnly filter;
+		trace_t tr;
+		UTIL_TraceHull(c, c, Vector(-e, -e, -e), Vector(e, e, e), MASK_PLAYERSOLID_BRUSHONLY, &filter, &tr);
+		return tr.startsolid;
+	}
 	virtual double worldCollide(steve::Axis, const steve::AABB &, double distance) const OVERRIDE { return distance; }
 	virtual steve::Vec3d worldPushOut(const steve::AABB &, double) const OVERRIDE { return steve::Vec3d(); }
 	virtual steve::Optional<steve::WorldTraceHit> worldClip(const steve::Vec3d &from, const steve::Vec3d &to) const OVERRIDE

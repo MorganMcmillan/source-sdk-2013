@@ -72,6 +72,10 @@ public:
 	// Steve's own placing and mining show at once: PredictBlock changes the mirror now, and the server's reply (or
 	// nothing, after the round trip) settles it. See ReceiveFragment. Collision and meshes follow with ApplyDirty.
 	void PredictBlock( const steve::BlockPos &pos, steve::BlockState state );
+	// A fire he has just lit with flint and steel, shown at once; the server's message confirms it, and nobody's
+	// answer within the round trip takes it away.
+	void PredictFire( const steve::FireChange &fire );
+	bool HasFireAt( const steve::BlockPos &pos ) const { return FindFire( pos ) != -1; }
 	int PredictedMetalSpend() const;	// metal the predicted placements will cost, which the networked ammo doesn't show yet
 	void ApplyDirty();
 	// The client's blocks, in a SteveWorld so the local rider's minecart can run Minecart::tick on them.
@@ -93,6 +97,12 @@ private:
 		double flExpire;	// Plat_FloatTime; no answer by then: the server refused it
 	};
 	std::vector< Predicted_t > m_Predicted;
+	struct PredictedFire_t
+	{
+		steve::BlockPos pos;
+		double flExpire;
+	};
+	std::vector< PredictedFire_t > m_PredictedFires;
 	int FindFire( const steve::BlockPos &p ) const;
 	CUtlVector< steve::Quad > m_FireQuads;
 	bool m_bFireDirty;

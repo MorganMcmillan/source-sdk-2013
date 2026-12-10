@@ -264,6 +264,14 @@ void C_SteveGrid::ReceiveFragment( bf_read &msg )
 	}
 	for ( size_t i = 0; i < fires.size(); ++i )
 	{
+		for ( size_t j = 0; j < m_PredictedFires.size(); ++j )
+		{
+			if ( m_PredictedFires[j].pos == fires[i].pos )	// the server has spoken for it: lit, or put out
+			{
+				m_PredictedFires.erase( m_PredictedFires.begin() + j );
+				break;
+			}
+		}
 		const int idx = FindFire( fires[i].pos );
 		if ( fires[i].lit && idx == -1 )
 			m_Fires.AddToTail( fires[i] );
@@ -284,6 +292,17 @@ int C_SteveGrid::FindFire( const steve::BlockPos &p ) const
 bool C_SteveGrid::HasFire( const steve::BlockPos &p ) const
 {
 	return FindFire( p ) != -1;
+}
+
+void C_SteveGrid::PredictFire( const steve::FireChange &fire )
+{
+	if ( FindFire( fire.pos ) != -1 )
+		return;
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const float flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0f;
+	m_Fires.AddToTail( fire );
+	m_bFireDirty = true;
+	m_PredictedFires.push_back( { fire.pos, Plat_FloatTime() + flRoundTrip + 0.4 } );
 }
 
 void C_SteveGrid::PredictBlock( const steve::BlockPos &pos, steve::BlockState state )
@@ -356,6 +375,22 @@ void C_SteveGrid::ClientThink()
 				SteveClientRefused();	// he was left out of the server's refusal, which he would have heard by now
 		}
 		m_Predicted.erase( m_Predicted.begin() + i );
+	}
+	// A fire nobody answered for wasn't lit.
+	for ( size_t i = 0; i < m_PredictedFires.size(); )
+	{
+		if ( Plat_FloatTime() < m_PredictedFires[i].flExpire )
+		{
+			++i;
+			continue;
+		}
+		const int idx = FindFire( m_PredictedFires[i].pos );
+		if ( idx != -1 )
+		{
+			m_Fires.FastRemove( idx );
+			m_bFireDirty = true;
+		}
+		m_PredictedFires.erase( m_PredictedFires.begin() + i );
 	}
 	Grid().takeChanges();	// the client doesn't forward changes
 	ApplyDirty();
@@ -542,9 +577,13 @@ static IMaterial *SteveFlashMaterial()
 	return s_pFlash;
 }
 
+void SteveTntArrived( C_BaseEntity *pTnt );
+
 void C_SteveTntEntity::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
+	if ( updateType == DATA_UPDATE_CREATED )
+		SteveTntArrived( this );
 	// The entity now moves every frame, so OnDataChanged fires constantly: only a new fuse value is a new tick.
 	if ( m_iFuse != m_iLastFuse )
 	{
@@ -1767,12 +1806,18 @@ void __MsgFunc_SteveNoBuild( bf_read &msg )
 }
 USER_MESSAGE_REGISTER( SteveNoBuild );
 
+// steve_grid_server.cpp's SteveSetupLocked: the attackers can't build (or burn) anything during setup.
+static bool SteveClientSetupLocked( C_TFPlayer *pPlayer )
+{
+	return !steve_ignore_nobuild.GetBool() && TFGameRules() && TFGameRules()->InSetup() && tf_attack_defend_map.GetBool() && pPlayer->GetTeamNumber() == TF_TEAM_BLUE;
+}
+
 // steve_grid_server.cpp's CSteveServerHooks::isNoBuildZone, for this client's player.
 static bool SteveClientNoBuild( C_TFPlayer *pPlayer, const steve::BlockPos &cell )
 {
 	if ( steve_ignore_nobuild.GetBool() )
 		return false;
-	if ( TFGameRules() && TFGameRules()->InSetup() && tf_attack_defend_map.GetBool() && pPlayer->GetTeamNumber() == TF_TEAM_BLUE )
+	if ( SteveClientSetupLocked( pPlayer ) )
 		return true;
 	const Vector c = SteveCellCenter( cell );
 	for ( int i = 0; i < s_Zones.Count(); ++i )
@@ -2025,6 +2070,144 @@ void SteveMobArrived( C_BaseEntity *pMob, int iType )
 }
 
 //-----------------------------------------------------------------------------
+// Predicted flint and steel (SteveServer_Ignite). Fire he lights is drawn at once, and TNT he lights is a primed
+// TNT at once, standing where the block was until the server's own arrives and takes its place.
+//-----------------------------------------------------------------------------
+static bool SteveClientAimsRail( C_TFPlayer *pPlayer, C_SteveGrid *pGrid );
+
+class C_SteveTntGhost : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_SteveTntGhost, C_BaseEntity );
+
+	C_SteveTntGhost() : m_flMadeAt( 0.0 ) {}
+	virtual bool ShouldDraw() OVERRIDE { return true; }
+	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
+	virtual ShadowType_t ShadowCastType() OVERRIDE { return SHADOWS_NONE; }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
+	{
+		const float h = 0.7f * STEVE_BLOCK_HU;
+		mins.Init( -h, -h, -0.2f * STEVE_BLOCK_HU );
+		maxs.Init( h, h, 1.2f * STEVE_BLOCK_HU );
+	}
+	// C_SteveTntEntity::DrawModel, with the fuse counted from when this was lit.
+	virtual int DrawModel( int flags ) OVERRIDE
+	{
+		const double flAge = Plat_FloatTime() - m_flMadeAt;
+		const int nTicks = (int)( flAge / STEVE_TICK_INTERVAL );
+		const float partial = (float)( flAge / STEVE_TICK_INTERVAL - nTicks );
+		const steve::PrimedTntLook look = steve::primedTntLook( MAX( 0, steve::SteveWorld::kTntFuse - nTicks ), partial );
+		std::vector< steve::Quad > quads;
+		steve::appendPrimedTntQuads( SourceToSteve( GetAbsOrigin() ), look.scale, quads, GetTeamNumber() == TF_TEAM_BLUE );
+		const Vector center = GetAbsOrigin() + Vector( 0, 0, STEVE_BLOCK_HU * 0.5f );
+		SteveDrawQuads( quads, center );
+		if ( look.flashAlpha > 0.0f )
+			SteveDrawQuads( quads, center, look.flashAlpha, SteveFlashMaterial() );
+		return 1;
+	}
+	virtual void ClientThink() OVERRIDE
+	{
+		INetChannelInfo *pNet = engine->GetNetChannelInfo();
+		const float flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0f;
+		if ( Plat_FloatTime() - m_flMadeAt > flRoundTrip + 0.8 )
+			Release();	// the server didn't light it
+	}
+
+	double m_flMadeAt;
+};
+static CUtlVector< EHANDLE > s_TntGhosts;
+
+static void SteveSpawnTntGhost( C_TFPlayer *pOwner, const steve::BlockPos &cell )
+{
+	C_SteveTntGhost *pGhost = new C_SteveTntGhost;
+	if ( !pGhost->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+	{
+		pGhost->Release();
+		return;
+	}
+	pGhost->m_flMadeAt = Plat_FloatTime();
+	pGhost->ChangeTeam( pOwner->GetTeamNumber() );
+	pGhost->SetAbsOrigin( SteveToSource( steve::Vec3d{ cell.x + 0.5, (double)cell.y, cell.z + 0.5 } ) );	// primeTnt: centred, feet at the block's floor
+	pGhost->SetNextClientThink( CLIENT_THINK_ALWAYS );
+	s_TntGhosts.AddToTail( EHANDLE( pGhost ) );
+}
+
+// A primed TNT has arrived from the server: the one this client showed at once, if it's that, goes.
+void SteveTntArrived( C_BaseEntity *pTnt )
+{
+	for ( int i = 0; i < s_TntGhosts.Count(); ++i )
+	{
+		C_BaseEntity *pGhost = s_TntGhosts[i].Get();
+		if ( !pGhost )
+		{
+			s_TntGhosts.Remove( i-- );
+			continue;
+		}
+		if ( ( pGhost->GetAbsOrigin() - pTnt->GetNetworkOrigin() ).Length() > 1.5f * STEVE_BLOCK_HU )
+			continue;
+		pGhost->Release();
+		s_TntGhosts.Remove( i );
+		return;
+	}
+}
+
+// SteveWorld::igniteTeam on the client's own copy of the blocks and the map's brushes, whose answer is what the server's
+// will be. Its fire is drawn at once; the copy itself is left as it was, since the server's messages are what keep the fires.
+static bool SteveClientLightFire( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, const steve::BlockPos &cell, steve::Direction into )
+{
+	if ( pGrid->HasFireAt( cell ) )
+		return false;
+	steve::SteveWorld &world = pGrid->ClientWorld();
+	world.extinguish( cell );	// whatever the copy remembers of an earlier fire here
+	world.takeFireChanges();
+	const bool bLit = world.igniteTeam( cell, into, steve::BlockOwner{ pPlayer->entindex(), pPlayer->GetTeamNumber() } );
+	const std::vector< steve::FireChange > changes = world.takeFireChanges();
+	world.extinguish( cell );
+	world.takeFireChanges();
+	if ( !bLit )
+		return false;
+	for ( size_t i = 0; i < changes.size(); ++i )
+	{
+		if ( changes[i].lit && changes[i].pos == cell )
+			pGrid->PredictFire( changes[i] );
+	}
+	return true;
+}
+
+static void SteveClientIgnite( C_TFPlayer *pPlayer, C_SteveGrid *pGrid )
+{
+	if ( SteveClientAimsRail( pPlayer, pGrid ) || SteveClientSetupLocked( pPlayer ) )
+		return;
+	steve::PlacementHit hit;
+	if ( !Steve_PointedAt( pPlayer, hit ) )
+		return;
+	bool bLit;
+	Vector vecSound;
+	if ( hit.layer == steve::PlacementHit::Layer::Grid )
+	{
+		vecSound = SteveCellCenter( hit.gridPos );
+		if ( pGrid->Grid().getBlockState( hit.gridPos ).is( steve::BlockType::Tnt ) )
+		{
+			// TNTBlock.use with flint and steel: the block goes, and a primed TNT is there; it's heard being lit.
+			pGrid->PredictBlock( hit.gridPos, steve::BlockState::air() );
+			SteveSpawnTntGhost( pPlayer, hit.gridPos );
+			SteveClientSound( "Steve.entity.tnt.primed", vecSound );
+			bLit = true;
+		}
+		else
+			bLit = SteveClientLightFire( pPlayer, pGrid, hit.gridPos.relative( hit.face ), steve::opposite( hit.face ) );
+	}
+	else
+	{
+		const steve::BlockPos cell = steve::targetCell( pGrid->Grid(), hit );
+		vecSound = SteveCellCenter( cell );
+		bLit = SteveClientLightFire( pPlayer, pGrid, cell, steve::opposite( hit.face ) );
+	}
+	if ( bLit )
+		SteveClientSound( "Steve.item.flintandsteel.use", vecSound );
+}
+
+//-----------------------------------------------------------------------------
 // Prediction of Steve's clicks. His clicks are IN_ATTACK and IN_ATTACK2 in the usercmd, and the server runs them
 // in SteveServer_RunCommand (steve_weapons_server.cpp) once per command; this runs the same rules once per
 // predicted command (C_TFPlayer::PostThink), so what a click does shows and sounds at once and the server's
@@ -2076,6 +2259,13 @@ static bool SteveClientAimsRail( C_TFPlayer *pPlayer, C_SteveGrid *pGrid )
 
 static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClientCmd_t &c )
 {
+	if ( SteveHeldItem() == steve::HeldItem::FlintAndSteel )
+	{
+		if ( prediction->IsFirstTimePredicted() )
+			SteveClientIgnite( pPlayer, pGrid );
+		c.flNextPlace = gpGlobals->curtime + 0.1f;
+		return;
+	}
 	steve::BlockPos cell;
 	steve::BlockState state;
 	bool bSilent = false;
