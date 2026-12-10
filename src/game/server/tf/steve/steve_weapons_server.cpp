@@ -1752,7 +1752,12 @@ public:
 				s_Weapon[i].bPrimary = s_Weapon[i].bSecondary = false;
 				s_Weapon[i].bMining = false;
 				if (pPlayer)
+				{
 					pPlayer->SetSteveMining(false);
+					// The egg grid stays up while Steve waits to respawn, so keep its alive-mob counts current.
+					for (int iMob = 0; iMob < (int)steve::MobType::Count; ++iMob)
+						pPlayer->SetSteveMobCount(iMob, SteveServer_CountMobs(pPlayer, iMob));
+				}
 				s_Weapon[i].flDrawStart = 0.0f;
 				s_Weapon[i].bCrossbowLoaded = false;
 				continue;
