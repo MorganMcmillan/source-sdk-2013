@@ -81,7 +81,7 @@ ConVar steve_crit_airtime("steve_crit_airtime", "0.2", FCVAR_REPLICATED | FCVAR_
 ConVar steve_cost_wool("steve_cost_wool", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per wool block.");
 ConVar steve_cost_rail("steve_cost_rail", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per rail.");
 ConVar steve_cost_ladder("steve_cost_ladder", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ladder.");
-ConVar steve_cost_tnt("steve_cost_tnt", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT.");
+ConVar steve_cost_tnt("steve_cost_tnt", "40", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per TNT.");
 ConVar steve_cost_ice("steve_cost_ice", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per ice block.");
 ConVar steve_cost_planks("steve_cost_planks", "4", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per planks block (crimson for RED, warped for BLU).");
 ConVar steve_cost_end_stone("steve_cost_end_stone", "20", FCVAR_REPLICATED | FCVAR_NOTIFY, "Metal per end stone block.");
@@ -113,10 +113,16 @@ ConVar steve_mob_cap_ghast("steve_mob_cap_ghast", "2", FCVAR_REPLICATED | FCVAR_
 ConVar steve_mob_cap_wither("steve_mob_cap_wither", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most withers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
 ConVar *const g_pSteveMobCaps[] = {
 	// steve::MobType order
-	&steve_mob_cap_zombie, &steve_mob_cap_skeleton, &steve_mob_cap_wither_skeleton, &steve_mob_cap_creeper,
-	&steve_mob_cap_vindicator, &steve_mob_cap_ravager, &steve_mob_cap_ghast, &steve_mob_cap_wither,
+	&steve_mob_cap_zombie,
+	&steve_mob_cap_skeleton,
+	&steve_mob_cap_wither_skeleton,
+	&steve_mob_cap_creeper,
+	&steve_mob_cap_vindicator,
+	&steve_mob_cap_ravager,
+	&steve_mob_cap_ghast,
+	&steve_mob_cap_wither,
 };
-COMPILE_TIME_ASSERT( ARRAYSIZE( g_pSteveMobCaps ) == (int)steve::MobType::Count );
+COMPILE_TIME_ASSERT(ARRAYSIZE(g_pSteveMobCaps) == (int)steve::MobType::Count);
 
 // What a shot's blast does to Steve himself. Replicated: the shooter's client works out the push as the server will
 // (steve_shots.h SteveShotBurst), so he's moved the moment his shot lands.
@@ -124,7 +130,7 @@ ConVar steve_wind_speed("steve_wind_speed", "500", FCVAR_REPLICATED | FCVAR_NOTI
 ConVar steve_wind_charge_knockback_scale("steve_wind_charge_knockback_scale", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Scale on the push a wind charge's burst gives Steve and his enemies.");
 ConVar steve_fireball_damage_scale("steve_fireball_damage_scale", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Scale on the ghast fireball's blast damage (Minecraft's 6 half-hearts, scaled like Steve's hearts).");
 // A Soldier rocket's TF_ROCKET_RADIUS.
-ConVar steve_fireball_radius("steve_fireball_radius", "146", FCVAR_REPLICATED | FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's)."); 
+ConVar steve_fireball_radius("steve_fireball_radius", "146", FCVAR_REPLICATED | FCVAR_NOTIFY, "Ghast fireball blast radius in Hammer units (a Soldier rocket's).");
 
 IMPLEMENT_NETWORKCLASS_ALIASED(SteveGrid, DT_SteveGrid)
 
@@ -326,7 +332,7 @@ steve::DyeColor SteveTeamColor(int iTeam)
 // (Minecart::moveMinecartOnRail passes includeWorld = false), and flies the projectiles (c_steve_grid.cpp
 // SteveProjOrigin), which stop at map brushes too (worldClip, as the server's). It needs no players: a hit on one is
 // the server's, and removes the projectile.
-extern bool SteveClientMobClip(const Vector &start, const Vector &delta, int ignoreIndex, float &flBest, int &iHit);	// c_steve_mob.cpp
+extern bool SteveClientMobClip(const Vector &start, const Vector &delta, int ignoreIndex, float &flBest, int &iHit); // c_steve_mob.cpp
 
 class CSteveClientHooks : public steve::WorldHooks
 {
