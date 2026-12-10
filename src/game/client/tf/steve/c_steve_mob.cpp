@@ -20,6 +20,7 @@
 #include "steve/steve_mob.h"
 #include "c_tf_player.h"
 #include "model_types.h"
+#include "collisionutils.h"
 #include "hud.h"
 #include "fmtstr.h"
 #include "vgui/ILocalize.h"
@@ -38,6 +39,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_SteveMob();
+	virtual ~C_SteveMob();
 
 	virtual bool ShouldDraw( void ) OVERRIDE { return !IsDormant(); }	// there's no studio model to say so
 	virtual bool ShouldInterpolate( void ) OVERRIDE { return true; }
@@ -112,8 +114,37 @@ IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropEHandle( RECVINFO( m_hTarget ) ),
 END_RECV_TABLE()
 
+static CUtlVector< C_SteveMob * > s_ClientMobs;
+
+// The nearest mob (by its box) that the segment hits before flBest, as a fraction of it: a projectile this client flies
+// stops at it, as the server's does (steve_grid_server.cpp playerClip). iHit is the mob's entity index.
+bool SteveClientMobClip( const Vector &start, const Vector &delta, int ignoreIndex, float &flBest, int &iHit )
+{
+	bool bHit = false;
+	for ( int i = 0; i < s_ClientMobs.Count(); ++i )
+	{
+		C_SteveMob *pMob = s_ClientMobs[i];
+		if ( pMob->IsDormant() || pMob->GetHealth() <= 0 || pMob->entindex() == ignoreIndex )
+			continue;
+		CBaseTrace tr;
+		if ( IntersectRayWithBox( start, delta, pMob->GetAbsOrigin() + pMob->WorldAlignMins(), pMob->GetAbsOrigin() + pMob->WorldAlignMaxs(), 0.0f, &tr ) && tr.fraction < flBest )
+		{
+			flBest = tr.fraction;
+			iHit = pMob->entindex();
+			bHit = true;
+		}
+	}
+	return bHit;
+}
+
+C_SteveMob::~C_SteveMob()
+{
+	s_ClientMobs.FindAndFastRemove( this );
+}
+
 C_SteveMob::C_SteveMob()
 {
+	s_ClientMobs.AddToTail( this );
 	m_nMobType = 0;
 	m_bAggressive = false;
 	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;

@@ -26,6 +26,7 @@
 
 extern ConVar steve_wind_speed, steve_wind_charge_knockback_scale, steve_fireball_damage_scale, steve_fireball_radius;	// steve_grid.cpp
 extern ConVar steve_mob_max_hull_height, steve_mob_max_hull, steve_mob_spawn_reach;
+extern ConVar steve_pearl_damage_scale;
 
 struct SteveShot_t
 {
@@ -124,7 +125,8 @@ struct SteveZone_t
 // instead of a round trip later. The effect is worked out from the shooter's state at that command on both
 // sides, so the two agree.
 //-----------------------------------------------------------------------------
-enum SteveEffectKind_t { STEVE_EFFECT_NONE = 0, STEVE_EFFECT_WIND, STEVE_EFFECT_FIREBALL, STEVE_EFFECT_PEARL };
+enum SteveEffectKind_t { STEVE_EFFECT_NONE = 0, STEVE_EFFECT_WIND, STEVE_EFFECT_FIREBALL, STEVE_EFFECT_PEARL,
+						 STEVE_EFFECT_ARROW_LANDS /* not an effect on him: an arrow's landing sound, which the client plays when it predicts it */ };
 
 struct SteveSelfEffect_t
 {
@@ -142,13 +144,12 @@ inline int SteveBurstCommand( int iShotCommand, int nTicks )
 	return iShotCommand + (int)ceilf( nTicks * STEVE_TICK_INTERVAL / gpGlobals->interval_per_tick - 0.001f );
 }
 
-// Whether a burst this far from where the shot started is one the shooter's client predicts (and the server, for
-// the shooter, leaves its own copy of the burst's sound and particles out). Far bursts touch him not at all; they're
-// also where the client's flight (which can't see players) is most likely to differ from the server's.
+// Whether a burst is one the shooter's client predicts (and the server, for the shooter, leaves its own copy of the
+// burst's sound and particles out): any that lands on a block or the map, as seen by the client's own flight, which sees
+// the players and mobs that would stop it first. A burst out of his reach just plays its sound and smoke early.
 inline bool SteveBurstIsPredicted( int iKind, const Vector &vecStart, const Vector &vecCenter )
 {
-	const float flReach = iKind == STEVE_EFFECT_WIND ? 2.0f * steve::kWindChargeRadius * STEVE_BLOCK_HU : iKind == STEVE_EFFECT_FIREBALL ? steve_fireball_radius.GetFloat() : 1.0e9f;
-	return iKind == STEVE_EFFECT_PEARL || ( vecCenter - vecStart ).Length() <= flReach + 4.0f * STEVE_BLOCK_HU;
+	return true;
 }
 
 inline Vector SteveDeltaToSourceShared( const steve::Vec3d &v )
@@ -261,8 +262,11 @@ inline float SteveDamageForce( const Vector &size, float damage, float scale )
 
 // The effect's movement, at the end of the shooter's command (not the damage, which the server deals when the shot bursts).
 // False if it did nothing.
-inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t &e )
+// *pflDamage, if given, is what the burst costs him in health (the server deals it): a fireball's blast on him, a pearl's fall.
+inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t &e, float *pflDamage = NULL )
 {
+	if ( pflDamage )
+		*pflDamage = 0.0f;
 	switch ( e.kind )
 	{
 	case STEVE_EFFECT_WIND:
@@ -296,6 +300,8 @@ inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t 
 		if ( vecSize == VEC_DUCK_HULL_MAX - VEC_DUCK_HULL_MIN )
 			vecSize.z = 55;	// the ducking blast jump's size (tf_player.cpp)
 		pPlayer->ApplyAbsVelocityImpulse( vecDir * -SteveDamageForce( vecSize, flDamage, 9 ) );	// DAMAGE_FORCE_SCALE_SELF
+		if ( pflDamage )
+			*pflDamage = flDamage;
 		return true;
 	}
 	case STEVE_EFFECT_PEARL:
@@ -311,6 +317,8 @@ inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t 
 		pPlayer->SetAbsVelocity( vec3_origin );
 #endif
 		pPlayer->m_Local.m_flFallVelocity = 0.0f;	// fallDistance = 0
+		if ( pflDamage )
+			*pflDamage = steve::kPearlFallDamage * SteveTfScaleShared() * steve_pearl_damage_scale.GetFloat();
 		return true;
 	}
 	default:

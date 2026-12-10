@@ -987,6 +987,8 @@ public:
 	int GetSteveMobCount( int iMob ) const { return iMob >= 0 && iMob < STEVE_MOB_TYPES ? m_nSteveMobCount[iMob] : 0; }
 	float GetSteveCooldownLength( int iSlot ) const { return iSlot >= 0 && iSlot < STEVE_COOLDOWN_COUNT ? m_flSteveCooldownLength[iSlot] : 0.0f; }
 	const char *GetSteveSkinName() const { return m_szSteveSkinName; }
+	virtual int GetHealth() const OVERRIDE;	// his own: less what his shots' bursts have cost him that the server hasn't taken off yet (steve/c_steve_grid.cpp)
+	int IsSteveHealthNet() const { return m_iHealth; }
 	bool IsSteveCrossbowLoaded() const;	// his own as he has just made it, anyone else's as the server says (steve/c_steve_grid.cpp)
 	bool IsSteveCrossbowLoadedByServer() const { return m_bSteveCrossbowLoaded; }
 	float GetSteveDrawStart() const { return m_flSteveDrawStart; }	// 0 when not drawing

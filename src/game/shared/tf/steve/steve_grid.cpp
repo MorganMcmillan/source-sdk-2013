@@ -89,6 +89,8 @@ ConVar steve_cost_obsidian("steve_cost_obsidian", "100", FCVAR_REPLICATED | FCVA
 // Replicated so the Crafter's client agrees whether a spot is off limits (no-build zones, respawn rooms and setup).
 ConVar steve_ignore_nobuild("steve_ignore_nobuild", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Testing: allow building in no-build zones and respawn rooms.");
 
+ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
+
 // Where a spawn egg puts a mob. Replicated: the Crafter's client shows the mob there at once (steve_shots.h SteveMobSpawnSite).
 ConVar steve_mob_max_hull_height("steve_mob_max_hull_height", "2.5", FCVAR_REPLICATED | FCVAR_NOTIFY, "Tallest a mob's movement hull gets, in blocks (the ghast is 4 tall, the wither 3.5). Its hitbox stays full size.");
 ConVar steve_mob_max_hull("steve_mob_max_hull", "1.25", FCVAR_REPLICATED | FCVAR_NOTIFY, "Widest a mob's movement hull gets, in blocks, so big mobs (the ravager is 1.95 wide) fit through TF2's doors. Its hitbox stays full size.");
@@ -302,6 +304,8 @@ steve::DyeColor SteveTeamColor(int iTeam)
 // (Minecart::moveMinecartOnRail passes includeWorld = false), and flies the projectiles (c_steve_grid.cpp
 // SteveProjOrigin), which stop at map brushes too (worldClip, as the server's). It needs no players: a hit on one is
 // the server's, and removes the projectile.
+extern bool SteveClientMobClip(const Vector &start, const Vector &delta, int ignoreIndex, float &flBest, int &iHit);	// c_steve_mob.cpp
+
 class CSteveClientHooks : public steve::WorldHooks
 {
 public:
@@ -333,7 +337,30 @@ public:
 			return steve::none;
 		return steve::WorldTraceHit{SourceToSteve(tr.endpos), SourceNormalToSteve(tr.plane.normal)};
 	}
-	virtual steve::Optional<steve::PlayerTraceHit> playerClip(const steve::Vec3d &, const steve::Vec3d &, int) const OVERRIDE { return steve::Optional<steve::PlayerTraceHit>(); }
+	// Players and mobs as this client sees them, by their boxes: a projectile this client flies stops where the server's
+	// will, as far as it can tell (the server's playerClip is the authority).
+	virtual steve::Optional<steve::PlayerTraceHit> playerClip(const steve::Vec3d &from, const steve::Vec3d &to, int ignorePlayerId) const OVERRIDE
+	{
+		const Vector start = SteveToSource(from), delta = SteveToSource(to) - start;
+		float best = 1.0f;
+		steve::Optional<steve::PlayerTraceHit> hit;
+		for (int i = 1; i <= gpGlobals->maxClients; ++i)
+		{
+			C_BasePlayer *pPlayer = UTIL_PlayerByIndex(i);
+			if (!pPlayer || !pPlayer->IsAlive() || pPlayer->IsDormant() || i == ignorePlayerId)
+				continue;
+			CBaseTrace tr;
+			if (IntersectRayWithBox(start, delta, pPlayer->GetAbsOrigin() + pPlayer->WorldAlignMins(), pPlayer->GetAbsOrigin() + pPlayer->WorldAlignMaxs(), 0.0f, &tr) && tr.fraction < best)
+			{
+				best = tr.fraction;
+				hit = steve::PlayerTraceHit{i, SourceToSteve(start + delta * tr.fraction)};
+			}
+		}
+		int iMob = 0;
+		if (SteveClientMobClip(start, delta, ignorePlayerId, best, iMob))
+			hit = steve::PlayerTraceHit{iMob, SourceToSteve(start + delta * best)};
+		return hit;
+	}
 	virtual void onExplosion(const steve::SteveWorld &, const steve::Explosion &) OVERRIDE {}
 };
 static CSteveClientHooks s_ClientHooks;

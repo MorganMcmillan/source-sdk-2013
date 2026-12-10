@@ -70,7 +70,7 @@ extern ConVar steve_wind_speed, steve_wind_charge_knockback_scale, steve_firebal
 ConVar steve_mace_smash_scale("steve_mace_smash_scale", "1", FCVAR_NOTIFY, "Scale on the mace's fall-distance bonus damage (Minecraft's half-hearts, scaled like Steve's hearts).");
 ConVar steve_mace_knockback_scale("steve_mace_knockback_scale", "0.5", FCVAR_NOTIFY, "Scale on the push a mace smash gives enemies near the one it hits.");
 ConVar steve_mace_wind_burst_level("steve_mace_wind_burst_level", "1", FCVAR_NOTIFY, "The wind burst a mace smash sets off at Steve's feet, bouncing him up and pushing enemies away: level 1-3 (Minecraft's enchantment), 0 for none.");
-ConVar steve_pearl_damage_scale("steve_pearl_damage_scale", "1", FCVAR_NOTIFY, "Scale on the fall damage an ender pearl teleport deals (Minecraft's 5 half-hearts, scaled like Steve's hearts).");
+extern ConVar steve_pearl_damage_scale; // steve_grid.cpp: shared, so the client can show the fall damage
 ConVar steve_pearl_cooldown("steve_pearl_cooldown", "1", FCVAR_NOTIFY, "Seconds between ender pearl throws (Minecraft: 20 ticks).");
 ConVar steve_fireball_cooldown("steve_fireball_cooldown", "1", FCVAR_NOTIFY, "Seconds between ghast fireballs.");
 
@@ -267,6 +267,7 @@ struct SteveArrowSim_t
 	CHandle<CBasePlayer> hCredit; // who the damage is credited to (the shooter, or a skeleton's owner)
 	EHANDLE hInflictor;			  // a mob that shot it (the kill feed names the mob, as it does a sentry), else NULL
 	float flDamageScale;		  // TF2 damage per half-heart; 0 = steve_arrow_damage_scale
+	bool bPredicted = false;	  // his client flies its own copy of it and plays its landing itself
 };
 
 CSteveArrowEntity::~CSteveArrowEntity()
@@ -296,6 +297,10 @@ CSteveArrowEntity *CSteveArrowEntity::Launch(CBaseEntity *pOwner, CBasePlayer *p
 	pArrow->m_pSim->flStuckTime = 0.0f;
 	pArrow->m_pSim->hCredit = pCredit;
 	pArrow->m_pSim->hInflictor = pOwner && !pOwner->IsPlayer() ? pOwner : NULL;
+	{
+		CBasePlayer *pShooter = ToBasePlayer(pOwner);
+		pArrow->m_pSim->bPredicted = pShooter && pShooter->GetCurrentCommand() && pShooter->IsPredictingWeapons();
+	}
 	pArrow->m_pSim->flDamageScale = flDamageScale;
 	pArrow->SetOwnerEntity(pOwner);
 	pArrow->ChangeTeam(pOwner->GetTeamNumber());
@@ -368,14 +373,14 @@ void CSteveArrowEntity::ArrowThink()
 		UTIL_Remove(this);
 		return;
 	}
-	if (result.kind == steve::ArrowTickResult::Kind::HitBlock)
+	if (result.kind == steve::ArrowTickResult::Kind::HitBlock || result.kind == steve::ArrowTickResult::Kind::HitWorld)
 	{
-		pGrid->World().damageBlock(result.block, 10.5f, GetTeamNumber()); // fixed: it was 3 half-hearts * 7 * 0.5 before arrow damage followed Steve's health
-		EmitSound("Steve.entity.arrow.hit");
-	}
-	else if (result.kind == steve::ArrowTickResult::Kind::HitWorld)
-	{
-		EmitSound("Steve.entity.arrow.hit");
+		if (result.kind == steve::ArrowTickResult::Kind::HitBlock)
+			pGrid->World().damageBlock(result.block, 10.5f, GetTeamNumber()); // fixed: it was 3 half-hearts * 7 * 0.5 before arrow damage followed Steve's health
+		CPASAttenuationFilter filter(this, "Steve.entity.arrow.hit");
+		if (m_pSim->bPredicted && pOwner)
+			filter.RemoveRecipient(pOwner); // his client has flown the same arrow and plays its landing itself
+		EmitSound(filter, entindex(), "Steve.entity.arrow.hit");
 	}
 }
 

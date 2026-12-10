@@ -1026,7 +1026,8 @@ struct SteveProjState_t
 	// The tick that last ran: what it hit, and the motion it started with.
 	steve::ProjectileTickResult hit;
 	steve::Vec3d deltaBefore;
-	SteveProjState_t() : inertia( 0.95f ), inGround( false ) {}
+	int ownerId;			// the shooter, whom it doesn't hit
+	SteveProjState_t() : inertia( 0.95f ), inGround( false ), ownerId( -1 ) {}
 };
 
 struct SteveClientSim_t
@@ -1052,6 +1053,7 @@ static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjSt
 		st.pos = s.pos;
 		st.delta = s.delta;
 		st.inGround = s.inGround;
+		st.ownerId = s.ownerId;
 		result = world.tickArrow( st );
 		s.pos = st.pos;
 		s.delta = st.delta;
@@ -1063,6 +1065,7 @@ static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjSt
 		steve::PearlState st;
 		st.pos = s.pos;
 		st.delta = s.delta;
+		st.ownerId = s.ownerId;
 		result = world.tickPearl( st );
 		s.pos = st.pos;
 		s.delta = st.delta;
@@ -1075,6 +1078,7 @@ static bool SteveProjTick( C_SteveGrid *pGrid, SteveProjType_t type, SteveProjSt
 		st.delta = s.delta;
 		st.power = s.power;
 		st.inertia = s.inertia;
+		st.ownerId = s.ownerId;
 		result = world.tickFireball( st );
 		s.pos = st.pos;
 		s.delta = st.delta;
@@ -1181,22 +1185,28 @@ struct SteveClientEffect_t
 {
 	SteveSelfEffect_t e;
 	double flAdded;
+	bool bConfirmed;	// the server has said which command it applied it at
+	bool bDamageShown;	// what it costs him has been taken off the health he sees
 };
 static CUtlVector< SteveClientEffect_t > s_ClientEffects;
 
-static void SteveAddClientEffect( const SteveSelfEffect_t &e )
+// bConfirmed: from the server (e.applyCmd is the command it really used), not this client's own working out.
+static void SteveAddClientEffect( const SteveSelfEffect_t &e, bool bConfirmed )
 {
 	for ( int i = 0; i < s_ClientEffects.Count(); ++i )
 	{
 		if ( s_ClientEffects[i].e.id == e.id )
 		{
 			s_ClientEffects[i].e = e;
+			s_ClientEffects[i].bConfirmed |= bConfirmed;
 			return;
 		}
 	}
 	SteveClientEffect_t c;
 	c.e = e;
 	c.flAdded = Plat_FloatTime();
+	c.bConfirmed = bConfirmed;
+	c.bDamageShown = false;
 	s_ClientEffects.AddToTail( c );
 }
 
@@ -1212,7 +1222,7 @@ void __MsgFunc_SteveSelfEffect( bf_read &msg )
 	e.vecB.x = msg.ReadFloat();
 	e.vecB.y = msg.ReadFloat();
 	e.vecB.z = msg.ReadFloat();
-	SteveAddClientEffect( e );
+	SteveAddClientEffect( e, true );
 }
 USER_MESSAGE_REGISTER( SteveSelfEffect );
 
@@ -1223,6 +1233,10 @@ static void SteveClientBurstVisuals( int iKind, const Vector &vecAt )
 	{
 		SteveClientSound( "Steve.entity.wind_charge.wind_burst", vecAt );
 		s_ExplosionEmitters.AddToTail( SteveExplosionEmitter_t{ vecAt, gpGlobals->curtime, 0, true, false } );	// Steve_SendExplosion's gust, small
+	}
+	else if ( iKind == STEVE_EFFECT_ARROW_LANDS )
+	{
+		SteveClientSound( "Steve.entity.arrow.hit", vecAt );
 	}
 	else if ( iKind == STEVE_EFFECT_FIREBALL )
 	{
@@ -1236,7 +1250,7 @@ template < class T >
 static void SteveProjCheckBurst( T *pShot, SteveProjType_t type, int iKind, float flElapsed )
 {
 	SteveClientSim_t *pSim = pShot->m_pClientSim;
-	if ( !pSim || type == STEVE_PROJ_ARROW || !pShot->m_nShotCmd )
+	if ( !pSim || !pShot->m_nShotCmd )
 		return;
 	if ( !pShot->m_bBurstRegistered && pSim->bDone )
 	{
@@ -1245,6 +1259,14 @@ static void SteveProjCheckBurst( T *pShot, SteveProjType_t type, int iKind, floa
 		const steve::ProjectileTickResult &r = b.hit;
 		if ( r.kind != steve::ProjectileTickResult::Kind::HitBlock && r.kind != steve::ProjectileTickResult::Kind::HitWorld )
 			return;
+		if ( type == STEVE_PROJ_ARROW )
+		{
+			// An arrow in a block or the map: its landing is heard at once (the server leaves him out of it). It stays where it is.
+			pShot->m_iBurstKind = STEVE_EFFECT_ARROW_LANDS;
+			pShot->m_vecBurstA = SteveToSource( r.location );
+			pShot->m_flBurstAt = ( pSim->nTicks + 1 ) * STEVE_TICK_INTERVAL;
+			return;
+		}
 		SteveSelfEffect_t e;
 		e.id = pShot->m_nShotCmd;
 		e.applyCmd = SteveBurstCommand( pShot->m_nShotCmd, pSim->nTicks + 1 );
@@ -1268,7 +1290,7 @@ static void SteveProjCheckBurst( T *pShot, SteveProjType_t type, int iKind, floa
 			return;
 		if ( !SteveBurstIsPredicted( e.kind, pShot->m_vecShotStart, e.vecA ) )
 			return;	// the server's will be drawn and heard as usual
-		SteveAddClientEffect( e );
+		SteveAddClientEffect( e, false );
 		pShot->m_iBurstKind = e.kind;
 		pShot->m_vecBurstA = e.vecA;
 		pShot->m_flBurstAt = ( pSim->nTicks + 1 ) * STEVE_TICK_INTERVAL;
@@ -1277,8 +1299,11 @@ static void SteveProjCheckBurst( T *pShot, SteveProjType_t type, int iKind, floa
 	{
 		SteveClientBurstVisuals( pShot->m_iBurstKind, pShot->m_vecBurstA );
 		pShot->m_flBurstAt = -1.0f;
-		pShot->m_bHiddenTwin = true;	// it has landed: not drawn while its server copy's removal is on its way
-		pShot->UpdateVisibility();
+		if ( pShot->m_iBurstKind != STEVE_EFFECT_ARROW_LANDS )
+		{
+			pShot->m_bHiddenTwin = true;	// it has landed: not drawn while its server copy's removal is on its way
+			pShot->UpdateVisibility();
+		}
 	}
 }
 
@@ -1418,8 +1443,11 @@ static bool SteveProjClientThink( T *pShot, SteveProjType_t type, int iKind, con
 	}
 	else if ( pShot->m_bHiddenTwin )
 		return true;	// it's drawn by the predicted copy
+	SteveProjState_t seed = net;
+	C_BaseEntity *pOwner = pShot->GetOwnerEntity();
+	seed.ownerId = pOwner ? pOwner->entindex() : -1;	// a flight doesn't hit its shooter
 	Vector vecOrigin;
-	if ( SteveProjOrigin( type, pShot->m_pClientSim, net, pShot->m_flSimTime, pShot->m_bSimStopped, flElapsed, vecOrigin ) )
+	if ( SteveProjOrigin( type, pShot->m_pClientSim, seed, pShot->m_flSimTime, pShot->m_bSimStopped, flElapsed, vecOrigin ) )
 		pShot->SetAbsOrigin( vecOrigin );
 	if ( pShot->m_bPredicted )
 		SteveProjCheckBurst( pShot, type, iKind, flElapsed );
@@ -2534,11 +2562,75 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 	s_SteveMineCell = c.mineCell;
 }
 
+// The health a burst costs him that the server hasn't taken off yet, so his hearts and health drop as he's hit, not a
+// round trip later. Each is dropped when his networked health falls, which is the server catching up, or after a while.
+struct StevePendingDamage_t
+{
+	float flAmount;
+	double flExpire;
+};
+static CUtlVector< StevePendingDamage_t > s_PendingDamage;
+static int s_iHealthSeen = 0;
+
+int C_TFPlayer::GetHealth() const
+{
+	if ( !s_PendingDamage.Count() || this != C_TFPlayer::GetLocalTFPlayer() || !IsPlayerClass( TF_CLASS_STEVE ) )
+		return m_iHealth;
+	// The server took some: what it took is no longer pending.
+	float flTaken = m_iHealth < s_iHealthSeen ? (float)( s_iHealthSeen - m_iHealth ) : 0.0f;
+	s_iHealthSeen = m_iHealth;
+	float flPending = 0.0f;
+	for ( int i = 0; i < s_PendingDamage.Count(); )
+	{
+		StevePendingDamage_t &d = s_PendingDamage[i];
+		if ( flTaken > 0.0f )
+		{
+			const float flUsed = MIN( flTaken, d.flAmount );
+			d.flAmount -= flUsed;
+			flTaken -= flUsed;
+		}
+		if ( d.flAmount < 0.5f || Plat_FloatTime() > d.flExpire )
+		{
+			s_PendingDamage.Remove( i );
+			continue;
+		}
+		flPending += d.flAmount;
+		++i;
+	}
+	return MAX( 1, m_iHealth - (int)( flPending + 0.5f ) );
+}
+
+static void SteveAddPendingDamage( C_TFPlayer *pPlayer, float flAmount )
+{
+	if ( flAmount < 0.5f )
+		return;
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const float flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0f;
+	if ( !s_PendingDamage.Count() )
+		s_iHealthSeen = pPlayer->IsSteveHealthNet();
+	StevePendingDamage_t d;
+	d.flAmount = flAmount;
+	d.flExpire = Plat_FloatTime() + flRoundTrip + 0.6;
+	s_PendingDamage.AddToTail( d );
+}
+
 // The effects of his shots' bursts that land at the end of this command. Every time it's predicted, not only the
-// first: prediction re-runs the commands the server hasn't acknowledged, from the state it last sent, which has
-// the effect only once the server has applied it.
+// first: prediction re-runs the commands the server hasn't acknowledged, from the state it last sent, which has the
+// effect only once the server has applied it.
+//
+// An effect the server hasn't confirmed yet (it hasn't burst yet, or it will apply it a command or two after this client
+// works out it will) is applied at the first command of each run, if that is already past its own: the state the run starts
+// from has nothing of it yet, and leaving it out would pull him back for the frames until the server's word comes (a
+// "teleport"). One the server never confirms (its shot hit a player first) is dropped after the round trip.
+static int s_iPrevCommand = 0;
+static int s_iRunFirstCommand = 0;
+
 static void SteveClientApplyEffects( C_TFPlayer *pPlayer )
 {
+	const int iCmd = pPlayer->CurrentCommandNumber();
+	if ( iCmd <= s_iPrevCommand )
+		s_iRunFirstCommand = iCmd;	// a new run of the unacknowledged commands: this is the first
+	s_iPrevCommand = iCmd;
 	if ( !s_ClientEffects.Count() )
 		return;
 	if ( !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
@@ -2546,17 +2638,29 @@ static void SteveClientApplyEffects( C_TFPlayer *pPlayer )
 		s_ClientEffects.RemoveAll();
 		return;
 	}
-	const int iCmd = pPlayer->CurrentCommandNumber();
+	INetChannelInfo *pNet = engine->GetNetChannelInfo();
+	const double flRoundTrip = pNet ? pNet->GetLatency( FLOW_OUTGOING ) + pNet->GetLatency( FLOW_INCOMING ) : 0.0;
 	for ( int i = 0; i < s_ClientEffects.Count(); )
 	{
-		const SteveClientEffect_t &c = s_ClientEffects[i];
-		if ( Plat_FloatTime() - c.flAdded > 4.0 )
+		SteveClientEffect_t &c = s_ClientEffects[i];
+		const double flAge = Plat_FloatTime() - c.flAdded;
+		if ( flAge > 4.0 || ( !c.bConfirmed && flAge > flRoundTrip + 0.4 ) )
 		{
 			s_ClientEffects.Remove( i );
 			continue;
 		}
-		if ( c.e.applyCmd == iCmd && SteveApplySelfEffect( pPlayer, c.e ) && c.e.kind == STEVE_EFFECT_PEARL && prediction->IsFirstTimePredicted() )
-			SteveClientSound( "Steve.entity.enderman.teleport", pPlayer->GetAbsOrigin() );
+		const int iAt = c.bConfirmed ? c.e.applyCmd : MAX( c.e.applyCmd, s_iRunFirstCommand );
+		float flDamage = 0.0f;
+		if ( iCmd == iAt && SteveApplySelfEffect( pPlayer, c.e, &flDamage ) && prediction->IsFirstTimePredicted() )
+		{
+			if ( c.e.kind == STEVE_EFFECT_PEARL )
+				SteveClientSound( "Steve.entity.enderman.teleport", pPlayer->GetAbsOrigin() );
+			if ( !c.bDamageShown )
+			{
+				c.bDamageShown = true;
+				SteveAddPendingDamage( pPlayer, flDamage );
+			}
+		}
 		++i;
 	}
 }
