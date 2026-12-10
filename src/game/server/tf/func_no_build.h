@@ -12,6 +12,8 @@
 #pragma once
 #endif
 
+#include "steve/steve_shots.h"
+
 class CBaseObject;
 class Vector;
 
@@ -20,5 +22,7 @@ class Vector;
 //-----------------------------------------------------------------------------
 bool PointInNoBuild( const Vector &vecBuildOrigin, const CBaseObject* pObj );
 bool PointInNoBuildForSteve( const Vector &vecPoint, int iBuilderTeam );
+// The active no-build zones and respawn rooms, as boxes, for Steve's clients (SteveZone_t).
+void Steve_CollectNoBuildZones( CUtlVector< SteveZone_t > &zones );
 
 #endif // TF_FUNC_NO_BUILD_H

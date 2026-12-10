@@ -12,6 +12,7 @@
 #include "tf_obj.h"
 #include "triggers.h"
 #include "tf_player.h"
+#include "func_respawnroom.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -210,6 +211,33 @@ bool CFuncNoBuild::PreventsBuildOf( int iObjectType )
 // one) can't be used. Any active no-build zone blocks them, whatever
 // AllowSentry/AllowDispenser say, unless it only denies the other team.
 //-----------------------------------------------------------------------------
+void Steve_CollectNoBuildZones( CUtlVector< SteveZone_t > &zones )
+{
+	zones.RemoveAll();
+	for ( int i = 0; i < IFuncNoBuildAutoList::AutoList().Count(); ++i )
+	{
+		CFuncNoBuild *pNoBuild = static_cast< CFuncNoBuild* >( IFuncNoBuildAutoList::AutoList()[i] );
+		if ( !pNoBuild->GetActive() )
+			continue;
+		SteveZone_t zone;
+		pNoBuild->CollisionProp()->WorldSpaceSurroundingBounds( &zone.mins, &zone.maxs );
+		zone.iTeam = pNoBuild->GetTeamNumber();
+		zone.bRespawn = false;
+		zones.AddToTail( zone );
+	}
+	for ( int i = 0; i < IFuncRespawnRoomAutoList::AutoList().Count(); ++i )
+	{
+		CFuncRespawnRoom *pRoom = static_cast< CFuncRespawnRoom* >( IFuncRespawnRoomAutoList::AutoList()[i] );
+		if ( !pRoom->GetActive() )
+			continue;
+		SteveZone_t zone;
+		pRoom->CollisionProp()->WorldSpaceSurroundingBounds( &zone.mins, &zone.maxs );
+		zone.iTeam = TEAM_UNASSIGNED;
+		zone.bRespawn = true;
+		zones.AddToTail( zone );
+	}
+}
+
 bool PointInNoBuildForSteve( const Vector &vecPoint, int iBuilderTeam )
 {
 	for ( int i = 0; i < IFuncNoBuildAutoList::AutoList().Count(); ++i )

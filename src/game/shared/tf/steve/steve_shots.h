@@ -103,6 +103,20 @@ inline bool SteveShotSeed( int64_t &seed )
 }
 
 //-----------------------------------------------------------------------------
+// Where Steve can't build. The server knows (func_nobuild and respawn rooms are server-only brushes) and sends
+// each Crafter's client the active ones, as boxes, so it can see a refusal coming (SteveZone_t below; the "SteveNoBuild"
+// message, c_steve_grid.cpp). A box is a little wider than a slanted brush, which only means the client doesn't try
+// to place there, and the server's answer arrives as it used to.
+//-----------------------------------------------------------------------------
+struct SteveZone_t
+{
+	Vector mins, maxs;
+	int iTeam;			// the team it denies (0: both); respawn rooms deny everyone
+	bool bRespawn;
+	bool operator==( const SteveZone_t &o ) const { return mins == o.mins && maxs == o.maxs && iTeam == o.iTeam && bRespawn == o.bRespawn; }
+};
+
+//-----------------------------------------------------------------------------
 // A shot's burst on its own shooter: the push of a wind charge or a fireball's blast, or the teleport of an ender
 // pearl. The server's shot works out where it burst, and queues the effect for the shooter's command that lands at
 // the same moment as the burst (SteveBurstCommand); the shooter's client has flown its own copy of the shot and

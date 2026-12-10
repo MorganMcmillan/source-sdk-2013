@@ -191,6 +191,7 @@ struct C_SteveGrid::RenderSection_t
 };
 
 static void SteveClearBlockDamage();
+static void SteveClientRefused();
 static bool s_bWasRecordingDemo = false;
 
 void C_SteveGrid::OnDataChanged( DataUpdateType_t updateType )
@@ -349,7 +350,11 @@ void C_SteveGrid::ClientThink()
 			continue;
 		}
 		if ( Grid().getBlockState( p.pos ) == p.predicted )
+		{
 			Grid().setBlockState( p.pos, p.before );
+			if ( !p.predicted.isAir() && p.before.isAir() )
+				SteveClientRefused();	// he was left out of the server's refusal, which he would have heard by now
+		}
 		m_Predicted.erase( m_Predicted.begin() + i );
 	}
 	Grid().takeChanges();	// the client doesn't forward changes
@@ -655,8 +660,11 @@ static std::map< steve::BlockPos, float, SteveBlockLess > s_BlockDamage;
 static bool s_bSteveMining = false;
 static steve::BlockPos s_SteveMineCell;
 
+static CUtlVector< SteveZone_t > s_Zones;	// the no-build zones the server has sent (SteveClientNoBuild)
+
 static void SteveClearBlockDamage()
 {
+	s_Zones.RemoveAll();	// the server sends them again with the blocks
 	s_BlockDamage.clear();
 }
 
@@ -1092,6 +1100,18 @@ static SteveProjState_t SteveProjNetState( const Vector &pos, const Vector &delt
 // stays until the server's state has it). The server confirms it with the command it actually applied it at.
 //-----------------------------------------------------------------------------
 static void SteveClientSound( const char *pszSound, const Vector &vecOrigin, float flPitch = 0.0f );
+
+// The refusal sound (SteveServer_Deny's), heard only by him.
+static void SteveClientDeny()
+{
+	CLocalPlayerFilter filter;
+	C_BaseEntity::EmitSound( filter, SOUND_FROM_LOCAL_PLAYER, "Player.DenyWeaponSelection" );
+}
+
+static void SteveClientRefused()
+{
+	SteveClientDeny();
+}
 
 // His crossbow's loaded state as he has just made it (loading it, firing it), until the server's own catches up
 // or doesn't within the round trip. -1: the server's.
@@ -1721,12 +1741,57 @@ static void SteveLoadSpriteMasks()
 //-----------------------------------------------------------------------------
 ConVar steve_place_preview( "steve_place_preview", "1", FCVAR_ARCHIVE, "Show a silhouette where the held block would be placed." );
 
+// Where he can't build, as the server sends it (SteveZone_t, steve_shots.h): the active no-build zones and respawn
+// rooms, which only the server has, and the attackers' setup lock, which the game rules give both.
+extern ConVar steve_ignore_nobuild;
+extern ConVar tf_attack_defend_map;	// the server sets it from IsAttackDefenseMode, which only it can work out
+
+void __MsgFunc_SteveNoBuild( bf_read &msg )
+{
+	if ( msg.ReadByte() )
+		s_Zones.RemoveAll();
+	const int n = msg.ReadByte();
+	for ( int i = 0; i < n && !msg.IsOverflowed(); ++i )
+	{
+		SteveZone_t z;
+		z.mins.x = msg.ReadFloat();
+		z.mins.y = msg.ReadFloat();
+		z.mins.z = msg.ReadFloat();
+		z.maxs.x = msg.ReadFloat();
+		z.maxs.y = msg.ReadFloat();
+		z.maxs.z = msg.ReadFloat();
+		z.iTeam = msg.ReadByte();
+		z.bRespawn = msg.ReadByte() != 0;
+		s_Zones.AddToTail( z );
+	}
+}
+USER_MESSAGE_REGISTER( SteveNoBuild );
+
+// steve_grid_server.cpp's CSteveServerHooks::isNoBuildZone, for this client's player.
+static bool SteveClientNoBuild( C_TFPlayer *pPlayer, const steve::BlockPos &cell )
+{
+	if ( steve_ignore_nobuild.GetBool() )
+		return false;
+	if ( TFGameRules() && TFGameRules()->InSetup() && tf_attack_defend_map.GetBool() && pPlayer->GetTeamNumber() == TF_TEAM_BLUE )
+		return true;
+	const Vector c = SteveCellCenter( cell );
+	for ( int i = 0; i < s_Zones.Count(); ++i )
+	{
+		const SteveZone_t &z = s_Zones[i];
+		if ( c.x < z.mins.x || c.y < z.mins.y || c.z < z.mins.z || c.x > z.maxs.x || c.y > z.maxs.y || c.z > z.maxs.z )
+			continue;
+		if ( z.bRespawn || !z.iTeam || z.iTeam == pPlayer->GetTeamNumber() )
+			return true;
+	}
+	return false;
+}
+
 class CSteveClientPlacement : public steve::PlacementWorld
 {
 public:
 	explicit CSteveClientPlacement( C_TFPlayer *pPlayer ) : m_pPlayer( pPlayer ) {}
 	virtual bool isPlayerInside( const steve::AABB &box ) const OVERRIDE { return Steve_PlayerInBox( box ); }
-	virtual bool isNoBuildZone( const steve::BlockPos & ) const OVERRIDE { return false; }
+	virtual bool isNoBuildZone( const steve::BlockPos &cell ) const OVERRIDE { return SteveClientNoBuild( m_pPlayer, cell ); }
 	virtual bool intersectsWorldGeometry( const steve::AABB &box ) const OVERRIDE { return Steve_IntersectsWorldGeometry( box ); }
 	virtual bool worldSupportsFloor( const steve::BlockPos &cell ) const OVERRIDE { return Steve_WorldSupportsFloor( cell ); }
 	virtual bool worldSupportsWall( const steve::BlockPos &wallCell, steve::Direction face ) const OVERRIDE { return Steve_WorldSupportsWall( wallCell, face ); }
@@ -1807,14 +1872,15 @@ static void SteveCellOutline( const steve::BlockPos &cell, const steve::Quad &tm
 	}
 }
 
-// The cell (and the state that goes in) a right click would place the held block in right now, as far as the
-// client can tell: the server's checks through the shared helpers, except no-build zones. False for anything
-// that isn't a placed block, and for aiming at a rail, which a right click rides instead.
-static bool SteveClientPlacement( C_TFPlayer *pPlayer, steve::DyeColor color, steve::BlockPos &cell, steve::BlockState &state )
+// What a right click would do with the held block right now, as far as the client can tell: the server's checks through
+// the shared helpers (with the no-build zones the server sent). -1 for anything that isn't a placed block, and for
+// aiming at a rail, which a right click rides instead; otherwise the steve::PlaceResult, and, if Placed, the cell
+// (and the state that goes in). *pbSilent is set when the server wouldn't say anything about a refusal.
+static int SteveClientPlacement( C_TFPlayer *pPlayer, steve::DyeColor color, steve::BlockPos &cell, steve::BlockState &state, bool *pbSilent = NULL )
 {
 	C_SteveGrid *pGrid = C_SteveGrid::Get();
 	if ( !pGrid )
-		return false;
+		return -1;
 	steve::BlockType type;
 	steve::RailSlope slope = steve::RailSlope::Flat;
 	switch ( SteveHeldItem() )
@@ -1829,18 +1895,18 @@ static bool SteveClientPlacement( C_TFPlayer *pPlayer, steve::DyeColor color, st
 	case steve::HeldItem::Ladder: type = steve::BlockType::Ladder; break;
 	case steve::HeldItem::RailUp: type = steve::BlockType::Rail; slope = steve::RailSlope::Up; break;
 	case steve::HeldItem::RailDown: type = steve::BlockType::Rail; slope = steve::RailSlope::Down; break;
-	default: return false;
+	default: return -1;
 	}
 	// Right-clicking a rail with anything but rails rides it (steve_weapons_server.cpp), so nothing is placed.
 	steve::PlacementHit aim;
 	if ( type != steve::BlockType::Rail && !( pPlayer->m_nButtons & IN_DUCK ) && Steve_PointedAt( pPlayer, aim ) &&
 		 aim.layer == steve::PlacementHit::Layer::Grid && pGrid->Grid().getBlockState( aim.gridPos ).isRail() )
-		return false;
+		return -1;
 
 	state = steve::stateForPlacement( type, color );
 	CSteveClientPlacement world( pPlayer );
 	steve::PlacementHit used;
-	return Steve_FindPlacement( world, pPlayer, state, used, &cell, NULL, slope, &state ) == steve::PlaceResult::Placed;
+	return (int)Steve_FindPlacement( world, pPlayer, state, used, &cell, pbSilent, slope, &state );
 }
 
 int C_StevePlaceGhost::DrawModel( int flags )
@@ -1851,7 +1917,7 @@ int C_StevePlaceGhost::DrawModel( int flags )
 		return 0;
 	steve::BlockState state;
 	steve::BlockPos cell;
-	if ( !SteveClientPlacement( pPlayer, steve::DyeColor::White, cell, state ) )
+	if ( SteveClientPlacement( pPlayer, steve::DyeColor::White, cell, state ) != (int)steve::PlaceResult::Placed )
 		return 0;
 
 	std::vector< steve::Quad > block;
@@ -2012,10 +2078,18 @@ static void SteveClientPlace( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClie
 {
 	steve::BlockPos cell;
 	steve::BlockState state;
-	if ( SteveClientPlacement( pPlayer, SteveTeamColor( pPlayer->GetTeamNumber() ), cell, state ) )
+	bool bSilent = false;
+	const int iResult = SteveClientPlacement( pPlayer, SteveTeamColor( pPlayer->GetTeamNumber() ), cell, state, &bSilent );
+	if ( iResult == (int)steve::PlaceResult::Placed )
 	{
 		pGrid->PredictBlock( cell, state );
 		SteveClientSound( SteveBlockPlaceSound( state ), SteveCellCenter( cell ) );
+	}
+	else if ( iResult > (int)steve::PlaceResult::Placed && !bSilent && iResult != (int)steve::PlaceResult::CannotAfford && prediction->IsFirstTimePredicted() )
+	{
+		// The refusal the server will make (a no-build zone, an occupied cell, a player in the way): heard at once, and the
+		// server leaves him out of it. Metal it can't be sure of: the networked count lags his own placements.
+		SteveClientDeny();
 	}
 	c.flNextPlace = gpGlobals->curtime + 0.1f;	// as the server's repeat
 }

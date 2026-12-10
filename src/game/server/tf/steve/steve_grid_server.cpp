@@ -53,7 +53,7 @@ ConVar steve_tnt_knockback_scale( "steve_tnt_knockback_scale", "0.5", FCVAR_NOTI
 ConVar steve_block_damage_scale( "steve_block_damage_scale", "1", FCVAR_NOTIFY, "Scale on TF damage dealt to blocks." );
 ConVar steve_fire_burn_time( "steve_fire_burn_time", "3", FCVAR_NOTIFY, "Afterburn seconds from standing in Steve's fire (shorter than a Pyro's)." );
 ConVar steve_flame_range( "steve_flame_range", "5.5", FCVAR_NOTIFY, "Blocks a flamethrower reaches to light wool and TNT." );
-ConVar steve_ignore_nobuild( "steve_ignore_nobuild", "0", FCVAR_CHEAT, "Testing: allow building in no-build zones and respawn rooms." );
+extern ConVar steve_ignore_nobuild;	// steve_grid.cpp: shared
 ConVar steve_enemy_ignites_tnt( "steve_enemy_ignites_tnt", "0", FCVAR_NOTIFY, "1: enemy damage lights TNT. 0: enemies break it quietly, like stickies." );
 
 // The attacking team (BLUE in attack/defend and payload, the same convention the TF bots use) can't
@@ -586,8 +586,61 @@ static void SteveSyncPump( const steve::BlockGrid &grid )
 	}
 }
 
+// The no-build zones and respawn rooms that are active now, sent to every Crafter's client when they change, and to a
+// joining one with the blocks (the "SteveNoBuild" message, c_steve_grid.cpp).
+static CUtlVector< SteveZone_t > s_SentZones;
+static float s_flNextZoneCheck;
+
+static void SteveSendZones( IRecipientFilter &filter )
+{
+	const int kPerMessage = 8;
+	for ( int off = 0; off == 0 || off < s_SentZones.Count(); off += kPerMessage )
+	{
+		const int n = MIN( s_SentZones.Count() - off, kPerMessage );
+		UserMessageBegin( filter, "SteveNoBuild" );
+			WRITE_BYTE( off == 0 );	// the first message starts a new list
+			WRITE_BYTE( MAX( n, 0 ) );
+			for ( int i = 0; i < n; ++i )
+			{
+				const SteveZone_t &z = s_SentZones[off + i];
+				WRITE_FLOAT( z.mins.x );
+				WRITE_FLOAT( z.mins.y );
+				WRITE_FLOAT( z.mins.z );
+				WRITE_FLOAT( z.maxs.x );
+				WRITE_FLOAT( z.maxs.y );
+				WRITE_FLOAT( z.maxs.z );
+				WRITE_BYTE( z.iTeam );
+				WRITE_BYTE( z.bRespawn );
+			}
+		MessageEnd();
+	}
+}
+
+static void SteveCheckZones()
+{
+	if ( gpGlobals->curtime < s_flNextZoneCheck )
+		return;
+	s_flNextZoneCheck = gpGlobals->curtime + 0.5f;
+	CUtlVector< SteveZone_t > zones;
+	Steve_CollectNoBuildZones( zones );
+	bool bSame = zones.Count() == s_SentZones.Count();
+	for ( int i = 0; i < zones.Count() && bSame; ++i )
+		bSame = zones[i] == s_SentZones[i];
+	if ( bSame )
+		return;
+	s_SentZones = zones;
+	CReliableBroadcastRecipientFilter filter;
+	SteveSendZones( filter );
+}
+
 void CSteveGrid::SendFullSync( CBasePlayer *pPlayer )
 {
+	{
+		Steve_CollectNoBuildZones( s_SentZones );
+		CSingleUserRecipientFilter filter( pPlayer );
+		filter.MakeReliable();
+		SteveSendZones( filter );
+	}
 	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
 	SteveSend( filter, steve::net::encodeClear() );
@@ -600,6 +653,7 @@ void CSteveGrid::SendFullSync( CBasePlayer *pPlayer )
 
 void CSteveGrid::Flush()
 {
+	SteveCheckZones();
 	CReliableBroadcastRecipientFilter filter;
 	const std::vector< steve::BlockChange > changes = Grid().takeChanges();
 	if ( !changes.empty() )
@@ -1034,7 +1088,14 @@ bool SteveServer_Place( CTFPlayer *pPlayer, const char *pszType )
 			return false;
 		static const char *s_Reasons[] = { "placed", "that cell is occupied", "a player is in the way", "this is a no-build zone",
 										   "that rail would be inside the map", "nothing solid to hang it on", "not enough metal" };
-		SteveServer_Deny( pPlayer );
+		// His client plays the refusal itself when it sees it coming (c_steve_grid.cpp SteveClientPlace), so it leaves him
+		// out of it, except for metal, which his client can't be sure of.
+		{
+			CSingleUserRecipientFilter filter( pPlayer );
+			if ( result != steve::PlaceResult::CannotAfford )
+				filter.UsePredictionRules();
+			CBaseEntity::EmitSound( filter, pPlayer->entindex(), "Player.DenyWeaponSelection" );
+		}
 		DevMsg( "steve_place %s: %s\n", pszType, s_Reasons[ (int)result ] );
 		return false;
 	}
@@ -1256,6 +1317,8 @@ public:
 		memset( s_flLastAirblastTime, 0, sizeof( s_flLastAirblastTime ) );
 		memset( s_flNextSyncRequest, 0, sizeof( s_flNextSyncRequest ) );
 		s_flNextSyncSend = 0.0f;
+		s_SentZones.RemoveAll();
+		s_flNextZoneCheck = 0.0f;
 		for ( int i = 0; i < ARRAYSIZE( s_SteveSounds ); ++i )
 			if ( soundemitterbase->GetSoundIndex( s_SteveSounds[i] ) != -1 )
 				CBaseEntity::PrecacheScriptSound( s_SteveSounds[i] );
