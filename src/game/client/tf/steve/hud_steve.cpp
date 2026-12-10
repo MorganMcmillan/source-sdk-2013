@@ -46,6 +46,9 @@
 #include "tier0/memdbgon.h"
 
 ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotbar and hearts." );
+ConVar steve_egg_quick( "steve_egg_quick", "0", FCVAR_ARCHIVE, "1: pressing a mob's number on the Spawn Egg Chicken's menu places that mob at once, without the see-through preview." );
+// When the quick placement's right click goes down and up (a moment after the pick, so the server has it first).
+static float s_flEggQuickDown = 0.0f, s_flEggQuickUp = 0.0f;
 ConVar steve_hud_score( "steve_hud_score", "-1", FCVAR_CHEAT, "Show this number instead of the round score on the experience bar (-1 = the real score)." );
 ConVar steve_selected_slot( "steve_selected_slot", "0", FCVAR_ARCHIVE, "Selected hotbar slot (0-5)." );
 extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cost_ladder, steve_crit_airtime;
@@ -307,6 +310,8 @@ CON_COMMAND( steve_egg_choose, "steve_egg_choose <mob>: the mob the held Spawn E
 	}
 	s_iEggPick = s_iEggLast = iMob;
 	engine->ClientCmd( VarArgs( "steve_egg_pick %d\n", iMob ) );
+	if ( steve_egg_quick.GetBool() )
+		s_flEggQuickDown = gpGlobals->curtime + 0.1f;
 }
 
 // Back to the weapon held before the Spawn Egg Chicken, as the Engineer's PDA goes back to his last one. The server sends it
@@ -1327,6 +1332,22 @@ public:
 			engine->ClientCmd_Unrestricted( "-attack2\n" );
 		}
 		m_bWasLive = bLive;
+		// steve_egg_quick: the right click that places the mob just picked, then lets go of it.
+		if ( s_flEggQuickDown > 0.0f && gpGlobals->curtime >= s_flEggQuickDown )
+		{
+			s_flEggQuickDown = 0.0f;
+			if ( bLive && s_iEggPick >= 0 )
+			{
+				s_flSteveSwingStart = gpGlobals->curtime;
+				engine->ClientCmd_Unrestricted( "+attack2\n" );
+				s_flEggQuickUp = gpGlobals->curtime + 0.1f;
+			}
+		}
+		if ( s_flEggQuickUp > 0.0f && gpGlobals->curtime >= s_flEggQuickUp )
+		{
+			s_flEggQuickUp = 0.0f;
+			engine->ClientCmd_Unrestricted( "-attack2\n" );
+		}
 	}
 private:
 	bool m_bWasLive;
