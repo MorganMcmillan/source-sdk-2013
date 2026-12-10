@@ -86,7 +86,9 @@ bool CTFTips::Init()
 			}
 		}
 
-		m_bInited = true;
+		// CTFTips can Init before CSteveLocalization loads mod_tf_english.txt, which would cache a Crafter count of 0
+		// forever; stay uninited until the Crafter's tips are found so the next lazy Init() recounts.
+		m_bInited = m_iTipCount[TF_CLASS_STEVE] > 0;
 	}
 
 	return true;
