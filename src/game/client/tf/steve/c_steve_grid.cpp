@@ -3335,100 +3335,16 @@ void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam )
 }
 
 //-----------------------------------------------------------------------------
-// The goat horn's Target marker (steve_mob_server.cpp GetCommandWalkTo): a team-coloured disc 2.5 blocks across with a raised
-// rim (mobs stop at its edge), and a beige arrow bobbing over it. Modelled in Blender (steve_horn_marker_mesh.h) because TF2's
-// own circle is tiny and its arrows are map scenery. Only the owner sees it, and only while the horn is held
-// (SteveHornMarkerPoint); the mobs' commands are server-side.
+// The goat horn's Target marker (steve_mob_server.cpp GetCommandWalkTo): TF2's own capture point sign, whose icon is a ">"
+// pointing right in its texture, turned so the icon points down at the spot, and to face him. Its red and blue skins are the
+// teams'. Only the owner sees it, and only while the horn is held (SteveHornMarkerPoint); the mobs' commands are server-side.
 //-----------------------------------------------------------------------------
 bool SteveHornMarkerPoint( Vector &vecAt );	// hud_steve.cpp
-
-#include "steve_horn_marker_mesh.h"
-
-class C_SteveHornMarkerEnt : public C_BaseEntity
-{
-public:
-	DECLARE_CLASS( C_SteveHornMarkerEnt, C_BaseEntity );
-
-	C_SteveHornMarkerEnt() : m_iTeam( 0 ) {}
-	void SetTeam( int iTeam ) { m_iTeam = iTeam; }
-	virtual bool ShouldDraw() OVERRIDE { return true; }
-	virtual RenderGroup_t GetRenderGroup() OVERRIDE { return RENDER_GROUP_TRANSLUCENT_ENTITY; }
-	virtual ShadowType_t ShadowCastType() OVERRIDE { return SHADOWS_NONE; }
-	virtual void GetRenderBounds( Vector &mins, Vector &maxs ) OVERRIDE
-	{
-		const float r = 1.25f * STEVE_BLOCK_HU;
-		mins.Init( -r, -r, 0.0f );
-		maxs.Init( r, r, 2.5f * STEVE_BLOCK_HU );
-	}
-
-	virtual int DrawModel( int flags ) OVERRIDE
-	{
-		if ( !( flags & STUDIO_RENDER ) && !( flags & STUDIO_TRANSPARENCY ) )
-			return 0;
-		static IMaterial *s_pSolid = SteveHornMaterial();
-		if ( !s_pSolid )
-			return 0;
-		const bool bBlue = m_iTeam == TF_TEAM_BLUE;
-		const Vector team = bBlue ? Vector( 90, 140, 255 ) : Vector( 255, 70, 50 );
-		const Vector beige( 230, 214, 170 );
-		CMatRenderContextPtr pRenderContext( materials );
-		pRenderContext->Bind( s_pSolid );
-		const Vector vecAt = GetAbsOrigin();
-		// The arrow turns and bobs over the disc.
-		const float flYaw = gpGlobals->curtime * 1.5f;
-		const float flBob = 0.15f * sinf( gpGlobals->curtime * 3.0f );
-		DrawPart( s_HornDisc, ARRAYSIZE( s_HornDisc ), vecAt, team * 0.7f, 0.0f, 0.0f );
-		DrawPart( s_HornRim, ARRAYSIZE( s_HornRim ), vecAt, team, 0.0f, 0.0f );
-		DrawPart( s_HornArrow, ARRAYSIZE( s_HornArrow ), vecAt, beige, flYaw, flBob );
-		return 1;
-	}
-
-private:
-	// Triangles of the Blender model (steve_horn_marker_mesh.h; 1.0 = a block), lit by a fixed light, spun about Z by flYaw and
-	// lifted by flLift blocks.
-	static void DrawPart( const SteveHornVert_t *pVerts, int nVerts, const Vector &vecAt, const Vector &color, float flYaw, float flLift )
-	{
-		static const Vector s_Light = Vector( 0.35f, 0.25f, 0.9f ) / sqrtf( 0.35f * 0.35f + 0.25f * 0.25f + 0.9f * 0.9f );
-		const float cs = cosf( flYaw ), sn = sinf( flYaw );
-		CMatRenderContextPtr pRenderContext( materials );
-		IMesh *pMesh = pRenderContext->GetDynamicMesh();
-		CMeshBuilder mb;
-		mb.Begin( pMesh, MATERIAL_TRIANGLES, nVerts / 3 );
-		for ( int i = 0; i < nVerts; ++i )
-		{
-			const SteveHornVert_t &v = pVerts[i];
-			const Vector n( v.nx * cs - v.ny * sn, v.nx * sn + v.ny * cs, v.nz );
-			const float flShade = 0.55f + 0.45f * MAX( 0.0f, n.Dot( s_Light ) );
-			const Vector p( v.x * cs - v.y * sn, v.x * sn + v.y * cs, v.z + flLift );
-			mb.Position3fv( ( vecAt + p * STEVE_BLOCK_HU ).Base() );
-			mb.Color4ub( (byte)( color.x * flShade ), (byte)( color.y * flShade ), (byte)( color.z * flShade ), 255 );
-			mb.TexCoord2f( 0, 0, 0 );
-			mb.AdvanceVertex();
-		}
-		mb.End();
-		pMesh->Draw();
-	}
-
-	// An unlit opaque material, tinted by vertex colour.
-	static IMaterial *SteveHornMaterial()
-	{
-		KeyValues *pKV = new KeyValues( "UnlitGeneric" );
-		pKV->SetString( "$basetexture", "vgui/white" );
-		pKV->SetInt( "$vertexcolor", 1 );
-		pKV->SetInt( "$nocull", 1 );
-		IMaterial *pMaterial = materials->CreateMaterial( "steve_horn_solid", pKV );
-		if ( pMaterial )
-			pMaterial->IncrementReferenceCount();
-		return pMaterial;
-	}
-
-	int m_iTeam;
-};
 
 class CSteveHornMarker : public CAutoGameSystemPerFrame
 {
 public:
-	CSteveHornMarker() : CAutoGameSystemPerFrame( "CSteveHornMarker" ), m_pMarker( NULL ) {}
+	CSteveHornMarker() : CAutoGameSystemPerFrame( "CSteveHornMarker" ), m_pSign( NULL ) {}
 
 	virtual void LevelShutdownPreEntity() OVERRIDE { Clear(); }
 	virtual void Shutdown() OVERRIDE { Clear(); }
@@ -3442,30 +3358,40 @@ public:
 			Clear();	// no Steve, the horn isn't held, or the mobs aren't on Target
 			return;
 		}
-		if ( !m_pMarker )
+		if ( !m_pSign )
 		{
-			m_pMarker = new C_SteveHornMarkerEnt;
-			if ( !m_pMarker->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+			m_pSign = new C_BaseAnimating;
+			if ( !m_pSign->InitializeAsClientEntity( "models/props_hydro/cap_point_arrow.mdl", RENDER_GROUP_OPAQUE_ENTITY ) )
 			{
-				m_pMarker->Release();
-				m_pMarker = NULL;
+				m_pSign->Release();
+				m_pSign = NULL;
 				return;
 			}
+			m_pSign->SetModelScale( 0.5f );
 		}
-		m_pMarker->SetTeam( pPlayer->GetTeamNumber() );
-		m_pMarker->SetAbsOrigin( vecAt );
-		if ( m_pMarker->RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
-			ClientLeafSystem()->RenderableChanged( m_pMarker->RenderHandle() );
+		m_pSign->m_nSkin = pPlayer->GetTeamNumber() == TF_TEAM_BLUE ? 1 : 0;
+
+		// The model's +X is its front and its texture's arrow points along its +Y (left), so with +Y turned to straight down the
+		// sign's up is sideways. Its front faces him, level.
+		Vector vecFront = MainViewOrigin() - vecAt;
+		vecFront.z = 0.0f;
+		if ( vecFront.NormalizeInPlace() < 1.0f )
+			vecFront.Init( 1, 0, 0 );
+		QAngle angles;
+		VectorAngles( vecFront, Vector( -vecFront.y, vecFront.x, 0 ), angles );
+		m_pSign->SetAbsAngles( angles );
+		// It hangs over the spot, bobbing a little.
+		m_pSign->SetAbsOrigin( vecAt + Vector( 0, 0, 0.9f * STEVE_BLOCK_HU + 0.1f * STEVE_BLOCK_HU * sinf( gpGlobals->curtime * 3.0f ) ) );
 	}
 
 private:
 	void Clear()
 	{
-		if ( m_pMarker )
-			m_pMarker->Release();
-		m_pMarker = NULL;
+		if ( m_pSign )
+			m_pSign->Release();
+		m_pSign = NULL;
 	}
 
-	C_SteveHornMarkerEnt *m_pMarker;
+	C_BaseAnimating *m_pSign;
 };
 static CSteveHornMarker s_SteveHornMarker;
