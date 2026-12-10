@@ -215,10 +215,70 @@ static bool SteveEggMenuOpen( C_TFPlayer *pPlayer )
 		&& s_iEggPick < 0 && gpGlobals->curtime >= s_flEggMenuAt;
 }
 
-// The goat horn is in hand: its four modes are the menu, and 1-4 toot them (steve_horn).
-static bool SteveHornMenuOpen( C_TFPlayer *pPlayer )
+// The goat horn is in hand: its four modes are the menu, and 1-4 toot them (steve_horn_toot). Target first has him
+// aim (the marker follows the crosshair); a right click sends it, a left click goes back to the menu.
+static bool s_bHornAiming = false;
+
+static bool SteveHornHeld( C_TFPlayer *pPlayer )
 {
 	return pPlayer && pPlayer->IsAlive() && !SteveMedieval() && SteveHeldItem() == steve::HeldItem::GoatHorn;
+}
+
+static bool SteveHornMenuOpen( C_TFPlayer *pPlayer )
+{
+	return SteveHornHeld( pPlayer ) && !s_bHornAiming;
+}
+
+// Where the crosshair meets the world, 4 units off the surface (the spot Target sends mobs to). False at the sky.
+static bool SteveHornTrace( C_TFPlayer *pPlayer, Vector &vecAt )
+{
+	Vector vecFwd;
+	AngleVectors( pPlayer->EyeAngles(), &vecFwd );
+	trace_t tr;
+	CTraceFilterSimple filter( pPlayer, COLLISION_GROUP_NONE );
+	UTIL_TraceLine( pPlayer->EyePosition(), pPlayer->EyePosition() + vecFwd * 8192.0f, MASK_SOLID, &filter, &tr );
+	if ( tr.fraction >= 1.0f )
+		return false;
+	vecAt = tr.endpos + tr.plane.normal * 4.0f;
+	return true;
+}
+
+// For the Target marker (c_steve_grid.cpp): where it would go now, while he's aiming.
+bool SteveHornAimPoint( Vector &vecAt )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	return s_bHornAiming && SteveHornHeld( pPlayer ) && SteveHornTrace( pPlayer, vecAt );
+}
+
+// Mode 0 attack, 1 target, 2 stop, 3 return. Target aims first unless bNow, which sends the spot he's aiming at.
+static void SteveHornChoose( int iMode, bool bNow )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	if ( !SteveHornHeld( pPlayer ) || iMode < 0 || iMode > 3 )
+		return;
+	if ( pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN ) > 0.0f )
+	{
+		pPlayer->EmitSound( "Player.DenyWeaponSelection" );	// the horn is still cooling down
+		return;
+	}
+	if ( iMode == 1 && !bNow )
+	{
+		s_bHornAiming = true;
+		return;
+	}
+	Vector vecAt;
+	if ( iMode == 1 )
+	{
+		if ( !SteveHornTrace( pPlayer, vecAt ) )
+		{
+			pPlayer->EmitSound( "Player.DenyWeaponSelection" );	// aiming at the sky
+			return;
+		}
+		engine->ClientCmd( VarArgs( "steve_horn_toot 1 %f %f %f\n", vecAt.x, vecAt.y, vecAt.z ) );
+	}
+	else
+		engine->ClientCmd( VarArgs( "steve_horn_toot %d\n", iMode ) );
+	s_bHornAiming = false;
 }
 
 static bool SteveItemIsDrawn( steve::HeldItem item )
@@ -279,6 +339,7 @@ static void SteveSelectHotbarSlot( int iSlot )
 	steve_selected_slot.SetValue( iSlot );
 	s_iEggPick = -1;	// the chicken's menu is up again whenever it is picked
 	s_flEggMenuAt = 0.0f;
+	s_bHornAiming = false;
 	s_flSteveDrawStart = -1.0f;
 	engine->ClientCmd( VarArgs( "steve_select %d\n", steve_selected_slot.GetInt() + 1 ) );
 
@@ -349,9 +410,29 @@ CON_COMMAND( steve_egg, "steve_egg <zombie|skeleton|wither_skeleton|creeper|vind
 	SteveEggChoose( iMob, args.ArgC() > 2 ? atoi( args.Arg( 2 ) ) : -1 );
 }
 
-// Back to the weapon held before the Spawn Egg Chicken, as the Engineer's PDA goes back to his last one. The server sends it
-// once a mob is placed (steve_weapons_server.cpp SteveEggUse).
-CON_COMMAND_F( steve_egg_done, "Go back to the weapon held before the Spawn Egg Chicken.", FCVAR_HIDDEN | FCVAR_SERVER_CAN_EXECUTE )
+// For binds, like steve_egg: works from any weapon, and goes back to it after the toot.
+CON_COMMAND( steve_horn, "steve_horn <attack|target|stop|return> [0|1]: toot the Goat Horn. Target shows its marker first (right-click sends it, left-click goes back); with a trailing 1 it sends the spot you're aiming at at once." )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || SteveMedieval() || args.ArgC() < 2 )
+		return;
+	static const char *const s_pszModes[] = { "attack", "target", "stop", "return" };
+	int iMode = -1;
+	for ( int i = 0; i < 4; ++i )
+		if ( FStrEq( args.Arg( 1 ), s_pszModes[i] ) )
+			iMode = i;
+	if ( iMode < 0 )
+	{
+		Msg( "steve_horn: %s isn't a mode (attack, target, stop, return)\n", args.Arg( 1 ) );
+		return;
+	}
+	SteveSelectHotbarSlot( STEVE_HOTBAR_HORN );
+	SteveHornChoose( iMode, args.ArgC() > 2 && atoi( args.Arg( 2 ) ) != 0 );
+}
+
+// Back to the weapon held before the Spawn Egg Chicken or the Goat Horn, as the Engineer's PDA goes back to his last one. The
+// server sends it once a mob is placed or the horn is blown (steve_weapons_server.cpp SteveEggUse, steve_horn_toot).
+CON_COMMAND_F( steve_egg_done, "Go back to the weapon held before the Spawn Egg Chicken or the Goat Horn.", FCVAR_HIDDEN | FCVAR_SERVER_CAN_EXECUTE )
 {
 	SteveSelectHotbarSlot( s_iPrevSlot );
 }
@@ -642,6 +723,11 @@ public:
 			DrawEggMenu( pPlayer, scale, w, h );
 		else if ( SteveHornMenuOpen( pPlayer ) )
 			DrawHornMenu( pPlayer, scale, w, h );
+		else if ( s_bHornAiming && SteveHornHeld( pPlayer ) && !SteveHudMinMode() )
+		{
+			const char *pszHint = "Right-click to send, left-click to go back";
+			DrawMcText( pszHint, w / 2 - TextWidth( pszHint ) / 2, h / 2 + 40, 0xAAAAAA, 255, scale, true );
+		}
 
 		// Hotbar
 		int iLayout[STEVE_HOTBAR_COUNT];
@@ -676,6 +762,8 @@ public:
 			// ItemRenderer.renderGuiItemDecorations: the item cooldown (pearls, the rod, fire charges, spawn eggs).
 			if ( s < 3 && !steve::isMeleeHeld( item ) )	// a melee item's recharge is the crosshair's indicator
 				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( s ) );
+			if ( item == steve::HeldItem::GoatHorn )
+				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN ) );
 			// ItemRenderer.renderGuiItemDecorations: count at the bottom right, with a shadow.
 			// The bow, crossbow, ender pearls and fireballs carry their own ammo; the sword and rod have no count;
 			// the rest is bought with metal.
@@ -1344,12 +1432,7 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 		if ( SteveHornMenuOpen( pPlayer ) && keynum <= KEY_4 )
 		{
 			if ( down )
-			{
-				if ( pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN ) > 0.0f )
-					pPlayer->EmitSound( "Player.DenyWeaponSelection" );	// the horn is still cooling down
-				else
-					engine->ClientCmd( VarArgs( "steve_horn %d\n", (int)( keynum - KEY_1 ) ) );
-			}
+				SteveHornChoose( (int)( keynum - KEY_1 ), false );
 			return true;
 		}
 		// 1-9 are the hotbar.
@@ -1375,7 +1458,17 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 	// Minecraft's controls: left click breaks blocks (or swings the sword), right click places or uses.
 	if ( keynum == MOUSE_LEFT && down && SteveHeldItem() == steve::HeldItem::GoatHorn )
 	{
-		SteveSelectHotbarSlot( s_iPrevSlot );	// like the egg's menu: a left click backs out
+		// Like the egg's menu: aiming goes back to the menu first, and from the menu a left click backs out.
+		if ( s_bHornAiming )
+			s_bHornAiming = false;
+		else
+			SteveSelectHotbarSlot( s_iPrevSlot );
+		return true;
+	}
+	if ( keynum == MOUSE_RIGHT && SteveHeldItem() == steve::HeldItem::GoatHorn && s_bHornAiming )
+	{
+		if ( down )
+			SteveHornChoose( 1, true );	// send the mobs to the marker
 		return true;
 	}
 	if ( keynum == MOUSE_LEFT && down && SteveHeldItem() == steve::HeldItem::SpawnEggChicken )

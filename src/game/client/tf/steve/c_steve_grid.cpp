@@ -3339,6 +3339,8 @@ void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam )
 // the teleporter's team-coloured ground circle sits on the spot with the capture point's arrow floating over it.
 // Only the owner sees it; the mobs' commands are server-side.
 //-----------------------------------------------------------------------------
+bool SteveHornAimPoint( Vector &vecAt );	// hud_steve.cpp
+
 class CSteveHornMarker : public CAutoGameSystemPerFrame
 {
 public:
@@ -3350,26 +3352,29 @@ public:
 	virtual void Update( float frametime ) OVERRIDE
 	{
 		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
-		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || pPlayer->GetSteveHornMode() != 1 )
+		Vector vecAt;
+		// While he aims a Target, it follows his crosshair; once sent, it stays on the spot the mobs were sent to.
+		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
 		{
 			Clear();
 			return;
 		}
-		const Vector &vecAt = pPlayer->GetSteveHornTarget();
+		if ( !SteveHornAimPoint( vecAt ) )
+		{
+			if ( pPlayer->GetSteveHornMode() != 1 )
+			{
+				Clear();
+				return;
+			}
+			vecAt = pPlayer->GetSteveHornTarget();
+		}
 		const int iTeam = pPlayer->GetTeamNumber();
-		if ( !m_pCircle.IsValid() || !m_pArrow || vecAt != m_vecAt || iTeam != m_iTeam )
+		if ( !m_pCircle.IsValid() || !m_pArrow || iTeam != m_iTeam )
 		{
 			Clear();
-			m_vecAt = vecAt;
 			m_iTeam = iTeam;
 			m_pCircle = CNewParticleEffect::Create( NULL, iTeam == TF_TEAM_BLUE ? "teleporter_arms_circle_blue" : "teleporter_arms_circle_red" );
-			if ( m_pCircle.IsValid() )
-			{
-				m_pCircle->SetSortOrigin( m_vecAt );
-				m_pCircle->SetControlPoint( 0, m_vecAt );
-			}
 			m_pArrow = new C_BaseAnimating;
-			m_pArrow->PrecacheModel( "models/props_hydro/cap_point_arrow.mdl" );
 			if ( !m_pArrow->InitializeAsClientEntity( "models/props_hydro/cap_point_arrow.mdl", RENDER_GROUP_OPAQUE_ENTITY ) )
 			{
 				m_pArrow->Release();
@@ -3379,6 +3384,15 @@ public:
 			{
 				m_pArrow->SetModelScale( 0.4f );
 				m_pArrow->m_nSkin = iTeam == TF_TEAM_BLUE ? 1 : 0;	// the model has a red and a blue skin
+			}
+		}
+		if ( vecAt != m_vecAt )
+		{
+			m_vecAt = vecAt;
+			if ( m_pCircle.IsValid() )
+			{
+				m_pCircle->SetSortOrigin( m_vecAt );
+				m_pCircle->SetControlPoint( 0, m_vecAt );
 			}
 		}
 		if ( m_pArrow )

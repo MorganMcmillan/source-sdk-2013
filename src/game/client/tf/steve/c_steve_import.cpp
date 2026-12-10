@@ -46,10 +46,21 @@ static const char *s_pszRelaunch = "minecraft_import/relaunch.txt";
 // own profile is a Wine prefix, so players point this at the real folder.
 static ConVar steve_minecraft_dir( "steve_minecraft_dir", "", FCVAR_ARCHIVE, "Folder holding Minecraft's versions/ (the .minecraft folder) for the first-run importer. Empty: the default." );
 
+// An import from before the goat horn has no horn sounds (and its old soundscript hides the new one), so it counts as not
+// imported: the importer opens again and fills them in.
+static bool SteveAssetsCurrent()
+{
+	CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	if ( !g_pFullFileSystem->ReadFile( "scripts/game_sounds_steve.txt", "GAME", buf ) )
+		return false;
+	buf.PutChar( '\0' );
+	return V_strstr( (const char *)buf.Base(), "Steve.item.goat_horn.sound.0" ) != NULL;
+}
+
 static bool SteveAssetsImported()
 {
-	return g_pFullFileSystem->FileExists( CFmtStr( "custom/minecraft/%s", s_pszManifest ), "MOD" ) ||
-		   g_pFullFileSystem->FileExists( s_pszManifest, "MOD" );
+	return ( g_pFullFileSystem->FileExists( CFmtStr( "custom/minecraft/%s", s_pszManifest ), "MOD" ) ||
+			 g_pFullFileSystem->FileExists( s_pszManifest, "MOD" ) ) && SteveAssetsCurrent();
 }
 
 // Reads "key value" lines out of a small text file.

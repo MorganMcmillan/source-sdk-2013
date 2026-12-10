@@ -1140,7 +1140,7 @@ CON_COMMAND(steve_select, "steve_select <1-8>: the hotbar slot the client is hol
 void SteveServer_Deny(CBasePlayer *pPlayer);
 static void StevePitchedSound(CTFPlayer *pPlayer, const char *pszSound, float flPitch, bool bPredicted);
 
-CON_COMMAND(steve_horn, "steve_horn <0-3>: toot the held goat horn: 0 attack (ponder), 1 target (admire), 2 stop (yearn), 3 return (seek).")
+CON_COMMAND(steve_horn_toot, "steve_horn_toot <0-3> [x y z]: toot the held goat horn: 0 attack (ponder), 1 target (admire, at the point the client aimed), 2 stop (yearn), 3 return (seek). The client sends it (steve_horn).")
 {
 	CTFPlayer *pPlayer = SteveWeaponPlayer();
 	if (!pPlayer || args.ArgC() < 2)
@@ -1156,18 +1156,25 @@ CON_COMMAND(steve_horn, "steve_horn <0-3>: toot the held goat horn: 0 attack (po
 	}
 	if (iMode == 1)
 	{
-		// Target: where he's aiming, taken now (the mobs obey it after the delay).
-		Vector vecFwd;
-		AngleVectors(pPlayer->EyeAngles(), &vecFwd);
-		trace_t tr;
-		CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
-		UTIL_TraceLine(pPlayer->EyePosition(), pPlayer->EyePosition() + vecFwd * 8192.0f, MASK_SOLID, &filter, &tr);
-		if (tr.fraction >= 1.0f)
+		// Target: the spot his client showed the marker at, if it's a sane point (the mobs obey it after the delay).
+		Vector vecAt(atof(args.Arg(2)), atof(args.Arg(3)), atof(args.Arg(4)));
+		if (args.ArgC() >= 5 && IsFinite(vecAt.x) && IsFinite(vecAt.y) && IsFinite(vecAt.z) && vecAt.IsValid() && vecAt.Length() < MAX_COORD_FLOAT)
+			w.vecHornPending = vecAt;
+		else
 		{
-			SteveServer_Deny(pPlayer); // aiming at the sky
-			return;
+			// Otherwise where he's aiming now.
+			Vector vecFwd;
+			AngleVectors(pPlayer->EyeAngles(), &vecFwd);
+			trace_t tr;
+			CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
+			UTIL_TraceLine(pPlayer->EyePosition(), pPlayer->EyePosition() + vecFwd * 8192.0f, MASK_SOLID, &filter, &tr);
+			if (tr.fraction >= 1.0f)
+			{
+				SteveServer_Deny(pPlayer); // aiming at the sky
+				return;
+			}
+			w.vecHornPending = tr.endpos + tr.plane.normal * 4.0f;
 		}
-		w.vecHornPending = tr.endpos + tr.plane.normal * 4.0f;
 	}
 	// The instruments in Minecraft's order: ponder 0, seek 2, admire 4, yearn 6.
 	static const char *const s_pszHorn[] = {"Steve.item.goat_horn.sound.0", "Steve.item.goat_horn.sound.4", "Steve.item.goat_horn.sound.6", "Steve.item.goat_horn.sound.2"};
@@ -1175,6 +1182,7 @@ CON_COMMAND(steve_horn, "steve_horn <0-3>: toot the held goat horn: 0 attack (po
 	w.flNextHorn = gpGlobals->curtime + steve_horn_cooldown.GetFloat();
 	w.iHornPending = iMode;
 	w.flHornApplyAt = gpGlobals->curtime + MAX(0.0f, steve_horn_delay.GetFloat());
+	engine->ClientCommand(pPlayer->edict(), "steve_egg_done\n"); // back to the weapon he had, as the egg and the Engineer's PDA do (hud_steve.cpp)
 }
 
 CON_COMMAND(steve_egg_pick, "steve_egg_pick <mob>: the mob the held Spawn Egg Chicken places next (steve::MobType), or -1 to go back to its menu.")
