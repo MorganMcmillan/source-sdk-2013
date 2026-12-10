@@ -2867,7 +2867,7 @@ class CSteveHandSystem : public CAutoGameSystemPerFrame
 {
 public:
 	CSteveHandSystem() : CAutoGameSystemPerFrame( "CSteveHandSystem" ) {}
-	// The hand and the placement preview sit at the camera, but the leaf system files a renderable
+	// The hand and the placement previews (block and mob) sit at the camera, but the leaf system files a renderable
 	// under the map leaves it was in when last told it moved, and only draws it while those leaves
 	// are visible. Without this they stay filed where the camera was at level start, and show only
 	// while looking toward that spot.
@@ -2877,6 +2877,8 @@ public:
 			ClientLeafSystem()->RenderableChanged( s_pSteveHand->RenderHandle() );
 		if ( s_pStevePlaceGhost && s_pStevePlaceGhost->RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
 			ClientLeafSystem()->RenderableChanged( s_pStevePlaceGhost->RenderHandle() );
+		if ( s_pSteveEggPreview && s_pSteveEggPreview->RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+			ClientLeafSystem()->RenderableChanged( s_pSteveEggPreview->RenderHandle() );
 	}
 	virtual bool Init() OVERRIDE
 	{
