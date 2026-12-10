@@ -1245,6 +1245,14 @@ void __MsgFunc_SteveSelfEffect( bf_read &msg )
 	e.vecB.x = msg.ReadFloat();
 	e.vecB.y = msg.ReadFloat();
 	e.vecB.z = msg.ReadFloat();
+	if ( e.kind == STEVE_EFFECT_NONE )
+	{
+		// Taken back: the shot didn't burst where the server foresaw it.
+		for ( int i = s_ClientEffects.Count() - 1; i >= 0; --i )
+			if ( s_ClientEffects[i].e.id == e.id )
+				s_ClientEffects.Remove( i );
+		return;
+	}
 	if ( e.kind == STEVE_EFFECT_MACE && !SteveSmashWasPredicted( e.id ) )
 		SteveClientMaceVisuals( (int)e.vecB.x, e.vecA );	// a smash his client didn't see coming: heard now
 	SteveAddClientEffect( e, true );
@@ -1758,13 +1766,42 @@ bool SteveDrawsFirstPersonHand()
 
 extern IMaterial *SteveSkin_Get( C_TFPlayer *pPlayer, bool &bSlim );	// c_steve_skins.cpp
 
+// ItemInHandRenderer.tick: the hand height eases toward 1 by at most 0.4 a tick, toward 0 while the item in the
+// hand differs from the one selected, and the item shown swaps once it is nearly out of sight.
+static float SteveEquipProgress( steve::HeldItem &shown, const steve::HeldItem selected )
+{
+	static float s_flHeight = 1.0f, s_flHeightPrev = 1.0f, s_flTickTime = 0.0f;
+	static steve::HeldItem s_shown = steve::HeldItem::Bow;
+	static bool s_bInit = false;
+	const float flNow = gpGlobals->curtime;
+	if ( !s_bInit || flNow - s_flTickTime > 1.0f || flNow < s_flTickTime )	// first draw, or after a respawn or pause
+	{
+		s_bInit = true;
+		s_shown = selected;
+		s_flHeight = s_flHeightPrev = 1.0f;
+		s_flTickTime = flNow;
+	}
+	while ( flNow - s_flTickTime >= STEVE_TICK_INTERVAL )
+	{
+		s_flTickTime += STEVE_TICK_INTERVAL;
+		s_flHeightPrev = s_flHeight;
+		s_flHeight += clamp( ( s_shown == selected ? 1.0f : 0.0f ) - s_flHeight, -0.4f, 0.4f );
+		if ( s_flHeight < 0.1f )
+			s_shown = selected;
+	}
+	shown = s_shown;
+	const float flPartial = ( flNow - s_flTickTime ) / STEVE_TICK_INTERVAL;
+	return 1.0f - Lerp( flPartial, s_flHeightPrev, s_flHeight );
+}
+
 int C_SteveHandEntity::DrawModel( int flags )
 {
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 	if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || C_BasePlayer::ShouldDrawLocalPlayer() )
 		return 0;
 
-	const steve::HeldItem item = SteveHeldItem();
+	steve::HeldItem item;
+	const float flEquip = SteveEquipProgress( item, SteveHeldItem() );
 	const float flSwing = SteveSwingProgress();
 
 	std::vector< steve::Quad > quads;
@@ -1772,12 +1809,12 @@ int C_SteveHandEntity::DrawModel( int flags )
 	IMaterial *pSkin = SteveSkin_Get( pPlayer, bSlim );	// your account skin on your own arm
 	// FirstPersonRenderer.renderArmWithItem draws the bare arm only when the hand is empty.
 	if ( steve_show_arm.GetBool() && !steve_show_item.GetBool() )
-		steve::appendFirstPersonArmQuads( flSwing, 0.0f, quads, bSlim );
+		steve::appendFirstPersonArmQuads( flSwing, flEquip, quads, bSlim );
 	if ( steve_show_item.GetBool() )
 	{
 		steve::HeldPose pose;
 		pose.swingProgress = flSwing;
-		pose.equipProgress = 0.0f;
+		pose.equipProgress = flEquip;
 		pose.drawTicks = ( item == steve::HeldItem::Bow || item == steve::HeldItem::Crossbow ) ? (float)SteveDrawTicks() : -1.0f;
 		pose.crossbowLoaded = item == steve::HeldItem::Crossbow && pPlayer->IsSteveCrossbowLoaded();
 		steve::appendHeldItemQuads( item, SteveTeamColor( pPlayer->GetTeamNumber() ), pose, quads );
@@ -2523,6 +2560,19 @@ static void SteveClientMine( C_TFPlayer *pPlayer, C_SteveGrid *pGrid, SteveClien
 // fall stops and the wind burst bounces him now, in this command, as the server will in its run of it. The trace is
 // against what he sees, which is what the server's lag compensation puts back, so the two mostly agree; when they don't,
 // the server's word settles it (see SteveClientApplyEffects).
+// When his last predicted melee swing was (real time), for the attack indicator; -1 when it isn't predicted.
+static double s_flSwingRealTime = -1.0;
+
+// How much of the held melee item's recharge is left (1 just swung, 0 ready), from his own predicted swing rather than
+// the server's, so the attack indicator empties the moment he swings (hud_steve.cpp DrawAttackIndicator).
+float SteveMeleeRechargeLeft( C_TFPlayer *pPlayer, int iSlot, float flRechargeTicks )
+{
+	if ( s_flSwingRealTime < 0.0 || flRechargeTicks <= 0.0f )
+		return pPlayer->GetSteveCooldownFraction( iSlot );
+	const float flLeft = 1.0f - (float)( Plat_FloatTime() - s_flSwingRealTime ) / ( flRechargeTicks * STEVE_TICK_INTERVAL );
+	return clamp( flLeft, 0.0f, 1.0f );
+}
+
 static void SteveClientMaceSwing( C_TFPlayer *pPlayer, SteveClientCmd_t &c )
 {
 	if ( SteveHotbarKind( pPlayer, SteveHeldSlot() ) != STEVE_ITEM_MACE )
@@ -2563,6 +2613,7 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 	{
 		s_SteveCmd = SteveClientCmd_t();
 		s_bSteveMining = false;
+		s_flSwingRealTime = -1.0;
 		return;
 	}
 	SteveClientCmd_t &c = s_SteveCmd;
@@ -2611,6 +2662,7 @@ static void SteveClientClicks( C_TFPlayer *pPlayer )
 		if ( bPrimary && ( !c.bPrimary || gpGlobals->curtime - c.flLastSwing >= flRecharge ) )
 		{
 			c.flLastSwing = gpGlobals->curtime;
+			s_flSwingRealTime = Plat_FloatTime();
 			SteveClientSound( "Steve.entity.player.attack.strong", pPlayer->EyePosition() );
 			SteveClientMaceSwing( pPlayer, c );
 		}
