@@ -220,6 +220,9 @@ public:
 	virtual float GetStandHullHeight(void) const OVERRIDE;
 	virtual float GetCrouchHullHeight(void) const OVERRIDE { return GetStandHullHeight(); }
 	virtual unsigned int GetSolidMask(void) const OVERRIDE { return MASK_NPCSOLID | CONTENTS_PLAYERCLIP; }
+	// IBody refuses every activity, and NextBotGroundLocomotion::Jump does nothing without ACT_JUMP: the magma cube's hops need it.
+	// shortcut: only the magma cube may jump, so the other mobs keep their tested movement (no gap jumps, and OnStuck's Jump stays a no-op).
+	virtual bool StartActivity(Activity act, unsigned int flags = 0) OVERRIDE;
 };
 
 //-----------------------------------------------------------------------------
@@ -307,7 +310,7 @@ public:
 	float GetDeathTime(void) const { return m_flDeathTime; }
 	bool ShouldRemove(void) const;
 	bool IsValidTarget(CBaseCombatCharacter *pTarget) const;
-	// The ghast only goes for targets within 4 blocks of its own height (its NearestAttackableTargetGoal).
+	// The ghast and the magma cube only go for targets within 4 blocks of their own height (their NearestAttackableTargetGoal).
 	bool IsWithinTargetHeight(CBaseEntity *pTarget) const;
 	// The wither's shield (WitherEntity.isPowered): at half health or below.
 	bool IsPowered(void) const { return GetMobType() == steve::MobType::Wither && GetHealth() <= GetMaxHealth() / 2; }
@@ -379,6 +382,7 @@ private:
 	float m_flSpeedAttr;
 	steve::MobStats m_CubeStats; // the magma cube's stats at its size (Stats())
 	int m_iJumpDelay = 0;		 // magma cube: ticks until its next hop (CubeMobMoveControl.jumpDelay)
+	int m_iCubeTurnTime = 0;	 // and until it picks a new way to hop with no target (CubeMobRandomDirectionGoal)
 	bool m_bCubeAirborne = false;
 	int m_iTeleportTime = 0; // enderman: ticks since it last teleported toward its target
 	float m_flBurnEnd = 0.0f, m_flNextBurn = 0.0f; // while it's alight: when the fire goes out, and its next 1 s damage
@@ -513,6 +517,12 @@ bool CSteveMobLocomotion::IsAreaTraversable(const CNavArea *baseArea) const
 			return false;
 	}
 	return SteveAreaBlockage(baseArea) < 0.5f;
+}
+
+bool CSteveMobBody::StartActivity(Activity act, unsigned int flags)
+{
+	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	return act == ACT_JUMP && me->GetMobType() == steve::MobType::MagmaCube;
 }
 
 float CSteveMobBody::GetHullWidth(void) const
@@ -1143,15 +1153,17 @@ bool CSteveMob::IsValidTarget(CBaseCombatCharacter *pTarget) const
 
 bool CSteveMob::IsWithinTargetHeight(CBaseEntity *pTarget) const
 {
-	if (GetMobType() != steve::MobType::Ghast)
+	// MagmaCube.addTargetingGoals: the same 4-block limit on the players it picks.
+	if (GetMobType() != steve::MobType::Ghast && GetMobType() != steve::MobType::MagmaCube)
 		return true;
 	return fabs(pTarget->GetAbsOrigin().z - GetAbsOrigin().z) <= 4.0f * STEVE_BLOCK_HU;
 }
 
-// Entity.setSecondsOnFire; the wither and wither skeleton are fireImmune.
+// Entity.setSecondsOnFire; the wither, wither skeleton and magma cube are fireImmune.
 void CSteveMob::SetBurning(CBaseEntity *pAttacker)
 {
-	if (GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither || GetMobType() == steve::MobType::Chicken)
+	if (GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither || GetMobType() == steve::MobType::Chicken ||
+		GetMobType() == steve::MobType::MagmaCube)
 		return;
 	if (GetWaterLevel() >= WL_Waist)
 		return;
@@ -1206,6 +1218,9 @@ void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 	TickBurning();
 	if (!pTarget && GetHornMode() == 2)
 		return; // goat horn "Stop"
+	// MOVEMENT_SPEED with a target or without (the enderman's SPEED_MODIFIER_ATTACKING); the ravager eases between them below.
+	if (GetMobType() != steve::MobType::Ravager)
+		m_flSpeedAttr = (pTarget ? Stats().targetSpeed : Stats().movementSpeed) * (m_bBaby ? 1.5f : 1.0f);
 	if (GetMobType() == steve::MobType::MagmaCube)
 		CubeTick();
 	// EndermanLookForPlayerGoal.tick: with its target more than 16 blocks off, it teleports toward it every 30 ticks.
@@ -1427,6 +1442,13 @@ void CSteveMob::CubeTick(void)
 	m_bCubeAirborne = !bOnGround;
 	if (!bOnGround || IsImmobile() || m_bRiding)
 		return;
+	// CubeMobRandomDirectionGoal: with no target (and no goat horn spot to go to), a new way to face every 40-100 ticks.
+	Vector vecUnused;
+	if (!GetTarget() && !GetCommandWalkTo(&vecUnused) && --m_iCubeTurnTime <= 0)
+	{
+		m_iCubeTurnTime = 40 + RandomInt(0, 59);
+		SetMinecraftYaw((float)RandomInt(0, 359));
+	}
 	if (m_iJumpDelay-- > 0)
 		return;
 	m_iJumpDelay = (RandomInt(0, 19) + 10) * 4;
@@ -1584,8 +1606,9 @@ int CSteveMob::OnTakeDamage_Alive(const CTakeDamageInfo &info)
 	// The chicken outlives its rider (and the map's kill triggers): nothing hurts it.
 	if (GetMobType() == steve::MobType::Chicken)
 		return 0;
-	// EntityType.WITHER_SKELETON and WITHER are fireImmune.
-	if ((GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither) && (info.GetDamageType() & DMG_BURN))
+	// EntityType.WITHER_SKELETON, WITHER and MAGMA_CUBE are fireImmune.
+	if ((GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither || GetMobType() == steve::MobType::MagmaCube) &&
+		(info.GetDamageType() & DMG_BURN))
 		return 0;
 
 	// Enderman.hurtServer: a projectile does nothing to it; it teleports away instead (flames aren't projectiles).
