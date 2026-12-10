@@ -64,7 +64,7 @@ static const float kSteveSwingTime = 0.3f;	// Minecraft's 6-tick swing
 static float s_flSteveDrawStart = -1.0f;
 
 // The Spawn Egg Chicken: the mob picked from its menu (steve::MobType), or -1 while the menu is up. The server keeps its own
-// copy (steve_egg_pick). s_iEggLast is the last pick, which the menu's title and frame stay on; s_iPrevSlot is the slot held
+// copy (steve_egg_pick). s_iEggLast is the last pick, which the menu's frame stays on; s_iPrevSlot is the slot held
 // before the chicken, which the chicken goes back to; the menu stays down until s_flEggMenuAt while the server confirms a placement.
 static int s_iEggPick = -1, s_iEggLast = 0, s_iPrevSlot = 0;
 static float s_flEggMenuAt = 0.0f;
@@ -823,38 +823,40 @@ private:
 	{
 		int order[ (int)steve::MobType::Count ];
 		const int n = SteveEggOrder( pPlayer, order );
-		const int kPitch = 34, W = n * kPitch + 8, H = 98;
+		const bool bCompact = SteveHudMinMode();
+		const int kPitch = 34, W = n * kPitch + 8, H = bCompact ? 50 : 84;
 		const int px = w / 2 - W / 2, py = h / 2 - H / 2 - 20;
 		const int t = m_iSwitcher;
-		// The panel: Minecraft's nine-slice, its 4 px edges and 22 px title band kept, the flat rest stretched.
-		DrawSprite( t, scale, px, py, 0, 0, 4, 22 );
-		DrawSprite( t, scale, px + W - 4, py, 121, 0, 4, 22 );
+		// The panel: the body of Minecraft's nine-slice (no title band), its 4 px edges kept and the flat rest stretched.
+		DrawSprite( t, scale, px, py, 0, 21, 4, 4 );
+		DrawSprite( t, scale, px + W - 4, py, 121, 21, 4, 4 );
 		DrawSprite( t, scale, px, py + H - 4, 0, 71, 4, 4 );
 		DrawSprite( t, scale, px + W - 4, py + H - 4, 121, 71, 4, 4 );
-		DrawTexels( t, scale, px + 4, py, 60, 0, 1, 22, 255, 255, 255, 255, false, W - 8, 22 );
+		DrawTexels( t, scale, px + 4, py, 60, 21, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
 		DrawTexels( t, scale, px + 4, py + H - 4, 60, 71, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
-		DrawTexels( t, scale, px, py + 22, 0, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 26 );
-		DrawTexels( t, scale, px + W - 4, py + 22, 121, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 26 );
-		DrawTexels( t, scale, px + 4, py + 22, 60, 40, 1, 1, 255, 255, 255, 255, false, W - 8, H - 26 );
+		DrawTexels( t, scale, px, py + 4, 0, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
+		DrawTexels( t, scale, px + W - 4, py + 4, 121, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
+		DrawTexels( t, scale, px + 4, py + 4, 60, 40, 1, 1, 255, 255, 255, 255, false, W - 8, H - 8 );
 
 		char sz[64];
-		if ( SteveMobObjectName( STEVE_MOB_OBJECTTYPE_BASE + s_iEggLast, sz, sizeof( sz ) ) )
-			DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + 6, 0xFFFFFF, 255, scale, true );
 		const int iMetal = pPlayer->GetAmmoCount( TF_AMMO_METAL );
 		for ( int k = 0; k < n; ++k )
 		{
-			const int iMob = order[k], sx = px + 8 + kPitch * k, sy = py + 25, cx = sx + 13;
+			const int iMob = order[k], sx = px + 8 + kPitch * k, sy = py + 8, cx = sx + 13;
 			DrawSprite( t, scale, sx, sy, 0, 128, 26, 26 );
 			const int iTexture = m_iItems[ (int)SteveEggItem( iMob ) ];
 			if ( iTexture != -1 )
 			{
-				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+				// Compact: no timer, the icon just dims while it cools.
+				const int iShade = bCompact && pPlayer->GetSteveCooldownFraction( 3 + iMob ) > 0.0f ? 115 : 255;
+				vgui::surface()->DrawSetColor( iShade, iShade, iShade, 255 );
 				vgui::surface()->DrawSetTexture( iTexture );
 				vgui::surface()->DrawTexturedRect( ( sx + 5 ) * scale, ( sy + 5 ) * scale, ( sx + 21 ) * scale, ( sy + 21 ) * scale );
 			}
 			DrawDurabilityBar( sx + 5, sy + 5, scale, pPlayer->GetSteveMobLowHealth( iMob ) );
 			const float flLeft = pPlayer->GetSteveCooldownFraction( 3 + iMob );
-			DrawCooldown( sx + 5, sy + 5, scale, flLeft );
+			if ( !bCompact )
+				DrawCooldown( sx + 5, sy + 5, scale, flLeft );
 			if ( iMob == s_iEggLast )
 				DrawSprite( t, scale, sx, sy, 26, 128, 26, 26 );
 			V_snprintf( sz, sizeof( sz ), "%d", k + 1 );
@@ -863,6 +865,8 @@ private:
 			const int nAlive = pPlayer->GetSteveMobCount( iMob ), nMost = SteveMobCap( iMob );
 			V_snprintf( sz, sizeof( sz ), "%d/%d", nAlive, nMost );
 			DrawMcText( sz, cx - TextWidth( sz ) / 2, sy + 29, nAlive >= nMost ? 0xFFFF55 : 0xFFFFFF, 255, scale, true );
+			if ( bCompact )
+				continue;
 			// Its cooldown's length, or its cost in metal.
 			const int iCost = SteveEggCost( iMob );
 			const float flLength = pPlayer->GetSteveCooldownLength( 3 + iMob );
@@ -895,8 +899,10 @@ private:
 			}
 			DrawMcText( sz, cx - TextWidth( sz ) / 2, sy + 51, rgb, 255, scale, true );
 		}
+		if ( bCompact )
+			return;
 		V_snprintf( sz, sizeof( sz ), "Press 1-%d, then right-click", n );
-		DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + H - 12, 0xAAAAAA, 255, scale, true );
+		DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + H - 13, 0xAAAAAA, 255, scale, true );
 	}
 
 	// ItemRenderer.renderGuiItemDecorations' cooldown over the 16x16 icon at (x, y).
