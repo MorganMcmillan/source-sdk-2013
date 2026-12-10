@@ -1333,7 +1333,7 @@ static void SteveEggUse(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		w.flNextEgg[iMob] = gpGlobals->curtime + s_pEggCooldowns[iMob]->GetFloat();
 		w.bEggCooling[iMob] = true;
 		w.iEggPick = 0;
-		engine->ClientCommand(pPlayer->edict(), "steve_egg_done\n"); // he goes back to the weapon he had (hud_steve.cpp); the server can't pick his slot
+		engine->ClientCommand(pPlayer->edict(), "steve_egg_done egg\n"); // he goes back to the weapon he had (hud_steve.cpp); the server can't pick his slot
 	}
 }
 

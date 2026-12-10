@@ -46,6 +46,7 @@
 #include "tier0/memdbgon.h"
 
 ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotbar and hearts." );
+ConVar steve_egg_stay( "steve_egg_stay", "0", FCVAR_ARCHIVE, "1: after placing a mob, stay on the Spawn Egg Chicken's menu instead of going back to the weapon you had." );
 ConVar steve_egg_quick( "steve_egg_quick", "0", FCVAR_ARCHIVE, "1: pressing a mob's number on the Spawn Egg Chicken's menu places that mob at once, without the see-through preview." );
 // When the quick placement's right click goes down and up (a moment after the pick, so the server has it first).
 static float s_flEggQuickDown = 0.0f, s_flEggQuickUp = 0.0f;
@@ -75,7 +76,7 @@ void SteveEggPlaced()
 {
 	s_iEggLast = s_iEggPick;
 	s_iEggPick = -1;
-	s_flEggMenuAt = gpGlobals->curtime + 1.0f;
+	s_flEggMenuAt = gpGlobals->curtime + ( steve_egg_stay.GetBool() ? 0.2f : 1.0f );
 }
 
 // Ticks the bow has been drawn for, or -1 when it is not being drawn.
@@ -445,6 +446,8 @@ CON_COMMAND( steve_horn, "steve_horn <attack|target|stop|return> [0|1]: toot the
 // server sends it once a mob is placed or the horn is blown (steve_weapons_server.cpp SteveEggUse, steve_horn_toot).
 CON_COMMAND_F( steve_egg_done, "Go back to the weapon held before the Spawn Egg Chicken or the Goat Horn.", FCVAR_HIDDEN | FCVAR_SERVER_CAN_EXECUTE )
 {
+	if ( args.ArgC() > 1 && steve_egg_stay.GetBool() )	// "steve_egg_done egg": a placed mob, and he stays on the chicken
+		return;
 	SteveSelectHotbarSlot( s_iPrevSlot );
 }
 

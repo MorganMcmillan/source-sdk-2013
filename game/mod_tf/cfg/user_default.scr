@@ -318,6 +318,14 @@ DESCRIPTION INFO_OPTIONS
 		{ "75" }
 	}
 		
+	"steve_egg_stay"
+	{
+		"#Steve_EggStay"
+		"#Steve_EggStay_Tip"
+		{ BOOL }
+		{ "0" }
+	}
+
 	"steve_egg_quick"
 	{
 		"#Steve_EggQuick"
