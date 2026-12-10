@@ -585,7 +585,9 @@ public:
 		{
 			// Goat horn Target / Return: walking to the spot wins over chasing and wandering (the mob still
 			// attacks what it reaches: AITick below). Near the spot it stays put.
-			if ((vecCommandTo - me->GetAbsOrigin()).AsVector2D().IsLengthGreaterThan(2.0f * STEVE_BLOCK_HU))
+			// Stop at the Target marker's edge (its disc is 1.25 blocks in radius), or 2 blocks from its owner on Return.
+			const float flStop = (me->GetHornMode() == 1 ? 1.25f : 2.0f) * STEVE_BLOCK_HU;
+			if ((vecCommandTo - me->GetAbsOrigin()).AsVector2D().IsLengthGreaterThan(flStop))
 			{
 				if (m_path.GetAge() > 0.5f || !m_path.IsValid())
 				{
