@@ -68,6 +68,7 @@ private:
 	}
 
 	int m_nMobType;
+	int m_nCubeSize;	// magma cube: 4 large, 2 medium, 1 small
 	bool m_bAggressive;
 	float m_flSwingTime;
 	float m_flHurtTime;
@@ -96,6 +97,7 @@ public:
 
 IMPLEMENT_CLIENTCLASS_DT( C_SteveMob, DT_SteveMob, CSteveMob )
 	RecvPropInt( RECVINFO( m_nMobType ) ),
+	RecvPropInt( RECVINFO( m_nCubeSize ) ),
 	RecvPropBool( RECVINFO( m_bAggressive ) ),
 	RecvPropFloat( RECVINFO( m_flSwingTime ) ),
 	RecvPropFloat( RECVINFO( m_flHurtTime ) ),
@@ -146,6 +148,7 @@ C_SteveMob::C_SteveMob()
 {
 	s_ClientMobs.AddToTail( this );
 	m_nMobType = 0;
+	m_nCubeSize = steve::kMagmaCubeLargeSize;
 	m_bAggressive = false;
 	m_flSwingTime = m_flHurtTime = m_flDeathTime = m_flStunTime = m_flDrawStart = m_flSwelling = 0.0f;
 	m_iMobMaxHealth = 0;
@@ -289,7 +292,7 @@ void C_SteveMob::OnDataChanged( DataUpdateType_t updateType )
 
 void C_SteveMob::GetRenderBounds( Vector &mins, Vector &maxs )
 {
-	SteveMobBounds( GetMobType(), mins, maxs );
+	SteveMobBounds( GetMobType(), mins, maxs, m_nCubeSize );
 	// The ghast's tentacles hang about its height below its box.
 	if ( GetMobType() == steve::MobType::Ghast )
 		mins.z = -maxs.z;
@@ -328,8 +331,9 @@ int C_SteveMob::DrawModel( int flags )
 	m_vecLastPos = vecOrigin;
 	m_flLastTime = flNow;
 
-	const steve::MobStats &stats = steve::mobStats( GetMobType() );
+	const steve::MobStats stats = steve::mobStatsFor( GetMobType(), m_nCubeSize );
 	steve::MobPose pose;
+	pose.cubeSize = m_nCubeSize;
 	pose.position = SourceToSteve( vecOrigin );
 	const float flBodyYaw = GetRenderAngles().y;
 	pose.bodyYaw = -90.0f - flBodyYaw;	// Source yaw to Minecraft yaw

@@ -111,6 +111,9 @@ ConVar steve_mob_cap_vindicator("steve_mob_cap_vindicator", "1", FCVAR_REPLICATE
 ConVar steve_mob_cap_ravager("steve_mob_cap_ravager", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ravagers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
 ConVar steve_mob_cap_ghast("steve_mob_cap_ghast", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most ghasts one Steve can have alive at once.");
 ConVar steve_mob_cap_wither("steve_mob_cap_wither", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most withers one Steve can have alive at once (not offered by the Spawn Egg Chicken).");
+ConVar steve_mob_cap_enderman("steve_mob_cap_enderman", "2", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most endermen one Steve can have alive at once.");
+ConVar steve_mob_cap_magma_cube("steve_mob_cap_magma_cube", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most magma cubes one Steve can have alive at once (the pieces one splits into don't count).");
+ConVar steve_mob_cap_piglin_brute("steve_mob_cap_piglin_brute", "1", FCVAR_REPLICATED | FCVAR_NOTIFY, "Most piglin brutes one Steve can have alive at once.");
 ConVar *const g_pSteveMobCaps[] = {
 	// steve::MobType order
 	&steve_mob_cap_zombie,
@@ -121,6 +124,9 @@ ConVar *const g_pSteveMobCaps[] = {
 	&steve_mob_cap_ravager,
 	&steve_mob_cap_ghast,
 	&steve_mob_cap_wither,
+	&steve_mob_cap_enderman,
+	&steve_mob_cap_magma_cube,
+	&steve_mob_cap_piglin_brute,
 };
 COMPILE_TIME_ASSERT(ARRAYSIZE(g_pSteveMobCaps) == (int)steve::MobType::Count);
 
@@ -245,6 +251,20 @@ const char *SteveMaterialName(steve::Texture texture, steve::DyeColor color)
 		return color == steve::DyeColor::Blue ? "steve/mobs/creeper_blu" : "steve/mobs/creeper_red";
 	case steve::Texture::Vindicator:
 		return color == steve::DyeColor::Blue ? "steve/mobs/vindicator_blu" : "steve/mobs/vindicator_red";
+	case steve::Texture::Enderman:
+		return color == steve::DyeColor::Blue ? "steve/mobs/enderman_blu" : "steve/mobs/enderman_red";
+	case steve::Texture::MagmaCube:
+		return color == steve::DyeColor::Blue ? "steve/mobs/magma_cube_blu" : "steve/mobs/magma_cube_red";
+	case steve::Texture::PiglinBrute:
+		return color == steve::DyeColor::Blue ? "steve/mobs/piglin_brute_blu" : "steve/mobs/piglin_brute_red";
+	case steve::Texture::ItemEndermanSpawnEgg:
+		return "steve/items/enderman_spawn_egg";
+	case steve::Texture::ItemMagmaCubeSpawnEgg:
+		return "steve/items/magma_cube_spawn_egg";
+	case steve::Texture::ItemPiglinBruteSpawnEgg:
+		return "steve/items/piglin_brute_spawn_egg";
+	case steve::Texture::ItemGoldenAxe:
+		return "steve/items/golden_axe";
 	case steve::Texture::ItemSkeletonSpawnEgg:
 		return "steve/items/skeleton_spawn_egg";
 	case steve::Texture::ItemWitherSkeletonSpawnEgg:

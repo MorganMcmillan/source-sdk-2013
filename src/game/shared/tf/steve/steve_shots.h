@@ -357,15 +357,15 @@ inline bool SteveApplySelfEffect( CBasePlayer *pPlayer, const SteveSelfEffect_t 
 // goes on to check the nav mesh and no-build zones) and the Crafter's client shows it there at once.
 //-----------------------------------------------------------------------------
 // The height a mob moves with: its Minecraft height, capped by steve_mob_max_hull_height.
-inline float SteveMobMoveHeight( steve::MobType type )
+inline float SteveMobMoveHeight( steve::MobType type, int iCubeSize = 0 )
 {
-	return MIN( steve::mobStats( type ).height, steve_mob_max_hull_height.GetFloat() ) * STEVE_BLOCK_HU;
+	return MIN( steve::mobStatsFor( type, iCubeSize ? iCubeSize : steve::kMagmaCubeLargeSize ).height, steve_mob_max_hull_height.GetFloat() ) * STEVE_BLOCK_HU;
 }
 
 // Half the width a mob moves with: its Minecraft width, capped by steve_mob_max_hull.
-inline float SteveMobMoveHalfWidth( steve::MobType type )
+inline float SteveMobMoveHalfWidth( steve::MobType type, int iCubeSize = 0 )
 {
-	return MIN( steve::mobStats( type ).width, steve_mob_max_hull.GetFloat() ) * 0.5f * STEVE_BLOCK_HU;
+	return MIN( steve::mobStatsFor( type, iCubeSize ? iCubeSize : steve::kMagmaCubeLargeSize ).width, steve_mob_max_hull.GetFloat() ) * 0.5f * STEVE_BLOCK_HU;
 }
 
 // The spot, or false with why not in szFail. flReach is in blocks.

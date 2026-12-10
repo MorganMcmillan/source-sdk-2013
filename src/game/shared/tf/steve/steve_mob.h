@@ -43,6 +43,9 @@ inline const char *SteveMobClassname( steve::MobType type )
 	case steve::MobType::Ravager:			return "steve_ravager";
 	case steve::MobType::Ghast:				return "steve_ghast";
 	case steve::MobType::Wither:			return "steve_wither";
+	case steve::MobType::Enderman:			return "steve_enderman";
+	case steve::MobType::MagmaCube:			return "steve_magma_cube";
+	case steve::MobType::PiglinBrute:		return "steve_piglin_brute";
 	case steve::MobType::Chicken:			return "steve_chicken";
 	default:								return "steve_zombie";
 	}
@@ -62,10 +65,11 @@ inline int SteveMobCap( int iMob )
 	return iMob >= 0 && iMob < (int)steve::MobType::Count ? g_pSteveMobCaps[iMob]->GetInt() : 0;
 }
 
-// Size of a mob's hitbox in Hammer units: EntityType's width and height.
-inline void SteveMobBounds( steve::MobType type, Vector &mins, Vector &maxs )
+// Size of a mob's hitbox in Hammer units: EntityType's width and height. A magma cube's depends on its size (iCubeSize,
+// 0 for the large one the egg hatches).
+inline void SteveMobBounds( steve::MobType type, Vector &mins, Vector &maxs, int iCubeSize = 0 )
 {
-	const steve::MobStats &stats = steve::mobStats( type );
+	const steve::MobStats stats = steve::mobStatsFor( type, iCubeSize ? iCubeSize : steve::kMagmaCubeLargeSize );
 	const float flHalf = stats.width * 0.5f * STEVE_BLOCK_HU;
 	mins.Init( -flHalf, -flHalf, 0.0f );
 	maxs.Init( flHalf, flHalf, stats.height * STEVE_BLOCK_HU );

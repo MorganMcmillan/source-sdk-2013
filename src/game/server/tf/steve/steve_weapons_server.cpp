@@ -165,6 +165,9 @@ ConVar steve_egg_cooldown_ravager("steve_egg_cooldown_ravager", "90", FCVAR_NOTI
 ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "40", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
 // Spawning a Wither should have the same significance as an Ubercharge
 ConVar steve_egg_cooldown_wither("steve_egg_cooldown_wither", "200", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls.");
+ConVar steve_egg_cooldown_enderman("steve_egg_cooldown_enderman", "30", FCVAR_NOTIFY, "Seconds between endermen from the enderman spawn egg.");
+ConVar steve_egg_cooldown_magma_cube("steve_egg_cooldown_magma_cube", "60", FCVAR_NOTIFY, "Seconds between magma cubes from the magma cube spawn egg.");
+ConVar steve_egg_cooldown_piglin_brute("steve_egg_cooldown_piglin_brute", "180", FCVAR_NOTIFY, "Seconds between piglin brutes from the piglin brute spawn egg.");
 static ConVar *const s_pEggCooldowns[] = {
 	// steve::MobType order
 	&steve_egg_cooldown_zombie,
@@ -175,6 +178,9 @@ static ConVar *const s_pEggCooldowns[] = {
 	&steve_egg_cooldown_ravager,
 	&steve_egg_cooldown_ghast,
 	&steve_egg_cooldown_wither,
+	&steve_egg_cooldown_enderman,
+	&steve_egg_cooldown_magma_cube,
+	&steve_egg_cooldown_piglin_brute,
 };
 COMPILE_TIME_ASSERT(ARRAYSIZE(s_pEggCooldowns) == (int)steve::MobType::Count);
 COMPILE_TIME_ASSERT(3 + (int)steve::MobType::Count + 1 == STEVE_COOLDOWN_COUNT); // tf_shareddefs.h (the +1 is the horn)

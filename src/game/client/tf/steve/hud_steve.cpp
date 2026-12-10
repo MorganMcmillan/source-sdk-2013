@@ -104,6 +104,9 @@ static steve::HeldItem SteveEggItem( int iMob )
 	case (int)steve::MobType::Vindicator: return steve::HeldItem::SpawnEggVindicator;
 	case (int)steve::MobType::Ghast:	return steve::HeldItem::SpawnEggGhast;
 	case (int)steve::MobType::Wither:	return steve::HeldItem::WitherSummon;
+	case (int)steve::MobType::Enderman:	return steve::HeldItem::SpawnEggEnderman;
+	case (int)steve::MobType::MagmaCube: return steve::HeldItem::SpawnEggMagmaCube;
+	case (int)steve::MobType::PiglinBrute: return steve::HeldItem::SpawnEggPiglinBrute;
 	case (int)steve::MobType::Zombie:
 	default:						return steve::HeldItem::SpawnEggZombie;
 	}
@@ -393,13 +396,13 @@ static void SteveEggChoose( int iMob, int iQuick )
 }
 
 // The chicken's menu keys (and the autotest): steve_egg_choose <steve::MobType>, while the chicken is held.
-CON_COMMAND( steve_egg_choose, "steve_egg_choose <mob>: the mob the held Spawn Egg Chicken places next (steve::MobType: 0 zombie, 1 skeleton, 2 wither skeleton, 3 creeper, 4 vindicator, 6 ghast)." )
+CON_COMMAND( steve_egg_choose, "steve_egg_choose <mob>: the mob the held Spawn Egg Chicken places next (steve::MobType: 0 zombie, 1 skeleton, 2 wither skeleton, 3 creeper, 4 vindicator, 6 ghast, 8 enderman, 9 magma cube, 10 piglin brute)." )
 {
 	SteveEggChoose( args.ArgC() < 2 ? -1 : atoi( args.Arg( 1 ) ), -1 );
 }
 
 // For binds, like the Engineer's "build": works from any weapon.
-CON_COMMAND( steve_egg, "steve_egg <zombie|skeleton|wither_skeleton|creeper|vindicator|ghast> [0|1]: take out the Spawn Egg Chicken and pick that mob. Then 1 places it at once, 0 shows its preview first; left out, steve_egg_quick decides." )
+CON_COMMAND( steve_egg, "steve_egg <zombie|skeleton|wither_skeleton|creeper|vindicator|ghast|enderman|magma_cube|piglin_brute> [0|1]: take out the Spawn Egg Chicken and pick that mob. Then 1 places it at once, 0 shows its preview first; left out, steve_egg_quick decides." )
 {
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 	if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || args.ArgC() < 2 )
@@ -410,7 +413,7 @@ CON_COMMAND( steve_egg, "steve_egg <zombie|skeleton|wither_skeleton|creeper|vind
 			iMob = i;
 	if ( !SteveMobPlayable( iMob ) )
 	{
-		Msg( "steve_egg: %s isn't a mob the Spawn Egg Chicken places (zombie, skeleton, wither_skeleton, creeper, vindicator, ghast)\n", args.Arg( 1 ) );
+		Msg( "steve_egg: %s isn't a mob the Spawn Egg Chicken places (zombie, skeleton, wither_skeleton, creeper, vindicator, ghast, enderman, magma_cube, piglin_brute)\n", args.Arg( 1 ) );
 		return;
 	}
 	if ( SteveHotbarKind( pPlayer, STEVE_HOTBAR_SECONDARY ) != STEVE_ITEM_SPAWN_EGG )
@@ -576,6 +579,9 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	case steve::HeldItem::SpawnEggVindicator:       pszToken = "#Steve_Item_EggVindicator"; break;
 	case steve::HeldItem::SpawnEggGhast:            pszToken = "#Steve_Item_EggGhast"; break;
 	case steve::HeldItem::WitherSummon:             pszToken = "#Steve_Item_SummonWither"; break;
+	case steve::HeldItem::SpawnEggEnderman:         pszToken = "#Steve_Item_EggEnderman"; break;
+	case steve::HeldItem::SpawnEggMagmaCube:        pszToken = "#Steve_Item_EggMagmaCube"; break;
+	case steve::HeldItem::SpawnEggPiglinBrute:      pszToken = "#Steve_Item_EggPiglinBrute"; break;
 	case steve::HeldItem::SpawnEggChicken:          pszToken = "#Steve_Item_SpawnChicken"; break;
 	default: break;
 	}
@@ -1375,7 +1381,9 @@ private:
 											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe",
 											"vgui/steve/items/ice", pszPlanks, "vgui/steve/items/end_stone", "vgui/steve/items/obsidian",
 											"vgui/steve/items/mace", "vgui/steve/items/wind_charge",
-											"vgui/steve/items/chicken_spawn_egg" };
+											"vgui/steve/items/chicken_spawn_egg",
+											"vgui/steve/items/enderman_spawn_egg", "vgui/steve/items/magma_cube_spawn_egg",
+											"vgui/steve/items/piglin_brute_spawn_egg" };
 		for ( int i = 0; i < kNumItems; ++i )
 		{
 			const bool bWool = i == (int)steve::HeldItem::Wool || i == (int)steve::HeldItem::Planks || i == (int)steve::HeldItem::Tnt || i == (int)steve::HeldItem::FireCharge;	// team-coloured

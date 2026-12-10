@@ -55,6 +55,10 @@ ConVar steve_mob_creeper_damage_scale("steve_mob_creeper_damage_scale", "1", FCV
 ConVar steve_mob_vindicator_damage_scale("steve_mob_vindicator_damage_scale", "1", FCVAR_NOTIFY, "Scale on a vindicator's axe (13 half-hearts with its iron axe: 104).");
 ConVar steve_mob_ghast_damage_scale("steve_mob_ghast_damage_scale", "1", FCVAR_NOTIFY, "Scale on a ghast's fireball (6 half-hearts on a direct hit: 48, and its small explosion).");
 ConVar steve_mob_wither_damage_scale("steve_mob_wither_damage_scale", "1", FCVAR_NOTIFY, "Scale on the wither's skulls (8 half-hearts on a hit: 64, Wither, and their explosion) and its spawn blast.");
+ConVar steve_mob_enderman_damage_scale("steve_mob_enderman_damage_scale", "1", FCVAR_NOTIFY, "Scale on an enderman's hit (7 half-hearts: 56).");
+ConVar steve_mob_magma_cube_damage_scale("steve_mob_magma_cube_damage_scale", "1", FCVAR_NOTIFY, "Scale on a magma cube's touch (size + 2 half-hearts: 48 for the large one, 32 and 24 for the pieces).");
+ConVar steve_mob_piglin_brute_damage_scale("steve_mob_piglin_brute_damage_scale", "1", FCVAR_NOTIFY, "Scale on a piglin brute's golden axe (13 half-hearts: 104).");
+ConVar steve_mob_enderman_teleport_range("steve_mob_enderman_teleport_range", "32", FCVAR_NOTIFY, "How far (blocks, over the nav mesh) an enderman teleports to dodge a projectile (Minecraft: 32).");
 ConVar steve_mob_creeper_fuse_speed("steve_mob_creeper_fuse_speed", "2", FCVAR_NOTIFY, "Creeper fuse speed multiplier (whole number; 1 = Minecraft's 30-tick fuse, 2 = twice as fast).", true, 1, true, 30);
 ConVar steve_mob_ghast_fire_rate("steve_mob_ghast_fire_rate", "2", FCVAR_NOTIFY, "Ghast fireball rate multiplier (whole number; 1 = Minecraft's shot every 60 ticks, 2 = twice as often).", true, 1, true, 20);
 ConVar steve_mob_skeleton_fire_rate("steve_mob_skeleton_fire_rate", "1", FCVAR_NOTIFY, "Skeleton fire rate multiplier: divides the wait between a shot and the next draw (13 ticks at 1; 2 = about twice as often).", true, 0.1f, true, 13);
@@ -65,7 +69,8 @@ ConVar steve_mob_roar_knockback_max("steve_mob_roar_knockback_max", "1.5", FCVAR
 // Each mob's damage scale (steve::MobType order); NULL until the mob is added.
 static ConVar *s_pMobDamageScales[(int)steve::MobType::Total] = {&steve_mob_zombie_damage_scale, &steve_mob_skeleton_damage_scale,
 																 &steve_mob_wither_skeleton_damage_scale, &steve_mob_creeper_damage_scale, &steve_mob_vindicator_damage_scale, &steve_mob_ravager_damage_scale,
-																 &steve_mob_ghast_damage_scale, &steve_mob_wither_damage_scale};
+																 &steve_mob_ghast_damage_scale, &steve_mob_wither_damage_scale, &steve_mob_enderman_damage_scale,
+																 &steve_mob_magma_cube_damage_scale, &steve_mob_piglin_brute_damage_scale};
 
 // The sounds each mob has (Steve.entity.<mob>.<event>, extract_minecraft_assets.py's SOUND_EVENTS).
 static const char *SteveMobSoundEvents(steve::MobType type)
@@ -89,6 +94,12 @@ static const char *SteveMobSoundEvents(steve::MobType type)
 	case steve::MobType::Wither:
 		return " ambient hurt death shoot spawn break_block ";
 	case steve::MobType::Chicken:
+		return " ambient hurt death step ";
+	case steve::MobType::Enderman:
+		return " ambient hurt death scream teleport ";
+	case steve::MobType::MagmaCube:
+		return " hurt hurt_small death death_small squish squish_small jump ";
+	case steve::MobType::PiglinBrute:
 		return " ambient hurt death step ";
 	default:
 		return " ";
@@ -238,7 +249,7 @@ public:
 	CSteveMob();
 	virtual ~CSteveMob();
 
-	static CSteveMob *Create(steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby = false);
+	static CSteveMob *Create(steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby = false, int iCubeSize = 0);
 	// A chicken jockey (ZombieEntity.finalizeSpawn): a baby zombie seated on a chicken. The zombie picks the targets and the
 	// chicken carries it to them (a vanilla rider drives its mount's navigation); the chicken can't be hurt and stays on the
 	// map when the baby is gone. Returns the baby.
@@ -283,7 +294,10 @@ public:
 		EmitSound("Steve.entity.ravager.stunned");
 	}
 	steve::MobType GetMobType(void) const { return (steve::MobType)m_nMobType.Get(); }
-	const steve::MobStats &Stats(void) const { return steve::mobStats(GetMobType()); }
+	const steve::MobStats &Stats(void) const { return GetMobType() == steve::MobType::MagmaCube ? m_CubeStats : steve::mobStats(GetMobType()); }
+	// Magma cube: 4 large, 2 medium, 1 small. A piece of a split one is any smaller than the egg's.
+	int GetCubeSize(void) const { return m_nCubeSize; }
+	bool IsSplitCube(void) const { return GetMobType() == steve::MobType::MagmaCube && m_nCubeSize < steve::kMagmaCubeLargeSize; }
 	CTFPlayer *GetOwnerPlayer(void) const { return ToTFPlayer(GetOwnerEntity()); }
 	// Minecraft half-hearts to TF2 health, like Steve's hearts (mobs.h mobTf2Scale).
 	static float TfScale(void);
@@ -330,6 +344,13 @@ private:
 	void WitherShootAt(int iHead, const steve::Vec3d &at, bool bDangerous);
 	CBaseCombatCharacter *WitherPickHeadTarget(void);
 	void WitherBreakBlocks(void);
+	void CubeTick(void);
+	void CubeSplit(void);
+	// Enderman.teleport: to a random spot within flRange blocks over the nav mesh (a few tries); false if none fits.
+	bool TeleportRandomly(float flRange);
+	// Enderman.teleportTowards: 16 blocks toward the target, give or take a few.
+	bool TeleportTowards(CBaseEntity *pTarget);
+	bool TeleportTo(const Vector &vecPos);
 	void TickSounds(void);
 	void TickBurning(void);
 	void SetBurning(CBaseEntity *pAttacker);
@@ -356,6 +377,10 @@ private:
 	float m_flHeadYaw[2], m_flHeadPitch[2];			// and where they look (Minecraft degrees, absolute)
 	float m_flMoveScale;
 	float m_flSpeedAttr;
+	steve::MobStats m_CubeStats; // the magma cube's stats at its size (Stats())
+	int m_iJumpDelay = 0;		 // magma cube: ticks until its next hop (CubeMobMoveControl.jumpDelay)
+	bool m_bCubeAirborne = false;
+	int m_iTeleportTime = 0; // enderman: ticks since it last teleported toward its target
 	float m_flBurnEnd = 0.0f, m_flNextBurn = 0.0f; // while it's alight: when the fire goes out, and its next 1 s damage
 	EHANDLE m_hBurnAttacker;						// whoever lit it, credited with the burn damage
 	int m_iAmbientSoundTime;
@@ -365,6 +390,7 @@ private:
 	bool m_bTeamOverride = false; // spawned by steve_spawn_mob: kept even if its owner isn't a Crafter or on its team
 
 	CNetworkVar(int, m_nMobType);
+	CNetworkVar(int, m_nCubeSize);
 	CNetworkVar(bool, m_bAggressive);
 	CNetworkVar(float, m_flSwingTime);				 // when the current arm swing began, or 0
 	CNetworkVar(float, m_flHurtTime);				 // when it was last hurt (the red flash), or 0
@@ -395,9 +421,13 @@ LINK_ENTITY_TO_CLASS(steve_ravager, CSteveMob);
 LINK_ENTITY_TO_CLASS(steve_ghast, CSteveMob);
 LINK_ENTITY_TO_CLASS(steve_wither, CSteveMob);
 LINK_ENTITY_TO_CLASS(steve_chicken, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_enderman, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_magma_cube, CSteveMob);
+LINK_ENTITY_TO_CLASS(steve_piglin_brute, CSteveMob);
 
 IMPLEMENT_SERVERCLASS_ST(CSteveMob, DT_SteveMob)
 SendPropInt(SENDINFO(m_nMobType), 4, SPROP_UNSIGNED),
+	SendPropInt(SENDINFO(m_nCubeSize), 3, SPROP_UNSIGNED),
 	SendPropBool(SENDINFO(m_bAggressive)),
 	SendPropFloat(SENDINFO(m_flSwingTime), 0, SPROP_NOSCALE),
 	SendPropFloat(SENDINFO(m_flHurtTime), 0, SPROP_NOSCALE),
@@ -421,6 +451,9 @@ SendPropInt(SENDINFO(m_nMobType), 4, SPROP_UNSIGNED),
 	float CSteveMobLocomotion::GetRunSpeed(void) const
 {
 	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	// A magma cube only moves while it's in the air (CubeMobMoveControl stands still between hops: CSteveMob::CubeTick gives it its speed).
+	if (me->GetMobType() == steve::MobType::MagmaCube && IsOnGround())
+		return 0.0f;
 	// blocks per tick -> Hammer units per second
 	// The attack goal's speed modifier while it has a target (the wither skeleton's 1.2).
 	const float flModifier = me->GetTarget() ? me->Stats().chaseModifier : 1.0f;
@@ -444,9 +477,24 @@ float CSteveMobLocomotion::GetStepHeight(void) const
 	return me->Stats().stepHeight * STEVE_BLOCK_HU;
 }
 
+// How high (blocks) a magma cube's hop goes: AbstractCubeMob's jump power 0.42 plus MagmaCube.jumpFromGround's 0.1 a size,
+// run through LivingEntity's gravity (0.08 a tick) and drag (0.98).
+static float SteveCubeJumpHeight(int iSize)
+{
+	float flV = 0.42f + 0.1f * iSize, flY = 0.0f;
+	while (flV > 0.0f)
+	{
+		flY += flV;
+		flV = (flV - 0.08f) * 0.98f;
+	}
+	return flY;
+}
+
 float CSteveMobLocomotion::GetMaxJumpHeight(void) const
 {
 	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
+	if (me->GetMobType() == steve::MobType::MagmaCube)
+		return SteveCubeJumpHeight(me->GetCubeSize()) * STEVE_BLOCK_HU;
 	return MAX(1.25f, me->Stats().stepHeight + 0.25f) * STEVE_BLOCK_HU;
 }
 
@@ -470,13 +518,13 @@ bool CSteveMobLocomotion::IsAreaTraversable(const CNavArea *baseArea) const
 float CSteveMobBody::GetHullWidth(void) const
 {
 	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
-	return SteveMobMoveHalfWidth(me->GetMobType()) * 2.0f;
+	return SteveMobMoveHalfWidth(me->GetMobType(), me->GetCubeSize()) * 2.0f;
 }
 
 float CSteveMobBody::GetStandHullHeight(void) const
 {
 	const CSteveMob *me = static_cast<const CSteveMob *>(GetBot()->GetEntity());
-	return SteveMobMoveHeight(me->GetMobType());
+	return SteveMobMoveHeight(me->GetMobType(), me->GetCubeSize());
 }
 
 //-----------------------------------------------------------------------------
@@ -822,6 +870,8 @@ CSteveMob::CSteveMob()
 	m_pLocomotor = new CSteveMobLocomotion(this);
 	m_pBody = new CSteveMobBody(this);
 	m_nMobType = (int)steve::MobType::Zombie;
+	m_nCubeSize = steve::kMagmaCubeLargeSize;
+	m_CubeStats = steve::mobStats(steve::MobType::MagmaCube);
 	m_bAggressive = false;
 	m_flSwingTime = 0.0f;
 	m_flHurtTime = 0.0f;
@@ -892,6 +942,11 @@ void CSteveMob::Precache(void)
 
 void CSteveMob::EmitMobSound(const char *pszEvent)
 {
+	// The small magma cubes have their own hurt, death and squish; an enderman that's after someone screams.
+	if (GetMobType() == steve::MobType::MagmaCube && m_nCubeSize <= 1 && (!V_strcmp(pszEvent, "hurt") || !V_strcmp(pszEvent, "death") || !V_strcmp(pszEvent, "squish")))
+		pszEvent = CFmtStr("%s_small", pszEvent);
+	else if (GetMobType() == steve::MobType::Enderman && m_bAggressive && !V_strcmp(pszEvent, "ambient"))
+		pszEvent = "scream";
 	if (!SteveMobHasSound(GetMobType(), pszEvent))
 		return;
 	if (GetMobType() == steve::MobType::Wither && (!V_strcmp(pszEvent, "spawn") || !V_strcmp(pszEvent, "death")))
@@ -915,9 +970,10 @@ void CSteveMob::Spawn(void)
 {
 	Precache();
 	BaseClass::Spawn();
+	m_CubeStats = steve::mobStatsFor(steve::MobType::MagmaCube, m_nCubeSize);
 
 	Vector mins, maxs;
-	SteveMobBounds(GetMobType(), mins, maxs);
+	SteveMobBounds(GetMobType(), mins, maxs, m_nCubeSize);
 	if (m_bBaby)
 	{
 		mins *= steve::kBabyScale;
@@ -957,10 +1013,10 @@ static int s_iSpawnTeam = 0;
 // Set with it: how far steve_spawn_mob reaches, in blocks (a spawn egg uses steve_mob_spawn_reach).
 static float s_flSpawnReach = 0.0f;
 
-CSteveMob *CSteveMob::Create(steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby)
+CSteveMob *CSteveMob::Create(steve::MobType type, const Vector &vecPos, float flYaw, CTFPlayer *pOwner, bool bBaby, int iCubeSize)
 {
-	// Over the server's limit: the oldest mob goes.
-	const int nOver = ISteveMobAutoList::AutoList().Count() + 1 - MAX(1, steve_mob_max.GetInt());
+	// Over the server's limit: the oldest mob goes (not for the pieces a magma cube splits into: they come from one that's already there).
+	const int nOver = iCubeSize ? 0 : ISteveMobAutoList::AutoList().Count() + 1 - MAX(1, steve_mob_max.GetInt());
 	for (int n = 0; n < nOver; ++n)
 	{
 		CSteveMob *pOldest = NULL;
@@ -979,6 +1035,8 @@ CSteveMob *CSteveMob::Create(steve::MobType type, const Vector &vecPos, float fl
 		return NULL;
 	pMob->m_nMobType = (int)type;
 	pMob->m_bBaby = bBaby && type == steve::MobType::Zombie;
+	if (type == steve::MobType::MagmaCube && iCubeSize)
+		pMob->m_nCubeSize = iCubeSize;
 	pMob->ChangeTeam(s_iSpawnTeam ? s_iSpawnTeam : pOwner ? pOwner->GetTeamNumber()
 														  : TEAM_UNASSIGNED);
 	pMob->m_bTeamOverride = s_iSpawnTeam != 0;
@@ -1148,6 +1206,11 @@ void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 	TickBurning();
 	if (!pTarget && GetHornMode() == 2)
 		return; // goat horn "Stop"
+	if (GetMobType() == steve::MobType::MagmaCube)
+		CubeTick();
+	// EndermanLookForPlayerGoal.tick: with its target more than 16 blocks off, it teleports toward it every 30 ticks.
+	if (GetMobType() == steve::MobType::Enderman && pTarget && GetRangeSquaredTo(pTarget) > 16.0f * 16.0f * STEVE_BLOCK_HU * STEVE_BLOCK_HU && m_iTeleportTime++ >= 30 && TeleportTowards(pTarget))
+		m_iTeleportTime = 0;
 	Vector vecCommand;
 	if (steve::mobFlies(GetMobType()) && GetCommandWalkTo(&vecCommand))
 	{
@@ -1350,6 +1413,112 @@ void CSteveMob::RavagerRoar(void)
 		Msg("steve_mob: ravager #%d roared, hitting %d for %.0f\n", entindex(), nHit, flDamage);
 }
 
+//-----------------------------------------------------------------------------
+// Magma cube (AbstractCubeMob, MagmaCube). It hops: on the ground it waits out jumpDelay (nextInt(20) + 10, times 4 for a
+// magma cube, a third of that with a target), then jumps with the speed it moves at for the whole hop; in the air it
+// keeps going. Dying, it splits into 2-4 cubes of half the size (to size 1).
+//-----------------------------------------------------------------------------
+void CSteveMob::CubeTick(void)
+{
+	CSteveMobLocomotion *pLoco = m_pLocomotor;
+	const bool bOnGround = pLoco->IsOnGround();
+	if (bOnGround && m_bCubeAirborne)
+		EmitMobSound("squish"); // landed
+	m_bCubeAirborne = !bOnGround;
+	if (!bOnGround || IsImmobile() || m_bRiding)
+		return;
+	if (m_iJumpDelay-- > 0)
+		return;
+	m_iJumpDelay = (RandomInt(0, 19) + 10) * 4;
+	if (GetTarget())
+		m_iJumpDelay /= 3;
+	pLoco->Jump();
+	// The hop's reach: AbstractCubeMob's ground speed, MOVEMENT_SPEED * 0.216 / 0.546^3 blocks a tick, carried on by the air's 0.91
+	// a tick after one tick of ground drag (0.546). Source has no air drag, so the speed over the whole airtime is what covers it.
+	const float flBlocks = 1.327f * m_flSpeedAttr * (1.0f + 0.546f / 0.09f);
+	const float flAirTime = 2.0f * sqrtf(2.0f * SteveCubeJumpHeight(m_nCubeSize) * STEVE_BLOCK_HU / 1000.0f); // NextBotGroundLocomotion::GetGravity (private)
+	Vector vecFwd;
+	AngleVectors(GetAbsAngles(), &vecFwd);
+	vecFwd.z = 0.0f;
+	vecFwd.NormalizeInPlace();
+	Vector vecVel = pLoco->GetVelocity();
+	vecVel.x = vecFwd.x * flBlocks * STEVE_BLOCK_HU / flAirTime * steve_mob_speed_scale.GetFloat();
+	vecVel.y = vecFwd.y * flBlocks * STEVE_BLOCK_HU / flAirTime * steve_mob_speed_scale.GetFloat();
+	pLoco->SetVelocity(vecVel);
+	EmitMobSound("jump");
+}
+
+// AbstractCubeMob.remove: 2 + nextInt(3) cubes of half the size, in a 2x2 spread of half the dead one's width over its middle,
+// half a block up, facing every way. They're on its team (and its owner's) and don't count against the egg's cap.
+void CSteveMob::CubeSplit(void)
+{
+	if (m_nCubeSize <= 1)
+		return;
+	const int nCount = steve::magmaCubeSplitCount(m_nCubeSize, RandomInt(0, 2));
+	const float flOffset = Stats().width * 0.5f * STEVE_BLOCK_HU;
+	const int iOldTeam = s_iSpawnTeam;
+	s_iSpawnTeam = GetTeamNumber();
+	for (int i = 0; i < nCount; ++i)
+	{
+		const Vector vecPos = GetAbsOrigin() + Vector(((i % 2) - 0.5f) * flOffset, ((i / 2) - 0.5f) * flOffset, 0.5f * STEVE_BLOCK_HU);
+		if (CSteveMob *pChild = Create(steve::MobType::MagmaCube, vecPos, RandomFloat(0.0f, 360.0f), GetOwnerPlayer(), false, m_nCubeSize / 2))
+			pChild->m_bTeamOverride = m_bTeamOverride;
+	}
+	s_iSpawnTeam = iOldTeam;
+}
+
+//-----------------------------------------------------------------------------
+// Enderman teleporting (Enderman.teleport / teleportTowards): there are no blocks to find ground in, so it picks a nav area
+// and a spot in it, as the zombie's wander does, and takes it if its hull fits.
+//-----------------------------------------------------------------------------
+bool CSteveMob::TeleportTo(const Vector &vecPos)
+{
+	const float flHalf = SteveMobMoveHalfWidth(GetMobType()), flHeight = SteveMobMoveHeight(GetMobType());
+	trace_t tr;
+	UTIL_TraceHull(vecPos + Vector(0, 0, 2.0f), vecPos + Vector(0, 0, 1.0f), Vector(-flHalf, -flHalf, 0.0f), Vector(flHalf, flHalf, flHeight), MASK_NPCSOLID, this, COLLISION_GROUP_NPC, &tr);
+	if (tr.startsolid || tr.fraction < 1.0f)
+		return false;
+	const Vector vecOld = GetAbsOrigin();
+	CPASAttenuationFilter filter(vecOld);
+	CBaseEntity::EmitSound(filter, 0, SoundName("teleport"), &vecOld);
+	Teleport(&vecPos, NULL, &vec3_origin);
+	m_pLocomotor->SetVelocity(vec3_origin);
+	EmitMobSound("teleport");
+	return true;
+}
+
+bool CSteveMob::TeleportRandomly(float flRange)
+{
+	CNavArea *pStart = GetLastKnownArea();
+	if (!pStart || IsDying())
+		return false;
+	CUtlVector<CNavArea *> areas;
+	CollectSurroundingAreas(&areas, pStart, flRange * STEVE_BLOCK_HU, 32.0f * STEVE_BLOCK_HU, 32.0f * STEVE_BLOCK_HU);
+	for (int nTry = 0; nTry < 16 && areas.Count() > 0; ++nTry) // (Minecraft tries 64 spots)
+	{
+		CNavArea *pArea = areas[RandomInt(0, areas.Count() - 1)];
+		if (pArea == pStart || !m_pLocomotor->IsAreaTraversable(pArea))
+			continue;
+		if (TeleportTo(pArea->GetRandomPoint()))
+			return true;
+	}
+	return false;
+}
+
+bool CSteveMob::TeleportTowards(CBaseEntity *pTarget)
+{
+	// The way back from the target's eye, normalised, as vanilla does: 16 blocks the other way (toward it), +-4 across, +-8 up.
+	Vector vecDir = GetAbsOrigin() - pTarget->GetAbsOrigin();
+	vecDir.NormalizeInPlace();
+	const Vector vecGoal = GetAbsOrigin() + Vector(RandomFloat(-4.0f, 4.0f), RandomFloat(-4.0f, 4.0f), 0.0f) * STEVE_BLOCK_HU - vecDir * 16.0f * STEVE_BLOCK_HU;
+	CNavArea *pArea = TheNavMesh->GetNearestNavArea(vecGoal, false, 6.0f * STEVE_BLOCK_HU);
+	if (!pArea || !m_pLocomotor->IsAreaTraversable(pArea))
+		return false;
+	Vector vecPos;
+	pArea->GetClosestPointOnArea(vecGoal, &vecPos);
+	return TeleportTo(vecPos);
+}
+
 void CSteveMob::TickSounds(void)
 {
 	// Mob.baseTick: an ambient sound now and then (getAmbientSoundInterval 80 ticks).
@@ -1418,6 +1587,15 @@ int CSteveMob::OnTakeDamage_Alive(const CTakeDamageInfo &info)
 	// EntityType.WITHER_SKELETON and WITHER are fireImmune.
 	if ((GetMobType() == steve::MobType::WitherSkeleton || GetMobType() == steve::MobType::Wither) && (info.GetDamageType() & DMG_BURN))
 		return 0;
+
+	// Enderman.hurtServer: a projectile does nothing to it; it teleports away instead (flames aren't projectiles).
+	if (GetMobType() == steve::MobType::Enderman && pInflictor && pInflictor != info.GetAttacker() &&
+		(dynamic_cast<CBaseProjectile *>(pInflictor) || dynamic_cast<CBaseGrenade *>(pInflictor) || FClassnameIs(pInflictor, "steve_arrow") ||
+		 FClassnameIs(pInflictor, "steve_fireball") || FClassnameIs(pInflictor, "steve_ender_pearl")))
+	{
+		TeleportRandomly(steve_mob_enderman_teleport_range.GetFloat());
+		return 0;
+	}
 
 	if (info.GetDamageType() & DMG_IGNITE)
 		SetBurning(info.GetAttacker());
@@ -1502,6 +1680,8 @@ void CSteveMob::Event_Killed(const CTakeDamageInfo &info)
 	AnnounceDeath(info);
 	EmitMobSound("death");
 	m_flDeathTime = gpGlobals->curtime;
+	if (GetMobType() == steve::MobType::MagmaCube)
+		CubeSplit();
 	Dismount();
 	m_hMount = NULL; // a dead jockey falls off its chicken, which carries on without it
 	m_bRiding = false;
@@ -1973,7 +2153,7 @@ int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob)
 	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
 		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
-		if (pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
+		if (pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsSplitCube() && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
 			++n;
 	}
 	return n;
@@ -1987,7 +2167,7 @@ int SteveServer_LowMobHealth(CTFPlayer *pPlayer, int iMob)
 	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
 	{
 		CSteveMob *pMob = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
-		if (pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
+		if (pMob->GetOwnerPlayer() == pPlayer && (int)pMob->GetMobType() == iMob && !pMob->IsSplitCube() && !pMob->IsDying() && !pMob->IsMarkedForDeletion())
 			flLow = MIN(flLow, (float)pMob->GetHealth() / MAX(1, pMob->GetMaxHealth()));
 	}
 	if (flLow > 1.0f)
