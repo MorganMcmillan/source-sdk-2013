@@ -6,7 +6,7 @@
 //   tf_weapon_steve_tnt, _rail, _rod, _fireball, _wind_charge   secondary
 //   tf_weapon_steve_spawn_egg                     secondary: every mob's egg (the item says which mob)
 //   tf_weapon_steve_sword, _axe, _pickaxe, _hoe, _mace   melee
-//   tf_weapon_steve_builder                       building slot: wool, flint and steel, up/down rails and the lead
+//   tf_weapon_steve_builder                       building slot: wool, flint and steel, up/down rails and the goat horn
 //
 // They exist so Steve's loadout is TF2's own (item schema, loadout screen,
 // ManageRegularWeapons) and so kills credit the right weapon. They don't fire:
@@ -67,11 +67,11 @@ class CTFPlayer;
 // Slots 1 and 3 fall back to the stock bow and TNT if no weapon is found (e.g. the schema didn't load).
 SteveItemKind_t SteveHotbarKind( CTFPlayer *pPlayer, int iHotbarSlot );
 
-// Medieval mode: Steve has only the sword (no blocks, ranged, secondary, mobs or lead).
+// Medieval mode: Steve has only the sword (no blocks, ranged, secondary, mobs or horn).
 bool SteveMedieval();
 
 // The hotbar's keys in order (1 = pSlots[0]): ranged, block, melee, the secondary, its sub-items
-// (flint and steel with TNT; up- and down-rails with rails), then the lead. Returns how many keys.
+// (flint and steel with TNT; up- and down-rails with rails), then the goat horn. Returns how many keys.
 // In Medieval mode: melee.
 // pSlots needs room for STEVE_HOTBAR_COUNT.
 int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots );

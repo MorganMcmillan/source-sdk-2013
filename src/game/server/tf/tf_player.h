@@ -1570,6 +1570,11 @@ public:
 	void SetSteveMobLowHealth( int iMob, int n ) { if ( iMob >= 0 && iMob < STEVE_MOB_TYPES && m_nSteveMobLowHealth[iMob] != n ) m_nSteveMobLowHealth.Set( iMob, n ); }
 	void SetSteveCrossbowLoaded( bool b ) { m_bSteveCrossbowLoaded = b; }
 	void SetSteveEggSite( bool bOk, const Vector &vecSite ) { m_bSteveEggSiteOk = bOk; if ( bOk ) m_vecSteveEggSite = vecSite; }
+	// Goat horn: the mob command mode (0 attack, 1 target, 2 stop, 3 return) and the Target spot.
+	void SetSteveHornMode( int n ) { m_nSteveHornMode = n; }
+	int GetSteveHornMode( void ) const { return m_nSteveHornMode; }
+	void SetSteveHornTarget( const Vector &v ) { m_vecSteveHornTarget = v; }
+	const Vector &GetSteveHornTarget( void ) const { return m_vecSteveHornTarget; }
 	// When the bow or crossbow draw began (0 = not drawing), for the third-person model's pose and sprite.
 	void SetSteveDrawStart( float fl ) { m_flSteveDrawStart = fl; }
 	// The third-person model's arm swing (when it began, and whether the left button keeps it going while mining)
@@ -1582,6 +1587,8 @@ private:
 	CNetworkVar( bool, m_bSteveCrossbowLoaded );
 	CNetworkVar( bool, m_bSteveEggSiteOk );
 	CNetworkVector( m_vecSteveEggSite );
+	CNetworkVar( int, m_nSteveHornMode );
+	CNetworkVector( m_vecSteveHornTarget );
 	CNetworkVar( float, m_flSteveDrawStart );
 	CNetworkVar( float, m_flSteveSwingStart );
 	CNetworkVar( bool, m_bSteveMining );

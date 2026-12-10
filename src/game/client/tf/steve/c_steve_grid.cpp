@@ -3333,3 +3333,76 @@ void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam )
 {
 	static_cast< CSteveModelPanel * >( pPanel )->SetTeam( iTeam );
 }
+
+//-----------------------------------------------------------------------------
+// The goat horn's Target marker (steve_mob_server.cpp GetCommandWalkTo): while the local Crafter's mode is Target,
+// the teleporter's team-coloured ground circle sits on the spot with the capture point's arrow floating over it.
+// Only the owner sees it; the mobs' commands are server-side.
+//-----------------------------------------------------------------------------
+class CSteveHornMarker : public CAutoGameSystemPerFrame
+{
+public:
+	CSteveHornMarker() : CAutoGameSystemPerFrame( "CSteveHornMarker" ), m_pArrow( NULL ), m_iTeam( 0 ) {}
+
+	virtual void LevelShutdownPreEntity() OVERRIDE { Clear(); }
+	virtual void Shutdown() OVERRIDE { Clear(); }
+
+	virtual void Update( float frametime ) OVERRIDE
+	{
+		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) || pPlayer->GetSteveHornMode() != 1 )
+		{
+			Clear();
+			return;
+		}
+		const Vector &vecAt = pPlayer->GetSteveHornTarget();
+		const int iTeam = pPlayer->GetTeamNumber();
+		if ( !m_pCircle.IsValid() || !m_pArrow || vecAt != m_vecAt || iTeam != m_iTeam )
+		{
+			Clear();
+			m_vecAt = vecAt;
+			m_iTeam = iTeam;
+			m_pCircle = CNewParticleEffect::Create( NULL, iTeam == TF_TEAM_BLUE ? "teleporter_arms_circle_blue" : "teleporter_arms_circle_red" );
+			if ( m_pCircle.IsValid() )
+			{
+				m_pCircle->SetSortOrigin( m_vecAt );
+				m_pCircle->SetControlPoint( 0, m_vecAt );
+			}
+			m_pArrow = new C_BaseAnimating;
+			m_pArrow->PrecacheModel( "models/props_hydro/cap_point_arrow.mdl" );
+			if ( !m_pArrow->InitializeAsClientEntity( "models/props_hydro/cap_point_arrow.mdl", RENDER_GROUP_OPAQUE_ENTITY ) )
+			{
+				m_pArrow->Release();
+				m_pArrow = NULL;
+			}
+			else
+			{
+				m_pArrow->SetModelScale( 0.4f );
+				m_pArrow->m_nSkin = iTeam == TF_TEAM_BLUE ? 1 : 0;	// the model has a red and a blue skin
+			}
+		}
+		if ( m_pArrow )
+		{
+			// It turns and bobs a little over the spot.
+			m_pArrow->SetAbsOrigin( m_vecAt + Vector( 0, 0, 56.0f + 6.0f * sinf( gpGlobals->curtime * 3.0f ) ) );
+			m_pArrow->SetAbsAngles( QAngle( 0, gpGlobals->curtime * 90.0f, 0 ) );
+		}
+	}
+
+private:
+	void Clear()
+	{
+		if ( m_pCircle.IsValid() )
+			m_pCircle->StopEmission( false, false, true );
+		m_pCircle = NULL;
+		if ( m_pArrow )
+			m_pArrow->Release();
+		m_pArrow = NULL;
+	}
+
+	CSmartPtr<CNewParticleEffect> m_pCircle;
+	C_BaseAnimating *m_pArrow;
+	Vector m_vecAt;
+	int m_iTeam;
+};
+static CSteveHornMarker s_SteveHornMarker;

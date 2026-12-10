@@ -8,7 +8,7 @@
 //   3 melee       sword, diamond axe, diamond pickaxe, netherite hoe or mace
 //   4 secondary   TNT, rails, fire charges or a spawn egg
 //   then the secondary's sub-items: flint and steel with TNT, up-rails and down-rails with rails
-//   then the lead (drags your own mobs along)
+//   then the goat horn (commands your mobs)
 //   (blocks, rails and TNT are bought with metal; flint and steel is free)
 //
 // SteveHotbarSlot_t names an item, not a key: SteveHotbarLayout (tf_weapon_steve.h) maps keys to
@@ -32,7 +32,7 @@ enum SteveHotbarSlot_t
 	STEVE_HOTBAR_FLINT,		// only with TNT
 	STEVE_HOTBAR_RAIL_UP,	// only with rails
 	STEVE_HOTBAR_RAIL_DOWN,	// only with rails
-	STEVE_HOTBAR_LEAD,
+	STEVE_HOTBAR_HORN,
 
 	STEVE_HOTBAR_COUNT
 };

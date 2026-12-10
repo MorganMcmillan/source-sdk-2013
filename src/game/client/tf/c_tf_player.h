@@ -995,6 +995,8 @@ public:
 	bool IsSteveCrossbowLoadedByServer() const { return m_bSteveCrossbowLoaded; }
 	// Whether the server says the Spawn Egg Chicken's picked mob can be placed where he aims, and the spot it would go.
 	bool GetSteveEggSite( Vector &vecSite ) const { vecSite = m_vecSteveEggSite; return m_bSteveEggSiteOk; }
+	int GetSteveHornMode( void ) const { return m_nSteveHornMode; }
+	const Vector &GetSteveHornTarget( void ) const { return m_vecSteveHornTarget; }
 	float GetSteveDrawStart() const { return m_flSteveDrawStart; }	// 0 when not drawing
 	float GetSteveSwingStart() const { return m_flSteveSwingStart; }	// 0 before the first swing
 	bool IsSteveMining() const { return m_bSteveMining; }
@@ -1004,6 +1006,8 @@ private:
 	bool m_bSteveCrossbowLoaded;
 	bool m_bSteveEggSiteOk;
 	Vector m_vecSteveEggSite;
+	int m_nSteveHornMode;
+	Vector m_vecSteveHornTarget;
 	float m_flSteveDrawStart;
 	float m_flSteveSwingStart;
 	bool m_bSteveMining;

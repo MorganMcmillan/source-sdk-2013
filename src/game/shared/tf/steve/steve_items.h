@@ -43,7 +43,7 @@ enum SteveItemDef_t
 	STEVE_ITEMDEF_NETHERITE_HOE	= 60033,
 	STEVE_ITEMDEF_MACE			= 60034,
 
-	STEVE_ITEMDEF_BUILDER		= 60040,	// wool (stock), flint and steel, up/down rails and the lead: the building slot, picked in the loadout screen
+	STEVE_ITEMDEF_BUILDER		= 60040,	// wool (stock), flint and steel, up/down rails and the goat horn: the building slot, picked in the loadout screen
 	STEVE_ITEMDEF_ICE			= 60041,	// building slot alternates: another block in place of the wool
 	STEVE_ITEMDEF_PLANKS		= 60042,	// crimson planks for RED, warped planks for BLU
 	STEVE_ITEMDEF_END_STONE		= 60043,

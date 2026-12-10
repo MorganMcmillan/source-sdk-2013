@@ -93,7 +93,7 @@ static int SteveHotbarLoadoutSlot( int iHotbarSlot )
 	case STEVE_HOTBAR_RANGED:		return LOADOUT_POSITION_PRIMARY;
 	case STEVE_HOTBAR_MELEE:		return LOADOUT_POSITION_MELEE;
 	case STEVE_HOTBAR_SECONDARY:	return LOADOUT_POSITION_SECONDARY;
-	default:						return LOADOUT_POSITION_BUILDING;	// the block, flint and steel, up/down rails and the lead
+	default:						return LOADOUT_POSITION_BUILDING;	// the block, flint and steel, up/down rails and the goat horn
 	}
 }
 
@@ -141,7 +141,7 @@ bool SteveMedieval()
 int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
 {
 	int n = 0;
-	if ( SteveMedieval() )	// melee only: no blocks, ranged weapon, TNT, rails or mobs (so no lead)
+	if ( SteveMedieval() )	// melee only: no blocks, ranged weapon, TNT, rails or mobs (so no horn)
 	{
 		pSlots[n++] = STEVE_HOTBAR_MELEE;
 		return n;
@@ -162,7 +162,7 @@ int SteveHotbarLayout( CTFPlayer *pPlayer, int *pSlots )
 	default:
 		break;
 	}
-	pSlots[n++] = STEVE_HOTBAR_LEAD;
+	pSlots[n++] = STEVE_HOTBAR_HORN;
 	return n;
 }
 

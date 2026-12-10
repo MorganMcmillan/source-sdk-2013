@@ -172,7 +172,7 @@ steve::HeldItem SteveHotbarItem( C_TFPlayer *pPlayer, int iSlot )
 	case STEVE_HOTBAR_FLINT:		return steve::HeldItem::FlintAndSteel;
 	case STEVE_HOTBAR_RAIL_UP:		return steve::HeldItem::RailUp;
 	case STEVE_HOTBAR_RAIL_DOWN:	return steve::HeldItem::RailDown;
-	case STEVE_HOTBAR_LEAD:			return steve::HeldItem::Lead;
+	case STEVE_HOTBAR_HORN:			return steve::HeldItem::GoatHorn;
 	default:						return steve::HeldItem::Bow;
 	}
 }
@@ -213,6 +213,12 @@ static bool SteveEggMenuOpen( C_TFPlayer *pPlayer )
 {
 	return pPlayer && pPlayer->IsAlive() && !SteveMedieval() && SteveHeldItem() == steve::HeldItem::SpawnEggChicken
 		&& s_iEggPick < 0 && gpGlobals->curtime >= s_flEggMenuAt;
+}
+
+// The goat horn is in hand: its four modes are the menu, and 1-4 toot them (steve_horn).
+static bool SteveHornMenuOpen( C_TFPlayer *pPlayer )
+{
+	return pPlayer && pPlayer->IsAlive() && !SteveMedieval() && SteveHeldItem() == steve::HeldItem::GoatHorn;
 }
 
 static bool SteveItemIsDrawn( steve::HeldItem item )
@@ -454,7 +460,7 @@ static void SteveItemName( steve::HeldItem item, int iTeam, char *pszOut, int nO
 	case steve::HeldItem::RailDown:     pszFixed = "Rails (Down)"; break;
 	case steve::HeldItem::FlintAndSteel: pszFixed = "Flint and Steel"; break;
 	case steve::HeldItem::Minecart:     pszFixed = "Minecart"; break;
-	case steve::HeldItem::Lead:         pszFixed = "Lead"; break;
+	case steve::HeldItem::GoatHorn:     pszFixed = "Goat Horn"; break;
 	case steve::HeldItem::Ladder:       pszFixed = "Ladder"; break;
 	case steve::HeldItem::Tnt:          pszToken = "#Steve_Item_TNT"; break;
 	case steve::HeldItem::Sword:        pszToken = "#Steve_Item_Sword"; break;
@@ -634,6 +640,8 @@ public:
 		DrawAttackIndicator( pPlayer, scale, w, h );
 		if ( SteveEggMenuOpen( pPlayer ) )
 			DrawEggMenu( pPlayer, scale, w, h );
+		else if ( SteveHornMenuOpen( pPlayer ) )
+			DrawHornMenu( pPlayer, scale, w, h );
 
 		// Hotbar
 		int iLayout[STEVE_HOTBAR_COUNT];
@@ -827,21 +835,7 @@ private:
 		const int kPitch = 34, W = n * kPitch + 8, H = bCompact ? 50 : 84;
 		const int px = w / 2 - W / 2, py = h / 2 - H / 2 - 20;
 		const int t = m_iSwitcher;
-		// The panel: the body of Minecraft's nine-slice (no title band), its 4 px edges kept and the flat rest stretched.
-		// The top corners and edge are the bottom ones turned over (the sheet's body has no rounded top), a row at a time.
-		for ( int r = 0; r < 4; ++r )
-		{
-			DrawTexels( t, scale, px, py + r, 0, 74 - r, 4, 1, 255, 255, 255, 255 );
-			DrawTexels( t, scale, px + W - 4, py + r, 121, 74 - r, 4, 1, 255, 255, 255, 255 );
-			DrawTexels( t, scale, px + 4, py + r, 60, 74 - r, 1, 1, 255, 255, 255, 255, false, W - 8, 1 );
-		}
-		DrawSprite( t, scale, px, py + H - 4, 0, 71, 4, 4 );
-		DrawSprite( t, scale, px + W - 4, py + H - 4, 121, 71, 4, 4 );
-		DrawTexels( t, scale, px + 4, py + H - 4, 60, 71, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
-		DrawTexels( t, scale, px, py + 4, 0, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
-		DrawTexels( t, scale, px + W - 4, py + 4, 121, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
-		DrawTexels( t, scale, px + 4, py + 4, 60, 40, 1, 1, 255, 255, 255, 255, false, W - 8, H - 8 );
-
+		DrawSwitcherPanel( scale, px, py, W, H );
 		char sz[64];
 		const int iMetal = pPlayer->GetAmmoCount( TF_AMMO_METAL );
 		for ( int k = 0; k < n; ++k )
@@ -907,6 +901,61 @@ private:
 			return;
 		V_snprintf( sz, sizeof( sz ), "Press 1-%d, then right-click", n );
 		DrawMcText( sz, px + W / 2 - TextWidth( sz ) / 2, py + H - 13, 0xAAAAAA, 255, scale, true );
+	}
+
+	// The body of Minecraft's game mode switcher panel, W x H at (px, py).
+	void DrawSwitcherPanel( int scale, int px, int py, int W, int H )
+	{
+		const int t = m_iSwitcher;
+		// The panel: the body of Minecraft's nine-slice (no title band), its 4 px edges kept and the flat rest stretched.
+		// The top corners and edge are the bottom ones turned over (the sheet's body has no rounded top), a row at a time.
+		for ( int r = 0; r < 4; ++r )
+		{
+			DrawTexels( t, scale, px, py + r, 0, 74 - r, 4, 1, 255, 255, 255, 255 );
+			DrawTexels( t, scale, px + W - 4, py + r, 121, 74 - r, 4, 1, 255, 255, 255, 255 );
+			DrawTexels( t, scale, px + 4, py + r, 60, 74 - r, 1, 1, 255, 255, 255, 255, false, W - 8, 1 );
+		}
+		DrawSprite( t, scale, px, py + H - 4, 0, 71, 4, 4 );
+		DrawSprite( t, scale, px + W - 4, py + H - 4, 121, 71, 4, 4 );
+		DrawTexels( t, scale, px + 4, py + H - 4, 60, 71, 1, 4, 255, 255, 255, 255, false, W - 8, 4 );
+		DrawTexels( t, scale, px, py + 4, 0, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
+		DrawTexels( t, scale, px + W - 4, py + 4, 121, 40, 4, 1, 255, 255, 255, 255, false, 4, H - 8 );
+		DrawTexels( t, scale, px + 4, py + 4, 60, 40, 1, 1, 255, 255, 255, 255, false, W - 8, H - 8 );
+
+	}
+
+	// The goat horn's menu: the same switcher, a cell per mode (steve_horn 0-3), the current one framed.
+	void DrawHornMenu( C_TFPlayer *pPlayer, int scale, int w, int h )
+	{
+		static const char *const s_pszMode[] = { "Attack", "Target", "Stop", "Return" };
+		const bool bCompact = SteveHudMinMode();
+		const int n = 4, kPitch = 34, W = n * kPitch + 8, H = bCompact ? 38 : 56;
+		const int px = w / 2 - W / 2, py = h / 2 - H / 2 - 20;
+		const int t = m_iSwitcher;
+		DrawSwitcherPanel( scale, px, py, W, H );
+		const float flLeft = pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN );
+		char sz[64];
+		for ( int k = 0; k < n; ++k )
+		{
+			const int sx = px + 8 + kPitch * k, sy = py + 8, cx = sx + 13;
+			DrawSprite( t, scale, sx, sy, 0, 128, 26, 26 );
+			const int iTexture = m_iItems[ (int)steve::HeldItem::GoatHorn ];
+			if ( iTexture != -1 )
+			{
+				const int iShade = bCompact && flLeft > 0.0f ? 115 : 255;
+				vgui::surface()->DrawSetColor( iShade, iShade, iShade, 255 );
+				vgui::surface()->DrawSetTexture( iTexture );
+				vgui::surface()->DrawTexturedRect( ( sx + 5 ) * scale, ( sy + 5 ) * scale, ( sx + 21 ) * scale, ( sy + 21 ) * scale );
+			}
+			if ( !bCompact )
+				DrawCooldown( sx + 5, sy + 5, scale, flLeft );
+			if ( k == pPlayer->GetSteveHornMode() )
+				DrawSprite( t, scale, sx, sy, 26, 128, 26, 26 );
+			V_snprintf( sz, sizeof( sz ), "%d", k + 1 );
+			DrawMcText( sz, sx + 3, sy + 3, 0xAAAAAA, 255, scale, true );
+			if ( !bCompact )
+				DrawMcText( s_pszMode[k], cx - TextWidth( s_pszMode[k] ) / 2, sy + 29, 0xFFFFFF, 255, scale, true );
+		}
 	}
 
 	// ItemRenderer.renderGuiItemDecorations' cooldown over the 16x16 icon at (x, y).
@@ -1220,7 +1269,7 @@ private:
 											"vgui/steve/items/skeleton_spawn_egg", "vgui/steve/items/wither_skeleton_spawn_egg",
 											"vgui/steve/items/creeper_spawn_egg", "vgui/steve/items/vindicator_spawn_egg",
 											"vgui/steve/items/ghast_spawn_egg", "vgui/steve/items/wither_summon",
-											"vgui/steve/items/lead", "vgui/steve/items/ladder",
+											"vgui/steve/items/goat_horn", "vgui/steve/items/ladder",
 											"vgui/steve/items/diamond_axe", "vgui/steve/items/diamond_pickaxe", "vgui/steve/items/netherite_hoe",
 											"vgui/steve/items/ice", pszPlanks, "vgui/steve/items/end_stone", "vgui/steve/items/obsidian",
 											"vgui/steve/items/mace", "vgui/steve/items/wind_charge",
@@ -1292,6 +1341,17 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 				engine->ClientCmd( VarArgs( "steve_egg_choose %d\n", order[ keynum - KEY_1 ] ) );
 			return true;
 		}
+		if ( SteveHornMenuOpen( pPlayer ) && keynum <= KEY_4 )
+		{
+			if ( down )
+			{
+				if ( pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN ) > 0.0f )
+					pPlayer->EmitSound( "Player.DenyWeaponSelection" );	// the horn is still cooling down
+				else
+					engine->ClientCmd( VarArgs( "steve_horn %d\n", (int)( keynum - KEY_1 ) ) );
+			}
+			return true;
+		}
 		// 1-9 are the hotbar.
 		const int iSlot = (int)( keynum - KEY_1 ) + 1;
 		int iLayout[STEVE_HOTBAR_COUNT];
@@ -1313,6 +1373,11 @@ bool SteveHandlesKeyInput( int down, ButtonCode_t keynum, const char *pszCurrent
 		return true;
 	}
 	// Minecraft's controls: left click breaks blocks (or swings the sword), right click places or uses.
+	if ( keynum == MOUSE_LEFT && down && SteveHeldItem() == steve::HeldItem::GoatHorn )
+	{
+		SteveSelectHotbarSlot( s_iPrevSlot );	// like the egg's menu: a left click backs out
+		return true;
+	}
 	if ( keynum == MOUSE_LEFT && down && SteveHeldItem() == steve::HeldItem::SpawnEggChicken )
 	{
 		// The Engineer's PDA goes back to his last weapon on a left click. With a mob picked it goes back to the menu first.

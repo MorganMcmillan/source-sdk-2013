@@ -855,6 +855,8 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropBool( SENDINFO( m_bSteveCrossbowLoaded ) ),
 	SendPropBool( SENDINFO( m_bSteveEggSiteOk ) ),
 	SendPropVector( SENDINFO( m_vecSteveEggSite ), -1, SPROP_COORD ),
+	SendPropInt( SENDINFO( m_nSteveHornMode ), 3, SPROP_UNSIGNED ),
+	SendPropVector( SENDINFO( m_vecSteveHornTarget ), -1, SPROP_COORD ),
 	SendPropFloat( SENDINFO( m_flSteveDrawStart ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flSteveSwingStart ), 0, SPROP_NOSCALE ),
 	SendPropBool( SENDINFO( m_bSteveMining ) ),
@@ -1129,6 +1131,8 @@ CTFPlayer::CTFPlayer()
 	m_bSteveCrossbowLoaded = false;
 	m_bSteveEggSiteOk = false;
 	m_vecSteveEggSite.Init( 0, 0, 0 );
+	m_nSteveHornMode = 0;
+	m_vecSteveHornTarget.Init( 0, 0, 0 );
 	m_flSteveDrawStart = 0.0f;
 	m_flSteveSwingStart = 0.0f;
 	m_bSteveMining = false;

@@ -3929,6 +3929,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_TFPlayer, DT_TFPlayer, CTFPlayer )
 	RecvPropBool( RECVINFO( m_bSteveCrossbowLoaded ) ),
 	RecvPropBool( RECVINFO( m_bSteveEggSiteOk ) ),
 	RecvPropVector( RECVINFO( m_vecSteveEggSite ) ),
+	RecvPropInt( RECVINFO( m_nSteveHornMode ) ),
+	RecvPropVector( RECVINFO( m_vecSteveHornTarget ) ),
 	RecvPropFloat( RECVINFO( m_flSteveDrawStart ) ),
 	RecvPropFloat( RECVINFO( m_flSteveSwingStart ) ),
 	RecvPropBool( RECVINFO( m_bSteveMining ) ),
@@ -4130,6 +4132,8 @@ C_TFPlayer::C_TFPlayer() :
 	m_bSteveCrossbowLoaded = false;
 	m_bSteveEggSiteOk = false;
 	m_vecSteveEggSite.Init( 0, 0, 0 );
+	m_nSteveHornMode = 0;
+	m_vecSteveHornTarget.Init( 0, 0, 0 );
 	m_flSteveDrawStart = 0.0f;
 	m_flSteveSwingStart = 0.0f;
 	m_bSteveMining = false;

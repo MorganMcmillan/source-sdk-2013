@@ -1308,6 +1308,7 @@ static const char *s_SteveSounds[] = {
 	"Steve.item.flintandsteel.use", "Steve.entity.arrow.shoot", "Steve.entity.player.attack.strong",
 	"Steve.block.grass.break", "Steve.block.grass.place", "Steve.item.crossbow.shoot", "Steve.item.crossbow.loading_start",
 	"Steve.item.crossbow.loading_middle", "Steve.item.crossbow.loading_end",
+	"Steve.item.goat_horn.sound.0", "Steve.item.goat_horn.sound.2", "Steve.item.goat_horn.sound.4", "Steve.item.goat_horn.sound.6",
 };
 
 class CSteveGridSystem : public CAutoGameSystemPerFrame

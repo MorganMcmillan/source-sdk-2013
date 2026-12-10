@@ -1,7 +1,7 @@
 //========= Steve (TF2 Realms) ================================================
 //
 // Steve's weapons and hotbar (steve/steve_loadout.h): 1 ranged (bow, crossbow or ender pearls), 2 sword,
-// 3 secondary (TNT or ghast fireballs), 4 flint and steel, 5 wool, 6-8 rails, 9 lead.
+// 3 secondary (TNT or ghast fireballs), 4 flint and steel, 5 wool, 6-8 rails, 9 goat horn.
 // The maths is steve_core's weapons.h (BowItem, CrossbowItem, AbstractArrowEntity,
 // PlayerEntity.attack); this file turns it into Source
 // entities, traces and TF damage.
@@ -177,10 +177,13 @@ static ConVar *const s_pEggCooldowns[] = {
 	&steve_egg_cooldown_wither,
 };
 COMPILE_TIME_ASSERT(ARRAYSIZE(s_pEggCooldowns) == (int)steve::MobType::Count);
-COMPILE_TIME_ASSERT(3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT); // tf_shareddefs.h
+COMPILE_TIME_ASSERT(3 + (int)steve::MobType::Count + 1 == STEVE_COOLDOWN_COUNT); // tf_shareddefs.h (the +1 is the horn)
+
+// Goat horn: Minecraft's horns all share one 7 s cooldown (Instruments: useDuration 7), and the chosen mode lands
+// steve_horn_delay after the toot.
+ConVar steve_horn_cooldown("steve_horn_cooldown", "7", FCVAR_NOTIFY, "Seconds between goat horn toots (Minecraft: 7).");
+ConVar steve_horn_delay("steve_horn_delay", "0.5", FCVAR_NOTIFY, "Seconds from the goat horn toot until the mobs obey it.");
 extern bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type);
-extern bool SteveServer_LeashUse(CTFPlayer *pPlayer);
-extern void SteveServer_DropLeashes(CTFPlayer *pPlayer);
 extern int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob);
 extern int SteveServer_LowMobHealth(CTFPlayer *pPlayer, int iMob);
 extern bool SteveServer_SpawnSite(CTFPlayer *pPlayer, steve::MobType type, Vector &vecPos);
@@ -202,7 +205,7 @@ enum SteveHeld_t
 	STEVE_HELD_FIREBALL,
 	STEVE_HELD_WIND_CHARGE,
 	STEVE_HELD_EGG,
-	STEVE_HELD_LEAD,
+	STEVE_HELD_HORN,
 	STEVE_HELD_LADDER
 };
 
@@ -258,8 +261,8 @@ static SteveHeld_t SteveHeldItem(CTFPlayer *pPlayer, int iSlot)
 		return STEVE_HELD_RAIL_UP;
 	case STEVE_HOTBAR_RAIL_DOWN:
 		return STEVE_HELD_RAIL_DOWN;
-	case STEVE_HOTBAR_LEAD:
-		return STEVE_HELD_LEAD;
+	case STEVE_HOTBAR_HORN:
+		return STEVE_HELD_HORN;
 	default:
 		return STEVE_HELD_NONE;
 	}
@@ -1063,6 +1066,10 @@ struct SteveWeaponState_t
 	float flNextFireball;
 	float flNextWindCharge;
 	float flFallPeakZ;							  // the highest he has been since he last stood on something (the mace's fall distance)
+	float flNextHorn;							  // the goat horn is ready again
+	float flHornApplyAt;						  // when the tooted mode takes effect (0 = none pending)
+	int iHornPending;
+	Vector vecHornPending;						  // the aimed spot, for Target
 	float flNextEgg[(int)steve::MobType::Count];  // each mob's egg has its own cooldown; it isn't reset by dying
 	bool bEggCooling[(int)steve::MobType::Count]; // the egg was on cooldown last tick, so its recharge still needs announcing
 	float flNextPlace;							  // right-click repeat
@@ -1128,6 +1135,46 @@ CON_COMMAND(steve_select, "steve_select <1-8>: the hotbar slot the client is hol
 	w.bMining = false;
 	w.iEggPick = 0; // leaving the chicken (or pressing its key again) puts its menu back up
 	SteveSyncActiveWeapon(pPlayer, w);
+}
+
+void SteveServer_Deny(CBasePlayer *pPlayer);
+static void StevePitchedSound(CTFPlayer *pPlayer, const char *pszSound, float flPitch, bool bPredicted);
+
+CON_COMMAND(steve_horn, "steve_horn <0-3>: toot the held goat horn: 0 attack (ponder), 1 target (admire), 2 stop (yearn), 3 return (seek).")
+{
+	CTFPlayer *pPlayer = SteveWeaponPlayer();
+	if (!pPlayer || args.ArgC() < 2)
+		return;
+	SteveWeaponState_t &w = s_Weapon[pPlayer->entindex()];
+	const int iMode = atoi(args.Arg(1));
+	if (iMode < 0 || iMode > 3 || SteveHeldItem(pPlayer, w.iSlot) != STEVE_HELD_HORN)
+		return;
+	if (gpGlobals->curtime < w.flNextHorn)
+	{
+		SteveServer_Deny(pPlayer);
+		return;
+	}
+	if (iMode == 1)
+	{
+		// Target: where he's aiming, taken now (the mobs obey it after the delay).
+		Vector vecFwd;
+		AngleVectors(pPlayer->EyeAngles(), &vecFwd);
+		trace_t tr;
+		CTraceFilterSimple filter(pPlayer, COLLISION_GROUP_NONE);
+		UTIL_TraceLine(pPlayer->EyePosition(), pPlayer->EyePosition() + vecFwd * 8192.0f, MASK_SOLID, &filter, &tr);
+		if (tr.fraction >= 1.0f)
+		{
+			SteveServer_Deny(pPlayer); // aiming at the sky
+			return;
+		}
+		w.vecHornPending = tr.endpos + tr.plane.normal * 4.0f;
+	}
+	// The instruments in Minecraft's order: ponder 0, seek 2, admire 4, yearn 6.
+	static const char *const s_pszHorn[] = {"Steve.item.goat_horn.sound.0", "Steve.item.goat_horn.sound.4", "Steve.item.goat_horn.sound.6", "Steve.item.goat_horn.sound.2"};
+	StevePitchedSound(pPlayer, s_pszHorn[iMode], 0.0f, false);
+	w.flNextHorn = gpGlobals->curtime + steve_horn_cooldown.GetFloat();
+	w.iHornPending = iMode;
+	w.flHornApplyAt = gpGlobals->curtime + MAX(0.0f, steve_horn_delay.GetFloat());
 }
 
 CON_COMMAND(steve_egg_pick, "steve_egg_pick <mob>: the mob the held Spawn Egg Chicken places next (steve::MobType), or -1 to go back to its menu.")
@@ -1580,8 +1627,6 @@ static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 		SteveWindChargeShoot(pPlayer, w);
 	else if (held == STEVE_HELD_EGG)
 		SteveEggUse(pPlayer, w);
-	else if (held == STEVE_HELD_LEAD)
-		SteveServer_LeashUse(pPlayer);
 }
 
 static void SteveSecondaryUp(CTFPlayer *pPlayer, SteveWeaponState_t &w)
@@ -1760,6 +1805,9 @@ public:
 				s_Weapon[i].bAmmoGiven = false;
 				s_Weapon[i].bWasDead = true;
 				s_Weapon[i].iEggPick = 0;
+				s_Weapon[i].flHornApplyAt = 0.0f;
+				if (pPlayer && !pPlayer->IsPlayerClass(TF_CLASS_STEVE))
+					pPlayer->SetSteveHornMode(0); // his mobs are gone with the class
 				s_SelfEffects[i].RemoveAll();	// bursts of the shots of his last life
 				// The client can't send "-steve_*" for a button released while Steve is dead, so don't
 				// carry a held right or left click (or a half-drawn bow) into the next life.
@@ -1816,6 +1864,14 @@ public:
 					CBaseEntity::EmitSound(filter, pPlayer->entindex(), "TFPlayer.ReCharged");
 				}
 			}
+			if (w.flHornApplyAt > 0.0f && gpGlobals->curtime >= w.flHornApplyAt)
+			{
+				w.flHornApplyAt = 0.0f;
+				pPlayer->SetSteveHornMode(w.iHornPending);
+				if (w.iHornPending == 1)
+					pPlayer->SetSteveHornTarget(w.vecHornPending);
+			}
+			pPlayer->SetSteveCooldown(STEVE_COOLDOWN_HORN, w.flNextHorn, steve_horn_cooldown.GetFloat());
 			for (int iSlot = 0; iSlot < 3; ++iSlot)
 			{
 				float flEnd, flLength;
@@ -1838,8 +1894,6 @@ public:
 			pPlayer->SetSteveCrossbowLoaded(w.bCrossbowLoaded);
 			pPlayer->SetSteveDrawStart(w.flDrawStart);
 			const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);
-			if (held != STEVE_HELD_LEAD)
-				SteveServer_DropLeashes(pPlayer);		// putting the lead away lets every mob go
 			if (w.bPrimary && held != STEVE_HELD_SWORD) // the sword's repeat runs per usercmd (SteveServer_RunCommand)
 				SteveMineStep(pPlayer, w);
 			// CrossbowItem.onUseTick: the string creaks back at 20% of the charge and clicks at 50%.
