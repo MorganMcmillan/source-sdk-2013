@@ -191,7 +191,7 @@
 	{
 		"ControlName"		"ImageButton"
 		"fieldName"			"medic"
-		"xpos"				"c78"
+		"xpos"				"c128"
 		"ypos"				"120"
 		"zpos"				"6"
 		"wide"				"60"
@@ -216,7 +216,7 @@
 	{
 		"ControlName"		"ImageButton"
 		"fieldName"			"sniper"
-		"xpos"				"c128"
+		"xpos"				"c178"
 		"ypos"				"120"
 		"zpos"				"6"
 		"wide"				"60"
@@ -241,7 +241,7 @@
 	{
 		"ControlName"		"ImageButton"
 		"fieldName"			"spy"
-		"xpos"				"c178"
+		"xpos"				"c228"
 		"ypos"				"120"
 		"zpos"				"6"
 		"wide"				"60"
@@ -266,7 +266,7 @@
 	{
 		"ControlName"		"ImageButton"
 		"fieldName"		"steve"
-		"xpos"		"c228"
+		"xpos"		"c40"
 		"ypos"		"120"
 		"zpos"		"6"
 		"wide"		"60"
