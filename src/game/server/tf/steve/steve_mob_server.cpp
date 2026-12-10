@@ -327,7 +327,8 @@ public:
 
 private:
 	void Swing(void) { m_flSwingTime = gpGlobals->curtime; }
-	void HitTarget(CBaseCombatCharacter *pTarget);
+	void HitTarget(CBaseCombatCharacter *pTarget, bool bKnockback = true);
+	void CubeTouch(void);
 	void Knockback(CBaseCombatCharacter *pVictim, const Vector &vecVelocity);
 	void RavagerBlocked(CBaseCombatCharacter *pTarget);
 	void RavagerRoar(void);
@@ -382,6 +383,12 @@ private:
 	float m_flSpeedAttr;
 	steve::MobStats m_CubeStats; // the magma cube's stats at its size (Stats())
 	int m_iJumpDelay = 0;		 // magma cube: ticks until its next hop (CubeMobMoveControl.jumpDelay)
+	struct CubeHurt_t
+	{
+		EHANDLE hVictim;
+		float flNext;
+	};
+	CUtlVector<CubeHurt_t> m_CubeHurt; // magma cube: whom it hurt in the last 10 ticks
 	int m_iCubeTurnTime = 0;	 // and until it picks a new way to hop with no target (CubeMobRandomDirectionGoal)
 	bool m_bCubeAirborne = false;
 	int m_iTeleportTime = 0; // enderman: ticks since it last teleported toward its target
@@ -1222,7 +1229,13 @@ void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 	if (GetMobType() != steve::MobType::Ravager)
 		m_flSpeedAttr = (pTarget ? Stats().targetSpeed : Stats().movementSpeed) * (m_bBaby ? 1.5f : 1.0f);
 	if (GetMobType() == steve::MobType::MagmaCube)
+	{
+		// No attack goal swings: AbstractCubeMob.playerTouch hurts whoever it touches (CubeTouch), with no knockback.
 		CubeTick();
+		CubeTouch();
+		m_bAggressive = pTarget != NULL;
+		return;
+	}
 	// EndermanLookForPlayerGoal.tick: with its target more than 16 blocks off, it teleports toward it every 30 ticks.
 	if (GetMobType() == steve::MobType::Enderman && pTarget && GetRangeSquaredTo(pTarget) > 16.0f * 16.0f * STEVE_BLOCK_HU * STEVE_BLOCK_HU && m_iTeleportTime++ >= 30 && TeleportTowards(pTarget))
 		m_iTeleportTime = 0;
@@ -1302,7 +1315,7 @@ void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 	}
 }
 
-void CSteveMob::HitTarget(CBaseCombatCharacter *pTarget)
+void CSteveMob::HitTarget(CBaseCombatCharacter *pTarget, bool bKnockback)
 {
 	// MobEntity.doHurtTarget: the mob's attack damage, scaled like Steve's hearts. The owner gets the
 	// credit (and the kill); the mob is the inflictor, so the kill feed names it.
@@ -1322,7 +1335,8 @@ void CSteveMob::HitTarget(CBaseCombatCharacter *pTarget)
 	// LivingEntity.knockback: 0.4 from the hit, plus half the mob's ATTACK_KNOCKBACK; pushed away, and up
 	// off the ground by at most 0.4.
 	const float flStrength = steve::mobHitKnockback(GetMobType());
-	Knockback(pTarget, Vector(vecDir.x * flStrength, vecDir.y * flStrength, MIN(0.4f, flStrength)));
+	if (bKnockback)
+		Knockback(pTarget, Vector(vecDir.x * flStrength, vecDir.y * flStrength, MIN(0.4f, flStrength)));
 
 	// WitherSkeletonEntity.doHurtTarget: Wither, 1 half-heart every 40 ticks. As TF2's bleed (a tick every
 	// 0.5 s): the same damage a second, for 5 seconds (vanilla's 10 shortened for TF2's pace).
@@ -1468,6 +1482,57 @@ void CSteveMob::CubeTick(void)
 	vecVel.y = vecFwd.y * flBlocks * STEVE_BLOCK_HU / flAirTime * steve_mob_speed_scale.GetFloat();
 	pLoco->SetVelocity(vecVel);
 	EmitMobSound("jump");
+}
+
+// AbstractCubeMob.playerTouch / push -> dealDamage: every enemy (not just its target) whose box is within the cube's own,
+// widened by Mob.isWithinMeleeAttackRange's sqrt(2.04) - 0.6 blocks each way sideways, and in sight, takes size + 2 half-hearts.
+// LivingEntity's hurt immunity lets a victim be hurt again 10 ticks later; TF2 has none, so it's kept per victim here.
+void CSteveMob::CubeTouch(void)
+{
+	if (IsDying() || GetHornMode() == 2)
+		return;
+	if (TFGameRules() && TFGameRules()->RoundHasBeenWon() && TFGameRules()->GetWinningTeam() != GetTeamNumber())
+		return;
+	for (int h = m_CubeHurt.Count() - 1; h >= 0; --h)
+		if (!m_CubeHurt[h].hVictim.Get() || gpGlobals->curtime >= m_CubeHurt[h].flNext)
+			m_CubeHurt.Remove(h);
+	const float flReach = (sqrtf(2.04f) - 0.6f) * STEVE_BLOCK_HU;
+	const Vector vecMin = GetAbsOrigin() + WorldAlignMins() - Vector(flReach, flReach, 0.0f);
+	const Vector vecMax = GetAbsOrigin() + WorldAlignMaxs() + Vector(flReach, flReach, 0.0f);
+
+	CUtlVector<CBaseCombatCharacter *> victims;
+	CUtlVector<CTFPlayer *> players;
+	CollectPlayers(&players, GetEnemyTeam(GetTeamNumber()), COLLECT_ONLY_LIVING_PLAYERS);
+	FOR_EACH_VEC(players, i)
+		victims.AddToTail(players[i]);
+	for (int i = 0; i < ISteveMobAutoList::AutoList().Count(); ++i)
+	{
+		CSteveMob *pOther = static_cast<CSteveMob *>(ISteveMobAutoList::AutoList()[i]);
+		if (pOther != this)
+			victims.AddToTail(pOther);
+	}
+	FOR_EACH_VEC(victims, v)
+	{
+		CBaseCombatCharacter *pVictim = victims[v];
+		if (!IsValidTarget(pVictim))
+			continue;
+		const Vector vecVMin = pVictim->GetAbsOrigin() + pVictim->WorldAlignMins(), vecVMax = pVictim->GetAbsOrigin() + pVictim->WorldAlignMaxs();
+		if (vecVMin.x > vecMax.x || vecVMax.x < vecMin.x || vecVMin.y > vecMax.y || vecVMax.y < vecMin.y || vecVMin.z > vecMax.z || vecVMax.z < vecMin.z)
+			continue;
+		if (!IsLineOfSightClear(pVictim))
+			continue;
+		// Each victim is hurt at most every 10 ticks by this cube: an entry stays in the list until that time is up.
+		bool bWaiting = false;
+		FOR_EACH_VEC(m_CubeHurt, h)
+			bWaiting = bWaiting || m_CubeHurt[h].hVictim.Get() == pVictim;
+		if (bWaiting)
+			continue;
+		CubeHurt_t hurt;
+		hurt.hVictim = pVictim;
+		hurt.flNext = gpGlobals->curtime + 10.0f * STEVE_TICK_INTERVAL;
+		m_CubeHurt.AddToTail(hurt);
+		HitTarget(pVictim, false);
+	}
 }
 
 // AbstractCubeMob.remove: 2 + nextInt(3) cubes of half the size, in a 2x2 spread of half the dead one's width over its middle,
