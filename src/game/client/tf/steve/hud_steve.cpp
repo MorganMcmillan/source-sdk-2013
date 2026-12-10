@@ -49,6 +49,7 @@ ConVar steve_hud( "steve_hud", "0", FCVAR_ARCHIVE, "Show Steve's Minecraft hotba
 ConVar steve_hud_score( "steve_hud_score", "-1", FCVAR_CHEAT, "Show this number instead of the round score on the experience bar (-1 = the real score)." );
 ConVar steve_selected_slot( "steve_selected_slot", "0", FCVAR_ARCHIVE, "Selected hotbar slot (0-5)." );
 extern ConVar steve_cost_wool, steve_cost_rail, steve_cost_tnt, steve_cost_ladder, steve_crit_airtime;
+extern float SteveMeleeRechargeLeft( C_TFPlayer *pPlayer, int iSlot, float flRechargeTicks );	// c_steve_grid.cpp: his own predicted swing
 extern ConVar steve_cost_ice, steve_cost_planks, steve_cost_end_stone, steve_cost_obsidian;
 
 // First-person swing animation (Minecraft's swingProgress), driven by the mouse buttons.
@@ -732,7 +733,7 @@ private:
 			m_flLastGrounded = gpGlobals->curtime;
 		const float flAirtime = steve_crit_airtime.GetFloat();
 		const bool bCrit = flAirtime < 0.0f || ( pPlayer->GetGroundEntity() == NULL && gpGlobals->curtime - m_flLastGrounded >= flAirtime );
-		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, pPlayer->GetSteveCooldownFraction( iSlot ), bTarget, bCrit, flRecharge );
+		const steve::hud::AttackIndicator ind = steve::hud::layoutAttackIndicator( w, h, SteveMeleeRechargeLeft( pPlayer, iSlot, flRecharge ), bTarget, bCrit, flRecharge );
 		if ( ind.kind == steve::hud::AttackIndicator::Kind::Charging )
 		{
 			DrawSprite( m_iIcons, scale, ind.x, ind.y, 36, 94, 16, 4 );

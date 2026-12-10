@@ -104,6 +104,39 @@ static bool SteveScheduleSelfEffect(CBasePlayer *pOwner, int nShotCmd, int nTick
 	return true;
 }
 
+// Takes back a queued effect that hasn't landed yet (its shot didn't burst where it was foreseen): his client drops it too.
+static void SteveCancelSelfEffect(CBasePlayer *pOwner, int id)
+{
+	if (!pOwner || !id)
+		return;
+	CUtlVector<SteveSelfEffect_t> &effects = s_SelfEffects[pOwner->entindex()];
+	for (int i = effects.Count() - 1; i >= 0; --i)
+		if (effects[i].id == id)
+			effects.Remove(i);
+	SteveSelfEffect_t e;
+	e.id = id;
+	e.kind = STEVE_EFFECT_NONE;
+	SteveSendSelfEffect(pOwner, e);
+}
+
+// The burst of a shot (pearl or fireball sim) as it happens: whether its effect on the shooter is queued for the command his
+// client applies it at. It usually is already, foreseen when the shot was fired (SteveForesee*), so it's never late; if the
+// shot burst somewhere else (a player stepped in, a block changed), that's taken back and this burst queued instead.
+template <class Sim>
+static bool SteveBurstQueued(CBasePlayer *pOwner, Sim *pSim, int iKind, const Vector &vecA, const Vector &vecB, bool bHitPlayer)
+{
+	if (pSim->nForeseenTicks)
+	{
+		if (!bHitPlayer && pSim->nTicks == pSim->nForeseenTicks && (vecA - pSim->vecForeseen).Length() < 2.0f)
+			return true;
+		SteveCancelSelfEffect(pOwner, pSim->nShotCmd);
+		pSim->nForeseenTicks = 0;
+	}
+	if (bHitPlayer)
+		return false;
+	return SteveScheduleSelfEffect(pOwner, pSim->nShotCmd, pSim->nTicks, iKind, pSim->vecStart, vecA, vecB);
+}
+
 // Tells his client an effect of his, and the command it lands at (the "SteveSelfEffect" message, c_steve_grid.cpp).
 static void SteveSendSelfEffect(CBasePlayer *pOwner, const SteveSelfEffect_t &e)
 {
@@ -453,11 +486,40 @@ struct StevePearlSim_t
 	int nShotCmd = 0;
 	int nTicks = 0;
 	Vector vecStart = vec3_origin;
+	// Where it was foreseen to burst when it was fired (SteveForeseePearl), with its effect already queued: 0 ticks for none.
+	int nForeseenTicks = 0;
+	Vector vecForeseen = vec3_origin;
 };
 
 CSteveEnderPearlEntity::~CSteveEnderPearlEntity()
 {
 	delete m_pSim;
+}
+
+// The server's sim runs on its own clock, which trails the thrower's commands a little, so the burst it finds would often
+// land a command or two after the one his client applies it at, and his client would be corrected back and forth until
+// the server caught up. So the flight is run ahead on a copy as it's thrown (ticks are deterministic), and the effect of
+// where it will land is queued then, for that command. SteveBurstQueued checks the real burst against it.
+static void SteveForeseePearl(CBasePlayer *pOwner, StevePearlSim_t *pSim)
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	if (!pGrid || !pSim->nShotCmd)
+		return;
+	steve::PearlState copy = pSim->state;
+	for (int k = 1; k <= 400; ++k) // its 20 seconds
+	{
+		const steve::Vec3d delta = copy.delta;
+		const steve::ProjectileTickResult r = pGrid->World().tickPearl(copy);
+		if (r.kind == steve::ProjectileTickResult::Kind::Flying)
+			continue;
+		if (r.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
+			SteveScheduleSelfEffect(pOwner, pSim->nShotCmd, k, STEVE_EFFECT_PEARL, pSim->vecStart, SteveToSource(r.location), SteveDeltaToSource(delta)))
+		{
+			pSim->nForeseenTicks = k;
+			pSim->vecForeseen = SteveToSource(r.location);
+		}
+		return;
+	}
 }
 
 CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw(CBasePlayer *pOwner)
@@ -477,6 +539,7 @@ CSteveEnderPearlEntity *CSteveEnderPearlEntity::Throw(CBasePlayer *pOwner)
 	if (pOwner->GetCurrentCommand() && pOwner->IsPredictingWeapons())
 		pPearl->m_pSim->nShotCmd = pOwner->CurrentCommandNumber();
 	pPearl->m_pSim->vecStart = SteveToSource(st.pos);
+	SteveForeseePearl(pOwner, pPearl->m_pSim);
 	pPearl->m_pSim->flBornTime = gpGlobals->curtime;
 	pPearl->m_pSim->prevPos = st.pos;
 	pPearl->m_pSim->flAcc = 0.0f;
@@ -542,8 +605,8 @@ void CSteveEnderPearlEntity::PearlThink()
 	CTFPlayer *pOwner = ToTFPlayer(GetOwnerEntity());
 	// Against a block or the map, his client has flown the same pearl and lands him in his own run of the command
 	// this lands at (SteveServer_RunCommand queues the rest of it).
-	if (pOwner && pOwner->IsAlive() && result.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
-		SteveScheduleSelfEffect(pOwner, m_pSim->nShotCmd, m_pSim->nTicks, STEVE_EFFECT_PEARL, m_pSim->vecStart, SteveToSource(result.location), SteveDeltaToSource(delta)))
+	if (pOwner && pOwner->IsAlive() &&
+		SteveBurstQueued(pOwner, m_pSim, STEVE_EFFECT_PEARL, SteveToSource(result.location), SteveDeltaToSource(delta), result.kind == steve::ProjectileTickResult::Kind::HitPlayer))
 	{
 		UTIL_Remove(this);
 		return;
@@ -596,6 +659,8 @@ struct SteveFireballSim_t
 	int nShotCmd = 0;	// as StevePearlSim_t
 	int nTicks = 0;
 	Vector vecStart = vec3_origin;
+	int nForeseenTicks = 0;
+	Vector vecForeseen = vec3_origin;
 	// A mob's: the mob (the inflictor, so the kill feed names it), its Steve (credited) and the damage scale.
 	EHANDLE hShooter;
 	CHandle<CBasePlayer> hCredit;
@@ -605,6 +670,34 @@ struct SteveFireballSim_t
 CSteveFireballEntity::~CSteveFireballEntity()
 {
 	delete m_pSim;
+}
+
+// SteveForeseePearl for a wind charge or Steve's fireball: their bursts are worked out as WindBurst and FireballThink do.
+static void SteveForeseeFireball(CBasePlayer *pOwner, SteveFireballSim_t *pSim, int iKind)
+{
+	CSteveGrid *pGrid = CSteveGrid::Get();
+	if (!pGrid || !pSim->nShotCmd)
+		return;
+	steve::FireballState copy = pSim->state;
+	for (int k = 1; k <= 200; ++k) // its 10 seconds
+	{
+		const steve::ProjectileTickResult r = pGrid->World().tickFireball(copy);
+		if (r.kind == steve::ProjectileTickResult::Kind::Flying)
+			continue;
+		if (r.kind == steve::ProjectileTickResult::Kind::HitPlayer)
+			return;
+		Vector vecA, vecB = vec3_origin;
+		if (iKind == STEVE_EFFECT_WIND)
+			SteveWindBurstSite(copy.pos, copy.delta, r, vecA, vecB);
+		else
+			vecA = SteveFireballBlastSite(copy.delta, r);
+		if (SteveScheduleSelfEffect(pOwner, pSim->nShotCmd, k, iKind, pSim->vecStart, vecA, vecB))
+		{
+			pSim->nForeseenTicks = k;
+			pSim->vecForeseen = vecA;
+		}
+		return;
+	}
 }
 
 // A fireball's whole flight state, for the client's own sim (SteveSyncProjectile, and its acceleration).
@@ -686,6 +779,7 @@ CSteveFireballEntity *CSteveFireballEntity::LaunchWindCharge(CBasePlayer *pOwner
 	if (pOwner->GetCurrentCommand() && pOwner->IsPredictingWeapons())
 		pBall->m_pSim->nShotCmd = pOwner->CurrentCommandNumber();
 	pBall->m_pSim->vecStart = SteveToSource(st.pos);
+	SteveForeseeFireball(pOwner, pBall->m_pSim, STEVE_EFFECT_WIND);
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
 	pBall->m_pSim->flAcc = 0.0f;
@@ -725,8 +819,8 @@ void CSteveFireballEntity::WindBurst(const steve::ArrowTickResult &result)
 
 	// Against a block or the map, the thrower's client has flown the same charge: it plays the burst and pushes him
 	// itself, in its run of the command this lands at.
-	const bool bPredicted = pOwner && pOwner->IsAlive() && result.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
-							SteveScheduleSelfEffect(pOwner, m_pSim->nShotCmd, m_pSim->nTicks, STEVE_EFFECT_WIND, m_pSim->vecStart, vecCenter, vecNormal);
+	const bool bPredicted = pOwner && pOwner->IsAlive() &&
+							SteveBurstQueued(pOwner, m_pSim, STEVE_EFFECT_WIND, vecCenter, vecNormal, result.kind == steve::ProjectileTickResult::Kind::HitPlayer);
 	{
 		CPASAttenuationFilter filter(this, "Steve.entity.wind_charge.wind_burst");
 		if (bPredicted)
@@ -748,6 +842,7 @@ CSteveFireballEntity *CSteveFireballEntity::Launch(CBasePlayer *pOwner)
 	if (pOwner->GetCurrentCommand() && pOwner->IsPredictingWeapons())
 		pBall->m_pSim->nShotCmd = pOwner->CurrentCommandNumber();
 	pBall->m_pSim->vecStart = SteveToSource(st.pos);
+	SteveForeseeFireball(pOwner, pBall->m_pSim, STEVE_EFFECT_FIREBALL);
 	pBall->m_pSim->flBornTime = gpGlobals->curtime;
 	pBall->m_pSim->prevPos = st.pos;
 	pBall->m_pSim->flAcc = 0.0f;
@@ -842,11 +937,15 @@ void CSteveFireballEntity::Deflected(CBaseEntity *pDeflectedBy, Vector &vecDir)
 	CTFPlayer *pPyro = ToTFPlayer(pDeflectedBy);
 	if (!pPyro || !m_pSim || !dynamic_cast<CTFFlameThrower *>(pPyro->GetActiveTFWeapon()))
 		return;
+	CBasePlayer *pShooter = ToBasePlayer(GetOwnerEntity()); // before it's the Pyro's
 	steve::fireballRedirect(m_pSim->state, SourceDirToSteve(vecDir), pPyro->entindex(),
 							steve::BlockOwner{pPyro->entindex(), pPyro->GetTeamNumber()});
 	SteveSyncFireball(this, false); // its new heading, from the next tick on
 	ChangeTeam(pPyro->GetTeamNumber());
 	SetOwnerEntity(pPyro);
+	if (m_pSim->nForeseenTicks)
+		SteveCancelSelfEffect(pShooter, m_pSim->nShotCmd); // it won't burst where it was foreseen
+	m_pSim->nForeseenTicks = 0;
 	m_pSim->nShotCmd = 0; // no longer his shooter's: the shooter's client doesn't know where it'll go
 	// A mob's, sent back: now the Pyro's (a reflected fireball kills a ghast outright).
 	m_pSim->hCredit = pPyro;
@@ -903,8 +1002,8 @@ void CSteveFireballEntity::FireballThink()
 	// Against a block or the map, the shooter's client has flown the same fireball and lets him off at the same moment:
 	// it plays the blast and moves him itself, in its run of the command this lands at.
 	CTFPlayer *pShooter = ToTFPlayer(GetOwnerEntity());
-	const bool bPredicted = pShooter && pShooter->IsAlive() && m_iKind == STEVE_FIREBALL_STEVE && result.kind != steve::ProjectileTickResult::Kind::HitPlayer &&
-							SteveScheduleSelfEffect(pShooter, m_pSim->nShotCmd, m_pSim->nTicks, STEVE_EFFECT_FIREBALL, m_pSim->vecStart, vecOrigin, vec3_origin);
+	const bool bPredicted = pShooter && pShooter->IsAlive() && m_iKind == STEVE_FIREBALL_STEVE &&
+							SteveBurstQueued(pShooter, m_pSim, STEVE_EFFECT_FIREBALL, vecOrigin, vec3_origin, result.kind == steve::ProjectileTickResult::Kind::HitPlayer);
 
 	Steve_SendExplosion(vecOrigin, 1.0f, false, bPredicted ? pShooter : NULL); // the fireball's power
 	{
