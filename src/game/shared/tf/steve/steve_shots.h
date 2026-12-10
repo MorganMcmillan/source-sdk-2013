@@ -388,11 +388,12 @@ inline bool SteveMobSpawnSite( CBasePlayer *pPlayer, steve::MobType type, float 
 		return false;
 	}
 
-	// Room for its whole hitbox, not just the movement hull big mobs (the ghast) move with: what's shown before it's placed
-	// is its full-size model, and it mustn't overlap a wall or the ceiling.
-	Vector mins, maxs;
-	SteveMobBounds( type, mins, maxs );
-	const float flHalf = maxs.x;
+	// Room to stand: its movement hull (big mobs' is narrower than their hitbox). A flier's whole hitbox is checked further down.
+	Vector fullMins, fullMaxs;
+	SteveMobBounds( type, fullMins, fullMaxs );
+	const bool bFlies = steve::mobFlies( type );
+	const float flHalf = SteveMobMoveHalfWidth( type );
+	const Vector mins( -flHalf, -flHalf, 0.0f ), maxs( flHalf, flHalf, SteveMobMoveHeight( type ) );
 	// Where the mob goes: under the aimed point, or out from a wall at its foot. Anything facing up at all
 	// (floors, slopes, stair treads, bumpy displacements) counts as ground.
 	Vector vecPoint = tr.endpos;
@@ -408,7 +409,7 @@ inline bool SteveMobSpawnSite( CBasePlayer *pPlayer, steve::MobType type, float 
 		Vector vecOut = tr.plane.normal;
 		vecOut.z = 0.0f;
 		vecOut.NormalizeInPlace();
-		vecPoint = tr.endpos + vecOut * ( flHalf + 2.0f );
+		vecPoint = tr.endpos + vecOut * ( ( bFlies ? fullMaxs.x : flHalf ) + 2.0f );	// a flier's whole width must clear the wall
 		flDrop = 2.0f * STEVE_BLOCK_HU;
 	}
 
@@ -449,6 +450,29 @@ inline bool SteveMobSpawnSite( CBasePlayer *pPlayer, steve::MobType type, float 
 		return false;
 	}
 	vecPos.z += 1.0f;
+	// A flier is shown at its full size and mustn't overlap a wall or the ceiling, but it floats: a bump in the ground lifts it
+	// a little (up to a block) instead of refusing it. The ground was settled with the movement hull above, so this only has
+	// to find the room around and overhead.
+	if ( bFlies )
+	{
+		bool bClear = false;
+		for ( float flLift = 0.0f; flLift <= 1.0f && !bClear; flLift += 0.25f )
+		{
+			trace_t box;
+			const Vector vecAt = vecPos + Vector( 0, 0, flLift * STEVE_BLOCK_HU );
+			UTIL_TraceHull( vecAt, vecAt, fullMins, fullMaxs, MASK_NPCSOLID | CONTENTS_PLAYERCLIP, &filter, &box );
+			if ( !box.startsolid && !box.allsolid )
+			{
+				vecPos = vecAt;
+				bClear = true;
+			}
+		}
+		if ( !bClear )
+		{
+			V_snprintf( szFail, nFail, "not enough room for a %s here", steve::mobStats( type ).name );
+			return false;
+		}
+	}
 	return true;
 }
 
