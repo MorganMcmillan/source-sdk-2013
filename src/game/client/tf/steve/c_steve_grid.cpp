@@ -3339,7 +3339,7 @@ void SteveSetModelPanelTeam( vgui::Panel *pPanel, int iTeam )
 // the teleporter's team-coloured ground circle sits on the spot with the capture point's arrow floating over it.
 // Only the owner sees it; the mobs' commands are server-side.
 //-----------------------------------------------------------------------------
-bool SteveHornAimPoint( Vector &vecAt );	// hud_steve.cpp
+bool SteveHornMarkerPoint( Vector &vecAt );	// hud_steve.cpp
 
 class CSteveHornMarker : public CAutoGameSystemPerFrame
 {
@@ -3353,20 +3353,16 @@ public:
 	{
 		C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 		Vector vecAt;
-		// While he aims a Target, it follows his crosshair; once sent, it stays on the spot the mobs were sent to.
+		// While he aims a Target, it follows his crosshair; once sent, it stays on the spot the mobs were sent to, as long as the horn is held.
 		if ( !pPlayer || !pPlayer->IsAlive() || !pPlayer->IsPlayerClass( TF_CLASS_STEVE ) )
 		{
 			Clear();
 			return;
 		}
-		if ( !SteveHornAimPoint( vecAt ) )
+		if ( !SteveHornMarkerPoint( vecAt ) )
 		{
-			if ( pPlayer->GetSteveHornMode() != 1 )
-			{
-				Clear();
-				return;
-			}
-			vecAt = pPlayer->GetSteveHornTarget();
+			Clear();	// the horn isn't held, or the mobs aren't on Target
+			return;
 		}
 		const int iTeam = pPlayer->GetTeamNumber();
 		if ( !m_pCircle.IsValid() || !m_pArrow || iTeam != m_iTeam )

@@ -243,11 +243,19 @@ static bool SteveHornTrace( C_TFPlayer *pPlayer, Vector &vecAt )
 	return true;
 }
 
-// For the Target marker (c_steve_grid.cpp): where it would go now, while he's aiming.
-bool SteveHornAimPoint( Vector &vecAt )
+// For the Target marker (c_steve_grid.cpp), shown only while the horn is held: at his crosshair while he aims, otherwise on the
+// spot the mobs were last sent to (Target mode). False when there's nothing to show.
+bool SteveHornMarkerPoint( Vector &vecAt )
 {
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
-	return s_bHornAiming && SteveHornHeld( pPlayer ) && SteveHornTrace( pPlayer, vecAt );
+	if ( !SteveHornHeld( pPlayer ) )
+		return false;
+	if ( s_bHornAiming )
+		return SteveHornTrace( pPlayer, vecAt );
+	if ( pPlayer->GetSteveHornMode() != 1 )
+		return false;
+	vecAt = pPlayer->GetSteveHornTarget();
+	return true;
 }
 
 // Mode 0 attack, 1 target, 2 stop, 3 return. Target aims first unless bNow, which sends the spot he's aiming at.
