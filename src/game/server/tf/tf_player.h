@@ -1569,6 +1569,7 @@ public:
 	void SetSteveMobCount( int iMob, int n ) { if ( iMob >= 0 && iMob < STEVE_MOB_TYPES && m_nSteveMobCount[iMob] != n ) m_nSteveMobCount.Set( iMob, n ); }
 	void SetSteveMobLowHealth( int iMob, int n ) { if ( iMob >= 0 && iMob < STEVE_MOB_TYPES && m_nSteveMobLowHealth[iMob] != n ) m_nSteveMobLowHealth.Set( iMob, n ); }
 	void SetSteveCrossbowLoaded( bool b ) { m_bSteveCrossbowLoaded = b; }
+	void SetSteveEggSite( bool bOk, const Vector &vecSite ) { m_bSteveEggSiteOk = bOk; if ( bOk ) m_vecSteveEggSite = vecSite; }
 	// When the bow or crossbow draw began (0 = not drawing), for the third-person model's pose and sprite.
 	void SetSteveDrawStart( float fl ) { m_flSteveDrawStart = fl; }
 	// The third-person model's arm swing (when it began, and whether the left button keeps it going while mining)
@@ -1579,6 +1580,8 @@ public:
 private:
 	CNetworkString( m_szSteveSkinName, 17 );
 	CNetworkVar( bool, m_bSteveCrossbowLoaded );
+	CNetworkVar( bool, m_bSteveEggSiteOk );
+	CNetworkVector( m_vecSteveEggSite );
 	CNetworkVar( float, m_flSteveDrawStart );
 	CNetworkVar( float, m_flSteveSwingStart );
 	CNetworkVar( bool, m_bSteveMining );

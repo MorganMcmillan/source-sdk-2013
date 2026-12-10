@@ -853,6 +853,8 @@ IMPLEMENT_SERVERCLASS_ST( CTFPlayer, DT_TFPlayer )
 	SendPropArray3( SENDINFO_ARRAY3( m_nSteveMobLowHealth ), SendPropInt( SENDINFO_ARRAY( m_nSteveMobLowHealth ), 8, SPROP_UNSIGNED ) ),
 	SendPropString( SENDINFO( m_szSteveSkinName ) ),
 	SendPropBool( SENDINFO( m_bSteveCrossbowLoaded ) ),
+	SendPropBool( SENDINFO( m_bSteveEggSiteOk ) ),
+	SendPropVector( SENDINFO( m_vecSteveEggSite ), -1, SPROP_COORD ),
 	SendPropFloat( SENDINFO( m_flSteveDrawStart ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flSteveSwingStart ), 0, SPROP_NOSCALE ),
 	SendPropBool( SENDINFO( m_bSteveMining ) ),
@@ -1125,6 +1127,8 @@ CTFPlayer::CTFPlayer()
 		m_flSteveCooldownLength.Set( i, 0.0f );
 	}
 	m_bSteveCrossbowLoaded = false;
+	m_bSteveEggSiteOk = false;
+	m_vecSteveEggSite.Init( 0, 0, 0 );
 	m_flSteveDrawStart = 0.0f;
 	m_flSteveSwingStart = 0.0f;
 	m_bSteveMining = false;

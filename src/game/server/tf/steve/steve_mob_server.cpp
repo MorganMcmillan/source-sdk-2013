@@ -2096,11 +2096,12 @@ static bool SpawnFail(CTFPlayer *pPlayer, const char *pszFmt, ...)
 	va_start(args, pszFmt);
 	V_vsnprintf(s_szSpawnFail, sizeof(s_szSpawnFail), pszFmt, args);
 	va_end(args);
-	SteveServer_Deny(pPlayer);
 	return false;
 }
 
-bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type)
+// Whether a mob of this type can be put where the player is aiming, and where: every check a spawn makes, none of its effects.
+// SteveServer_UseSpawnEgg makes the mob only if this says yes, and the Spawn Egg Chicken's see-through copy shows only if it does.
+bool SteveServer_SpawnSite(CTFPlayer *pPlayer, steve::MobType type, Vector &vecPos)
 {
 	s_szSpawnFail[0] = '\0';
 	if (!pPlayer)
@@ -2108,7 +2109,6 @@ bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type)
 	if (TheNavMesh->GetNavAreaCount() == 0)
 		return SpawnFail(pPlayer, "this map has no navigation mesh");
 
-	Vector vecPos;
 	char szFail[200];
 	const float flReach = s_flSpawnReach > 0.0f ? s_flSpawnReach : steve_mob_spawn_reach.GetFloat();
 	if (!SteveMobSpawnSite(pPlayer, type, flReach, vecPos, szFail, sizeof(szFail)))
@@ -2118,12 +2118,28 @@ bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type)
 		return SpawnFail(pPlayer, "respawn rooms and no-build zones don't allow mobs (steve_ignore_nobuild 1 lifts it)");
 	if (!TheNavMesh->GetNearestNavArea(vecPos, true, 2.0f * STEVE_BLOCK_HU, false, false))
 		return SpawnFail(pPlayer, "no navigation mesh within 2 blocks of (%.0f %.0f %.0f): the mob couldn't walk", vecPos.x, vecPos.y, vecPos.z);
+	return true;
+}
+
+bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type)
+{
+	Vector vecPos;
+	if (!SteveServer_SpawnSite(pPlayer, type, vecPos))
+	{
+		if (pPlayer)
+			SteveServer_Deny(pPlayer);
+		return false;
+	}
 
 	// Mobs spawned from an egg face away from the player, as they do in Minecraft.
 	const bool bJockey = type == steve::MobType::Zombie && RandomFloat(0.0f, 1.0f) < steve_mob_jockey_chance.GetFloat();
 	if (!(bJockey ? CSteveMob::CreateJockey(vecPos, pPlayer->EyeAngles().y, pPlayer)
 				  : CSteveMob::Create(type, vecPos, pPlayer->EyeAngles().y, pPlayer)))
-		return SpawnFail(pPlayer, "the %s entity could not be created", steve::mobStats(type).name);
+	{
+		SpawnFail(pPlayer, "the %s entity could not be created", steve::mobStats(type).name);
+		SteveServer_Deny(pPlayer);
+		return false;
+	}
 	return true;
 }
 

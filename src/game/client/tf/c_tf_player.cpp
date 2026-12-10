@@ -3927,6 +3927,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_TFPlayer, DT_TFPlayer, CTFPlayer )
 	RecvPropArray3( RECVINFO_ARRAY( m_flSteveCooldownLength ), RecvPropFloat( RECVINFO( m_flSteveCooldownLength[0] ) ) ),
 	RecvPropString( RECVINFO( m_szSteveSkinName ) ),
 	RecvPropBool( RECVINFO( m_bSteveCrossbowLoaded ) ),
+	RecvPropBool( RECVINFO( m_bSteveEggSiteOk ) ),
+	RecvPropVector( RECVINFO( m_vecSteveEggSite ) ),
 	RecvPropFloat( RECVINFO( m_flSteveDrawStart ) ),
 	RecvPropFloat( RECVINFO( m_flSteveSwingStart ) ),
 	RecvPropBool( RECVINFO( m_bSteveMining ) ),
@@ -4126,6 +4128,8 @@ C_TFPlayer::C_TFPlayer() :
 			m_nSteveMobCount[i] = m_nSteveMobLowHealth[i] = 0;
 	}
 	m_bSteveCrossbowLoaded = false;
+	m_bSteveEggSiteOk = false;
+	m_vecSteveEggSite.Init( 0, 0, 0 );
 	m_flSteveDrawStart = 0.0f;
 	m_flSteveSwingStart = 0.0f;
 	m_bSteveMining = false;

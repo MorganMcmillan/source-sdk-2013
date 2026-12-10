@@ -183,6 +183,7 @@ extern bool SteveServer_LeashUse(CTFPlayer *pPlayer);
 extern void SteveServer_DropLeashes(CTFPlayer *pPlayer);
 extern int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob);
 extern int SteveServer_LowMobHealth(CTFPlayer *pPlayer, int iMob);
+extern bool SteveServer_SpawnSite(CTFPlayer *pPlayer, steve::MobType type, Vector &vecPos);
 
 // What the held hotbar slot does, given this life's loadout.
 enum SteveHeld_t
@@ -1829,6 +1830,11 @@ public:
 				pPlayer->SetSteveMobCount(iMob, SteveServer_CountMobs(pPlayer, iMob));
 				pPlayer->SetSteveMobLowHealth(iMob, SteveServer_LowMobHealth(pPlayer, iMob));
 			}
+			// Where the Spawn Egg Chicken's mob would go, if it can go there, for the client's see-through copy.
+			Vector vecSite = vec3_origin;
+			const int iPick = w.iEggPick - 1;
+			const bool bSite = SteveMobPlayable(iPick) && SteveHeldItem(pPlayer, w.iSlot) == STEVE_HELD_EGG && SteveServer_SpawnSite(pPlayer, (steve::MobType)iPick, vecSite);
+			pPlayer->SetSteveEggSite(bSite, vecSite);
 			pPlayer->SetSteveCrossbowLoaded(w.bCrossbowLoaded);
 			pPlayer->SetSteveDrawStart(w.flDrawStart);
 			const SteveHeld_t held = SteveHeldItem(pPlayer, w.iSlot);

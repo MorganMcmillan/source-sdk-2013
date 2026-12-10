@@ -993,6 +993,8 @@ public:
 	int IsSteveHealthNet() const { return m_iHealth; }
 	bool IsSteveCrossbowLoaded() const;	// his own as he has just made it, anyone else's as the server says (steve/c_steve_grid.cpp)
 	bool IsSteveCrossbowLoadedByServer() const { return m_bSteveCrossbowLoaded; }
+	// Whether the server says the Spawn Egg Chicken's picked mob can be placed where he aims, and the spot it would go.
+	bool GetSteveEggSite( Vector &vecSite ) const { vecSite = m_vecSteveEggSite; return m_bSteveEggSiteOk; }
 	float GetSteveDrawStart() const { return m_flSteveDrawStart; }	// 0 when not drawing
 	float GetSteveSwingStart() const { return m_flSteveSwingStart; }	// 0 before the first swing
 	bool IsSteveMining() const { return m_bSteveMining; }
@@ -1000,6 +1002,8 @@ public:
 private:
 	char m_szSteveSkinName[17];
 	bool m_bSteveCrossbowLoaded;
+	bool m_bSteveEggSiteOk;
+	Vector m_vecSteveEggSite;
 	float m_flSteveDrawStart;
 	float m_flSteveSwingStart;
 	bool m_bSteveMining;

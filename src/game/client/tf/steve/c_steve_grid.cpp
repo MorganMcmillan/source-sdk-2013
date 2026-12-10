@@ -1921,15 +1921,18 @@ static bool SteveClientNoBuild( C_TFPlayer *pPlayer, const steve::BlockPos &cell
 	return false;
 }
 
-// Where the Spawn Egg Chicken puts a mob: the server's spot (steve_shots.h SteveMobSpawnSite), unless it's in a no-build zone.
+// Where the Spawn Egg Chicken puts a mob, if the server's own spawn checks (SteveServer_SpawnSite: no-build zones, respawn rooms, the
+// nav mesh, room for it) say it can go there. The spot is this client's own (steve_shots.h SteveMobSpawnSite, the code the server
+// runs too), which follows his aim smoothly, or the server's when this one finds none.
 static bool SteveClientEggSite( C_TFPlayer *pPlayer, int iMob, Vector &vecPos )
 {
+	Vector vecServer;
+	if ( !pPlayer->GetSteveEggSite( vecServer ) )
+		return false;
 	char szFail[200];
 	if ( !SteveMobSpawnSite( pPlayer, (steve::MobType)iMob, steve_mob_spawn_reach.GetFloat(), vecPos, szFail, sizeof( szFail ) ) )
-		return false;
-	const steve::Vec3d g = SourceToSteve( vecPos + Vector( 0, 0, 8 ) );
-	const steve::BlockPos cell = { (int)floorf( (float)g.x ), (int)floorf( (float)g.y ), (int)floorf( (float)g.z ) };
-	return !SteveClientNoBuild( pPlayer, cell );
+		vecPos = vecServer;
+	return true;
 }
 
 class CSteveClientPlacement : public steve::PlacementWorld
