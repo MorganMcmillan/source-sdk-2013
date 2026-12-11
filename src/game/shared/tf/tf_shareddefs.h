@@ -201,8 +201,7 @@ enum
 #define	TF_CLASS_MENU_BUTTONS	( TF_CLASS_RANDOM + 1 )
 
 // Steve's networked cooldowns: hotbar slots 1-3 (index 0-2), then one per steve::MobType's egg (index 3+).
-#define STEVE_COOLDOWN_COUNT	15	// 3 hotbar slots + 11 mob eggs + the goat horn (index STEVE_COOLDOWN_HORN)
-#define STEVE_COOLDOWN_HORN		14
+#define STEVE_COOLDOWN_COUNT	14	// 3 hotbar slots + 11 mob eggs
 #define STEVE_MOB_TYPES		11	// steve::MobType::Count
 
 enum ETFClass

@@ -268,11 +268,6 @@ static void SteveHornChoose( int iMode, bool bNow )
 	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
 	if ( !SteveHornHeld( pPlayer ) || iMode < 0 || iMode > 3 )
 		return;
-	if ( pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN ) > 0.0f )
-	{
-		pPlayer->EmitSound( "Player.DenyWeaponSelection" );	// the horn is still cooling down
-		return;
-	}
 	if ( iMode == 1 && !bNow )
 	{
 		s_bHornAiming = true;
@@ -784,8 +779,6 @@ public:
 			// ItemRenderer.renderGuiItemDecorations: the item cooldown (pearls, the rod, fire charges, spawn eggs).
 			if ( s < 3 && !steve::isMeleeHeld( item ) )	// a melee item's recharge is the crosshair's indicator
 				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( s ) );
-			if ( item == steve::HeldItem::GoatHorn )
-				DrawCooldown( slot.x, slot.y, scale, pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN ) );
 			// ItemRenderer.renderGuiItemDecorations: count at the bottom right, with a shadow.
 			// The bow, crossbow, ender pearls and fireballs carry their own ammo; the sword and rod have no count;
 			// the rest is bought with metal.
@@ -1046,7 +1039,6 @@ private:
 		const int px = w / 2 - W / 2, py = h / 2 - H / 2 - 20;
 		const int t = m_iSwitcher;
 		DrawSwitcherPanel( scale, px, py, W, H );
-		const float flLeft = pPlayer->GetSteveCooldownFraction( STEVE_COOLDOWN_HORN );
 		char sz[64];
 		for ( int k = 0; k < n; ++k )
 		{
@@ -1055,13 +1047,10 @@ private:
 			const int iTexture = m_iItems[ (int)steve::HeldItem::GoatHorn ];
 			if ( iTexture != -1 )
 			{
-				const int iShade = bCompact && flLeft > 0.0f ? 115 : 255;
-				vgui::surface()->DrawSetColor( iShade, iShade, iShade, 255 );
+				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
 				vgui::surface()->DrawSetTexture( iTexture );
 				vgui::surface()->DrawTexturedRect( ( sx + 5 ) * scale, ( sy + 5 ) * scale, ( sx + 21 ) * scale, ( sy + 21 ) * scale );
 			}
-			if ( !bCompact )
-				DrawCooldown( sx + 5, sy + 5, scale, flLeft );
 			if ( k == pPlayer->GetSteveHornMode() )
 				DrawSprite( t, scale, sx, sy, 26, 128, 26, 26 );
 			V_snprintf( sz, sizeof( sz ), "%d", k + 1 );

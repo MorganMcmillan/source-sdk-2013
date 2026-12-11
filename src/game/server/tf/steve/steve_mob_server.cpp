@@ -623,14 +623,17 @@ public:
 		++me->m_nDebugUpdates;
 		if (me->GetHornMode() == 2)
 		{
-			// Goat horn "Stop": no targeting, moving or attacking; it still burns and makes its sounds.
-			me->SetTarget(NULL);
+			// Goat horn "Stop": it stands where it is, with no walking, hopping or teleporting, but still picks a target and
+			// attacks whatever comes within its reach or range.
+			SelectTarget(me);
 			m_path.Invalidate();
 			m_wanderPath.Invalidate();
+			if (me->GetTarget())
+				me->GetLocomotionInterface()->FaceTowards(me->GetTarget()->GetAbsOrigin());
 			while (m_flNextAITick <= gpGlobals->curtime)
 			{
 				m_flNextAITick += STEVE_TICK_INTERVAL;
-				me->AITick(NULL);
+				me->AITick(me->GetTarget());
 			}
 			return Continue();
 		}
@@ -1223,8 +1226,6 @@ void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 {
 	TickSounds();
 	TickBurning();
-	if (!pTarget && GetHornMode() == 2)
-		return; // goat horn "Stop"
 	// MOVEMENT_SPEED with a target or without (the enderman's SPEED_MODIFIER_ATTACKING); the ravager eases between them below.
 	if (GetMobType() != steve::MobType::Ravager)
 		m_flSpeedAttr = (pTarget ? Stats().targetSpeed : Stats().movementSpeed) * (m_bBaby ? 1.5f : 1.0f);
@@ -1237,7 +1238,7 @@ void CSteveMob::AITick(CBaseCombatCharacter *pTarget)
 		return;
 	}
 	// EndermanLookForPlayerGoal.tick: with its target more than 16 blocks off, it teleports toward it every 30 ticks.
-	if (GetMobType() == steve::MobType::Enderman && pTarget && GetRangeSquaredTo(pTarget) > 16.0f * 16.0f * STEVE_BLOCK_HU * STEVE_BLOCK_HU && m_iTeleportTime++ >= 30 && TeleportTowards(pTarget))
+	if (GetMobType() == steve::MobType::Enderman && pTarget && GetHornMode() != 2 && GetRangeSquaredTo(pTarget) > 16.0f * 16.0f * STEVE_BLOCK_HU * STEVE_BLOCK_HU && m_iTeleportTime++ >= 30 && TeleportTowards(pTarget))
 		m_iTeleportTime = 0;
 	Vector vecCommand;
 	if (steve::mobFlies(GetMobType()) && GetCommandWalkTo(&vecCommand))
@@ -1454,7 +1455,7 @@ void CSteveMob::CubeTick(void)
 	if (bOnGround && m_bCubeAirborne)
 		EmitMobSound("squish"); // landed
 	m_bCubeAirborne = !bOnGround;
-	if (!bOnGround || IsImmobile() || m_bRiding)
+	if (!bOnGround || IsImmobile() || m_bRiding || GetHornMode() == 2) // "Stop" holds it still
 		return;
 	// CubeMobRandomDirectionGoal: with no target (and no goat horn spot to go to), a new way to face every 40-100 ticks.
 	Vector vecUnused;
@@ -1489,7 +1490,7 @@ void CSteveMob::CubeTick(void)
 // LivingEntity's hurt immunity lets a victim be hurt again 10 ticks later; TF2 has none, so it's kept per victim here.
 void CSteveMob::CubeTouch(void)
 {
-	if (IsDying() || GetHornMode() == 2)
+	if (IsDying())
 		return;
 	if (TFGameRules() && TFGameRules()->RoundHasBeenWon() && TFGameRules()->GetWinningTeam() != GetTeamNumber())
 		return;
@@ -2038,7 +2039,7 @@ void CSteveMob::GhastTick(CBaseCombatCharacter *pTarget)
 		}
 		return true; });
 	Vector vecCommand;
-	if (!GetCommandWalkTo(&vecCommand)) // Target / Return steer it instead (AITick)
+	if (!GetCommandWalkTo(&vecCommand) && GetHornMode() != 2) // Target / Return steer it instead (AITick); Stop holds it
 		m_flyVelocity = m_flyVelocity + impulse;
 	bool bOnGround = false;
 	FlyMove(bOnGround);
@@ -2140,7 +2141,10 @@ void CSteveMob::WitherTick(CBaseCombatCharacter *pTarget)
 	steve::Vec3d targetFeet{0.0, 0.0, 0.0};
 	if (pTarget)
 		targetFeet = SourceToSteve(pTarget->GetAbsOrigin());
-	m_flyVelocity = steve::witherSteer(m_flyVelocity, feet, pTarget && !bSpawning, targetFeet, IsPowered());
+	if (GetHornMode() == 2)
+		m_flyVelocity = steve::Vec3d{0.0, 0.0, 0.0}; // goat horn "Stop": it stays where it is, still shooting
+	else
+		m_flyVelocity = steve::witherSteer(m_flyVelocity, feet, pTarget && !bSpawning, targetFeet, IsPowered());
 	if (m_flyVelocity.x * m_flyVelocity.x + m_flyVelocity.z * m_flyVelocity.z > 0.05)
 		SetMinecraftYaw((float)(atan2(m_flyVelocity.z, m_flyVelocity.x) * 180.0 / M_PI) - 90.0f);
 	bool bOnGround = false;

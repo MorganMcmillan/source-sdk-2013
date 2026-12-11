@@ -514,7 +514,7 @@ static const AutoStep_t s_HornSteps[] = {
 	{ 4.5f, "hidepanel class_red" },
 	{ 8.0f, "sv_cheats 1" },
 	{ 8.2f, "hidepanel class_red" },
-	{ 8.3f, "god; steve_horn_cooldown 1; steve_horn_delay 0.3; snd_showstart 1" },
+	{ 8.3f, "god; steve_horn_delay 0.3; snd_showstart 1" },
 	{ 8.5f, "bot -team blue -class Heavy -name Target" },
 	{ 12.0f, "steve_mob_test_arena" },
 	{ 12.5f, "steve_spawn_mob zombie; steve_spawn_mob zombie" },

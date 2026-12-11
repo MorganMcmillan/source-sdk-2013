@@ -183,11 +183,9 @@ static ConVar *const s_pEggCooldowns[] = {
 	&steve_egg_cooldown_piglin_brute,
 };
 COMPILE_TIME_ASSERT(ARRAYSIZE(s_pEggCooldowns) == (int)steve::MobType::Count);
-COMPILE_TIME_ASSERT(3 + (int)steve::MobType::Count + 1 == STEVE_COOLDOWN_COUNT); // tf_shareddefs.h (the +1 is the horn)
+COMPILE_TIME_ASSERT(3 + (int)steve::MobType::Count == STEVE_COOLDOWN_COUNT); // tf_shareddefs.h
 
-// Goat horn: Minecraft's horns all share one 7 s cooldown (Instruments: useDuration 7), and the chosen mode lands
-// steve_horn_delay after the toot.
-ConVar steve_horn_cooldown("steve_horn_cooldown", "7", FCVAR_NOTIFY, "Seconds between goat horn toots (Minecraft: 7).");
+// Goat horn: no cooldown (Minecraft's is 7 s); the chosen mode lands steve_horn_delay after the toot.
 ConVar steve_horn_delay("steve_horn_delay", "0.5", FCVAR_NOTIFY, "Seconds from the goat horn toot until the mobs obey it.");
 extern bool SteveServer_UseSpawnEgg(CTFPlayer *pPlayer, steve::MobType type);
 extern int SteveServer_CountMobs(CTFPlayer *pPlayer, int iMob);
@@ -1078,7 +1076,6 @@ struct SteveWeaponState_t
 	float flNextFireball;
 	float flNextWindCharge;
 	float flFallPeakZ;	 // the highest he has been since he last stood on something (the mace's fall distance)
-	float flNextHorn;	 // the goat horn is ready again
 	float flHornApplyAt; // when the tooted mode takes effect (0 = none pending)
 	int iHornPending;
 	Vector vecHornPending;						  // the aimed spot, for Target
@@ -1162,11 +1159,6 @@ CON_COMMAND(steve_horn_toot, "steve_horn_toot <0-3> [x y z]: toot the held goat 
 	const int iMode = atoi(args.Arg(1));
 	if (iMode < 0 || iMode > 3 || SteveHeldItem(pPlayer, w.iSlot) != STEVE_HELD_HORN)
 		return;
-	if (gpGlobals->curtime < w.flNextHorn)
-	{
-		SteveServer_Deny(pPlayer);
-		return;
-	}
 	if (iMode == 1)
 	{
 		// Target: the spot his client showed the marker at, if it's a sane point (the mobs obey it after the delay).
@@ -1192,7 +1184,6 @@ CON_COMMAND(steve_horn_toot, "steve_horn_toot <0-3> [x y z]: toot the held goat 
 	// The instruments in Minecraft's order: ponder 0, seek 2, admire 4, yearn 6.
 	static const char *const s_pszHorn[] = {"Steve.item.goat_horn.sound.0", "Steve.item.goat_horn.sound.4", "Steve.item.goat_horn.sound.6", "Steve.item.goat_horn.sound.2"};
 	StevePitchedSound(pPlayer, s_pszHorn[iMode], 0.0f, false);
-	w.flNextHorn = gpGlobals->curtime + steve_horn_cooldown.GetFloat();
 	w.iHornPending = iMode;
 	w.flHornApplyAt = gpGlobals->curtime + MAX(0.0f, steve_horn_delay.GetFloat());
 	engine->ClientCommand(pPlayer->edict(), "steve_egg_done\n"); // back to the weapon he had, as the egg and the Engineer's PDA do (hud_steve.cpp)
@@ -1912,7 +1903,6 @@ public:
 				if (w.iHornPending == 1)
 					pPlayer->SetSteveHornTarget(w.vecHornPending);
 			}
-			pPlayer->SetSteveCooldown(STEVE_COOLDOWN_HORN, w.flNextHorn, steve_horn_cooldown.GetFloat());
 			for (int iSlot = 0; iSlot < 3; ++iSlot)
 			{
 				float flEnd, flLength;
