@@ -156,17 +156,17 @@ static void SteveSendSelfEffect(CBasePlayer *pOwner, const SteveSelfEffect_t &e)
 }
 
 // Spawn eggs: unlimited uses, with a cooldown per mob that grows with how strong the mob is.
-ConVar steve_egg_cooldown_zombie("steve_egg_cooldown_zombie", "10", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg.");
-ConVar steve_egg_cooldown_skeleton("steve_egg_cooldown_skeleton", "18", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg.");
-ConVar steve_egg_cooldown_wither_skeleton("steve_egg_cooldown_wither_skeleton", "45", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg.");
-ConVar steve_egg_cooldown_creeper("steve_egg_cooldown_creeper", "30", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg.");
-ConVar steve_egg_cooldown_vindicator("steve_egg_cooldown_vindicator", "70", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg.");
+ConVar steve_egg_cooldown_zombie("steve_egg_cooldown_zombie", "12", FCVAR_NOTIFY, "Seconds between zombies from the zombie spawn egg.");
+ConVar steve_egg_cooldown_skeleton("steve_egg_cooldown_skeleton", "25", FCVAR_NOTIFY, "Seconds between skeletons from the skeleton spawn egg.");
+ConVar steve_egg_cooldown_wither_skeleton("steve_egg_cooldown_wither_skeleton", "55", FCVAR_NOTIFY, "Seconds between wither skeletons from the wither skeleton spawn egg.");
+ConVar steve_egg_cooldown_creeper("steve_egg_cooldown_creeper", "40", FCVAR_NOTIFY, "Seconds between creepers from the creeper spawn egg.");
+ConVar steve_egg_cooldown_vindicator("steve_egg_cooldown_vindicator", "100", FCVAR_NOTIFY, "Seconds between vindicators from the vindicator spawn egg.");
 ConVar steve_egg_cooldown_ravager("steve_egg_cooldown_ravager", "200", FCVAR_NOTIFY, "Seconds between ravagers from the ravager spawn egg.");
-ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "55", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
+ConVar steve_egg_cooldown_ghast("steve_egg_cooldown_ghast", "110", FCVAR_NOTIFY, "Seconds between ghasts from the ghast spawn egg.");
 // Spawning a Wither should have the same significance as an Ubercharge
 ConVar steve_egg_cooldown_wither("steve_egg_cooldown_wither", "300", FCVAR_NOTIFY, "Seconds between withers from the soul sand and skulls.");
-ConVar steve_egg_cooldown_enderman("steve_egg_cooldown_enderman", "60", FCVAR_NOTIFY, "Seconds between endermen from the enderman spawn egg.");
-ConVar steve_egg_cooldown_magma_cube("steve_egg_cooldown_magma_cube", "60", FCVAR_NOTIFY, "Seconds between magma cubes from the magma cube spawn egg.");
+ConVar steve_egg_cooldown_enderman("steve_egg_cooldown_enderman", "95", FCVAR_NOTIFY, "Seconds between endermen from the enderman spawn egg.");
+ConVar steve_egg_cooldown_magma_cube("steve_egg_cooldown_magma_cube", "70", FCVAR_NOTIFY, "Seconds between magma cubes from the magma cube spawn egg.");
 ConVar steve_egg_cooldown_piglin_brute("steve_egg_cooldown_piglin_brute", "140", FCVAR_NOTIFY, "Seconds between piglin brutes from the piglin brute spawn egg.");
 static ConVar *const s_pEggCooldowns[] = {
 	// steve::MobType order
@@ -1637,7 +1637,7 @@ static void StevePlaceSlot(CTFPlayer *pPlayer, SteveWeaponState_t &w)
 	default:
 		break;
 	}
-	w.flNextPlace = gpGlobals->curtime + 0.1; // Minecraft repeats use every 4 ticks (0.2 s); Steve's buffed to about twice as fast
+	w.flNextPlace = gpGlobals->curtime + 0.2; // Minecraft repeats use every 4 ticks (0.2 s);
 }
 
 static void SteveSecondaryDown(CTFPlayer *pPlayer, SteveWeaponState_t &w)
